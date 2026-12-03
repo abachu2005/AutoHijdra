@@ -1,0 +1,164 @@
+{
+  "clinical_validation": false,
+  "cohorts": {
+    "bhsd-evaluation-corrected": {
+      "completed": 106,
+      "denominator": 109,
+      "failed": 3,
+      "failures": [
+        {
+          "diagnostics": [],
+          "failure_code": "ValueError"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "ValueError"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "ValueError"
+        }
+      ],
+      "records_sha256": "a80a16a47e13fc27bd1bf4ac493bd33a6de16f812a5d803bd38e08e327e392db",
+      "run_spec_sha256": "9ef69479acc8257072426929ee7f927c3097c02aa78d18966fa34a83835e2c88"
+    },
+    "seg-cq500-evaluation-corrected": {
+      "completed": 19,
+      "denominator": 51,
+      "failed": 32,
+      "failures": [
+        {
+          "diagnostics": [],
+          "failure_code": "PipelineFailure"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "PipelineFailure"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "PipelineFailure"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "PipelineFailure"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "ValueError"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "PipelineFailure"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "ValueError"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "PipelineFailure"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "ValueError"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "PipelineFailure"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "PipelineFailure"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "PipelineFailure"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "PipelineFailure"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "PipelineFailure"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "PipelineFailure"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "PipelineFailure"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "PipelineFailure"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "PipelineFailure"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "PipelineFailure"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "PipelineFailure"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "PipelineFailure"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "PipelineFailure"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "ValueError"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "ValueError"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "PipelineFailure"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "PipelineFailure"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "PipelineFailure"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "ValueError"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "ValueError"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "ValueError"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "PipelineFailure"
+        },
+        {
+          "diagnostics": [],
+          "failure_code": "PipelineFailure"
+        }
+      ],
+      "records_sha256": "3e8d3e35f3aa217c3d0875ce7e6846f89192720b6e4432f2b1ce2d6d26622e41",
+      "run_spec_sha256": "5d906d4b88b2fc046bc7ba6f8a5ea732a08693f3a2e32f6e287d24e95e234ce7"
+    }
+  },
+  "status": "verified"
+}

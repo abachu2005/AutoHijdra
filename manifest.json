@@ -49,16 +49,16 @@
       "sha256": "e5997dba23c348e805fdbf69a6b4200d822f876c44d3f472d34e32cc4fb40196"
     },
     "docs/RELEASE_NOTES_0.1.1.md": {
-      "bytes": 3602,
-      "sha256": "7b43b24efe95fe4e3e27667c62ad3def423afa9b1dc6174e011b2a0f75fc30f7"
+      "bytes": 4902,
+      "sha256": "5186e8e171e4ff68b773770b95573e8a137d8948fb4715764a658aead7f2c775"
     },
     "docs/SCORING_PROTOCOL.md": {
       "bytes": 3499,
       "sha256": "52c51185472f9eb28103619dbb2c61f1398da1de0d2dc36ddba300b3dd771005"
     },
     "docs/TECHNICAL_REPRODUCIBILITY.md": {
-      "bytes": 12495,
-      "sha256": "c8b5137d43200c32fcd44b47d6d84fc4a715232696af6fdef224f1831f874e1a"
+      "bytes": 14099,
+      "sha256": "d1c21e820012f79f4000a79aa2c9874e44dfb814fa3f1cbfa49c91e8a63e1810"
     },
     "docs/THIRD_PARTY_ASSETS.md": {
       "bytes": 7971,
@@ -195,6 +195,18 @@
     "research/reproducibility/paused_ct_only_failure.json": {
       "bytes": 17352,
       "sha256": "9b37d998f2f6415c90c13d2ca5aa12112ad9329188685b86f009465e69dcca95"
+    },
+    "research/reproducibility/public_ct_evaluation_summary.json": {
+      "bytes": 1542722,
+      "sha256": "cdb544402e62a24fa8c8a7b45d19ad775903f2103e0b60b22af0936b8ff6231f"
+    },
+    "research/reproducibility/public_freeze_terminal_integrity_audit_20261203.json": {
+      "bytes": 3963,
+      "sha256": "fe08ac58f7dc827d5698bd7b2b52b73e137bed0d5e87d2923b7261b8aa5e85af"
+    },
+    "research/reproducibility/public_freeze_terminal_summary_20261203.json": {
+      "bytes": 1542722,
+      "sha256": "cdb544402e62a24fa8c8a7b45d19ad775903f2103e0b60b22af0936b8ff6231f"
     },
     "research/reproducibility/rio_demo.json": {
       "bytes": 882,
@@ -461,8 +473,8 @@
       "sha256": "9faabf6422ddc91c531f97382f87d26ab32b4bc5de312ef4aaf010256653f964"
     },
     "source_inventory.json": {
-      "bytes": 19912,
-      "sha256": "0c9f7cb8e82e57270424791cf5ffc36208055dc529379f8220e92e50959c8245"
+      "bytes": 20338,
+      "sha256": "3c145faf35cbc7e93eeaa5fbd29ba722d9d1eb7391b411be659a4b86a1b8da8b"
     },
     "src/autohijdra/__init__.py": {
       "bytes": 401,

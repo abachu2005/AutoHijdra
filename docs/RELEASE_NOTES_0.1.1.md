@@ -45,7 +45,27 @@ The authoritative counts and hashes come from that fresh run's
 benchmark counts. Building and installing requires access to dependency
 packages. The environment and wheel are retained under the output directory.
 
-## Scope and limitations
+## Terminal public-cohort evidence
+The terminal release summary accounts for 260 cases: 225 completed and 35 failed.
+This combines an integrity/arithmetic audit of 100 historical Río Hortega cases
+(100/0 segmentation completion/failure, not new inference), corrected BHSD
+SAH-containing scans (109 attempted, 106 completed, 3 failed), and corrected
+Seg-CQ500 transfer cases (51 attempted, 19 completed, 32 failed).
+The 160 newly attempted BHSD/Seg-CQ500 cases therefore account for 125 completed
+and 35 failed. These counts are terminal operational accounting, not pooled
+accuracy or clinical success rates.
+
+BHSD evaluates the documented SAH/IVH union. Seg-CQ500 compares an incomplete
+model blood-class union against binary all-ICH truth; absent EDH modeling and
+geometry/inference failures remain explicit limitations. Historical Río strict
+and estimated downstream completion remains 96/100, with four registration
+failures; it is not upgraded by the 100-case segmentation audit. Public masks
+do not provide expert regional Hijdra grades. Training overlap is unknown,
+INSTANCE access/use terms remain blocked, and withdrawn Hemorica is excluded.
+The canonical terminal summary, hashes, failed records, and cohort-specific
+metrics accompany the pixel-free evidence; no cross-cohort metric is pooled.
+
+## Distribution and claim boundaries
 Verified source software and a complete pixel-free technical-evidence archive
 can be released independently of native installers. Download metadata records
 SHA-256 and byte size for each available asset. Source/evidence publication never
@@ -56,5 +76,5 @@ partial and cannot establish complete evidence availability.
 This is software regression evidence for the assisted research workflow.
 It does not establish clinical accuracy, physician usability, reader
 agreement, time savings, external native-CT model qualification, or installer
-availability. The final freeze is intentionally deferred until all release
-workstreams finish; no new successful release benchmark is claimed here.
+availability. Source/evidence publication remains pending until final
+source-linked verification and actual asset upload succeed.

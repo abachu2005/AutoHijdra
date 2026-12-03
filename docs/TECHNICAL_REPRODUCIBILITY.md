@@ -4,6 +4,31 @@ demonstrations, current CT component evaluation, and historical research outputs
 None establishes independent clinical Hijdra accuracy, outcome prediction, or
 physician usability.
 
+## Terminal evidence accounting — 2026-12-03
+`research/reproducibility/public_freeze_terminal_summary_20261203.json` records
+260 accounted cases: 225 completed, 35 failed. The workflow-compatible copy is
+`research/reproducibility/public_ct_evaluation_summary.json`.
+Río contributes 100 historically evaluated segmentation cases, audited now
+without new inference. Corrected BHSD contributes 109 newly attempted
+SAH-containing scans (106 completed, 3 failed); corrected Seg-CQ500 contributes
+51 newly attempted transfer scans (19 completed, 32 failed). New inference
+accounting alone is 160 attempted, 125 completed, 35 failed.
+
+Cohort metrics remain separate. BHSD uses documented SAH/IVH labels; Seg-CQ500
+uses incomplete-task overlap against all-ICH truth, with no EDH model class.
+Failures remain in their denominators. Historical Río downstream strict and
+estimated processing remains 96/100, not 100/100. Completion is not expert
+Hijdra agreement, clinical accuracy, or successful anatomy. Training overlap
+and preprocessing uncertainty remain declared; INSTANCE is access-blocked and
+Hemorica excluded. The terminal JSON retains hash-linked cohort provenance and
+the stopped preliminary label-contract run separately.
+
+The separately preserved pixel-free terminal archive has SHA-256
+`501e5265699d5a3e3df8ceb84c376f4a098feeb8dbe7440cd445d1b892b34f4c`.
+It is evidence, not a patient-image or model-weight distribution. Final source
+and software-evidence archives are built only from the finalized source and its
+fresh passed verification; publication URLs stay unavailable until actual upload.
+
 ## Deterministic, complete 14-label fixture
 Run from the repository root in the project's Python 3.11+ environment:
 
