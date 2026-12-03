@@ -98,7 +98,10 @@ def test_zip_traversal_rejected_before_writes(tmp_path, name):
     archive = tmp_path / "bad.zip"
     with zipfile.ZipFile(archive, "w") as stream:
         stream.writestr("safe", b"safe")
-        stream.writestr(name, b"bad")
+        info = zipfile.ZipInfo(name)
+        # Preserve malicious names: Windows ZipInfo normalizes backslashes.
+        info.filename = name
+        stream.writestr(info, b"bad")
     with pytest.raises(ValueError, match="unsafe"):
         ingest.safe_extract(archive, tmp_path / "out")
     assert not (tmp_path / "out").exists()

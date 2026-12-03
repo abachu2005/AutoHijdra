@@ -14,7 +14,10 @@ def prepare(tmp_path, monkeypatch, name, entries):
     archive = directory / "upstream.zip"
     with zipfile.ZipFile(archive, "w") as stream:
         for member, data in entries:
-            stream.writestr(member, data)
+            info = zipfile.ZipInfo(member)
+            # Preserve malicious names: Windows ZipInfo normalizes backslashes.
+            info.filename = member
+            stream.writestr(info, data)
     monkeypatch.setitem(staging.SOURCES, name, {
         "url": "https://example.org/not-fetched",
         "sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),

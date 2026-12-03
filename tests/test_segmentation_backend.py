@@ -1,5 +1,5 @@
 from pathlib import Path
-import stat
+import sys
 import threading
 
 import numpy as np
@@ -11,9 +11,8 @@ from autohijdra.volume import Volume
 
 
 def backend_fixture(tmp_path: Path, script_body: str) -> tuple[NnUNetBackend, Path]:
-    executable = tmp_path / "nnUNetv2_predict"
-    executable.write_text("#!/usr/bin/env python3\n" + script_body, encoding="utf-8")
-    executable.chmod(executable.stat().st_mode | stat.S_IXUSR)
+    script = tmp_path / "nnUNetv2_predict.py"
+    script.write_text(script_body, encoding="utf-8")
     checkpoint = (
         tmp_path / "results" / "Dataset001_test"
         / "nnUNetTrainer__nnUNetPlans__3d_fullres"
@@ -22,7 +21,7 @@ def backend_fixture(tmp_path: Path, script_body: str) -> tuple[NnUNetBackend, Pa
     checkpoint.parent.mkdir(parents=True)
     checkpoint.write_bytes(b"verified model")
     config = NnUNetConfig(
-        executable=str(executable),
+        executable=sys.executable,
         dataset="001",
         fold="0",
         checkpoint_name=checkpoint.name,
@@ -34,7 +33,13 @@ def backend_fixture(tmp_path: Path, script_body: str) -> tuple[NnUNetBackend, Pa
         path = checkpoint.parent.parent / name
         path.write_text("{}", encoding="utf-8")
         files[path] = sha256_file(path)
-    return NnUNetBackend(config, files), checkpoint
+    backend = NnUNetBackend(config, files)
+    command = backend.command
+    # Use the actual test interpreter on every platform, not a Unix shebang.
+    backend.command = lambda *args, **kwargs: [
+        sys.executable, str(script), *command(*args, **kwargs)[1:],
+    ]
+    return backend, checkpoint
 
 
 def test_inference_binds_checkpoint_and_persists_prediction(tmp_path: Path) -> None:
