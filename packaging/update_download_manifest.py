@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import sys
 import urllib.parse
+import zipfile
 
 
 INSTALLERS = {
@@ -70,7 +71,7 @@ def main(argv=None):
                 entries[platform] = asset_entry(args.assets / name, args.release_url)
             if manifest.get("release_url") != args.release_url:
                 manifest.pop("release_assets", None)
-    except (ValueError, OSError, KeyError) as exc:
+    except (ValueError, OSError, KeyError, zipfile.BadZipFile) as exc:
         parser.error(str(exc))
     manifest.update(status="published", release_url=args.release_url, downloads=entries)
     args.manifest.write_text(json.dumps(manifest, indent=2) + "\n")

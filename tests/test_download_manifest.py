@@ -139,3 +139,47 @@ setImmediate(() => console.log(JSON.stringify(elements)));
         assert elements["download-source"]["href"] == entry["url"]
         assert elements["download-macos"]["hidden"] is True
         assert "not published" in elements["release-status"]["textContent"]
+
+
+def test_reproducibility_manifest_is_external_and_reports_drift(tmp_path, monkeypatch):
+    manifest_spec = util.spec_from_file_location(
+        "release_reproducibility", ROOT / "packaging/build_reproducibility_manifest.py")
+    release = util.module_from_spec(manifest_spec)
+    manifest_spec.loader.exec_module(release)
+    source = tmp_path / "source.zip"
+    evidence.build_public_source_archive(ROOT, source)
+    technical_demo.synthetic_demo(tmp_path / "synthetic")
+    hashes = tmp_path / "source_manifest.json"
+    hashes.write_text(json.dumps({"src/autohijdra/domain.py": "a" * 64}))
+    verification = tmp_path / "verification.json"
+    verification.write_text(json.dumps({
+        "status": "passed", "source_unchanged": True, "profile": "public",
+        "counts": {"passed": 10}, "source_manifest_sha256": evidence.sha256(hashes),
+        "command": "/Users/private/python", "endpoint": "https://private.local",
+    }))
+    monkeypatch.setattr(release, "sources", lambda root: {"src/autohijdra/domain.py": "b" * 64})
+    result = release.build_manifest(root=ROOT, source=source,
+                                   synthetic=tmp_path / "synthetic/synthetic_demo.json",
+                                   verification=verification, source_manifest=hashes)
+    assert result["verification_reference"]["source_differs_from_reference"] is True
+    assert result["verification_reference"]["final_source_verification"] is False
+    assert result["public_evaluation"]["status"] == "pending"
+    assert result["evidence_archive"]["status"] == "not_built"
+    assert result["source_archive"]["sha256"] == evidence.sha256(source)
+    text = json.dumps(result)
+    assert "/Users" not in text and "private.local" not in text
+    assert "commit" not in result["source_freeze"]
+    hashes.write_text(json.dumps({"src/autohijdra/domain.py": "c" * 64}))
+    with pytest.raises(ValueError, match="hash mismatch"):
+        release.build_manifest(root=ROOT, source=source,
+                               synthetic=tmp_path / "synthetic/synthetic_demo.json",
+                               verification=verification, source_manifest=hashes)
+
+
+def test_synthetic_demo_artifacts_are_byte_deterministic(tmp_path):
+    first = technical_demo.synthetic_demo(tmp_path / "first")
+    second = technical_demo.synthetic_demo(tmp_path / "second")
+    assert first == second
+    names = ["synthetic_demo.json", *first["artifact_hashes"]]
+    for name in names:
+        assert (tmp_path / "first" / name).read_bytes() == (tmp_path / "second" / name).read_bytes()

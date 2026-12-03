@@ -112,3 +112,22 @@ detached sessions and verified with parent PID 1. Their local logs are
 then prepares contracts, runs the frozen preflight, locks the runtime, and
 submits the four-hour one-GPU job. Existing GPU use is not a reason to cancel
 other jobs: submit legitimately and report the resulting pending state.
+
+## Verified recovery at 21:36 UTC
+
+The earlier detached transfer and installer processes did not survive. Only
+the bootstrap wait loop was alive; its repeated messages were not evidence
+of progress. The compressed archive had three sparse ranges missing. Recovery
+streamed 91,964,461 bytes directly to Valkyrie and verified the full archive
+SHA-256 `2e3ecc05c4e22278c0d0882ff818101642ad0281598f6f3f2b216e0332d855a5`.
+Preparation then passed all 937 file hashes and both frozen cohorts without
+reselection or modification of Azure inputs.
+
+The missing local pip report was regenerated using metadata only. Cross-platform
+pip resolution on macOS omits PyTorch's Linux-only CUDA dependencies; the
+recovery report explicitly includes the fourteen NVIDIA distributions and
+Triton 3.3.1 required by torch 2.7.1's own metadata. Existing remote wheels
+are hash-verified before being skipped; missing wheels stream over multiplexed
+SSH without local wheel, pixel, or checkpoint files. Offline pip installation,
+preflight, runtime locking, and Slurm submission remain required before any
+claim of an executing or completed evaluation.

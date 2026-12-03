@@ -203,3 +203,20 @@ itself. Such an attestation must distinguish a preparatory source snapshot from
 final, source-unchanged verification, and a pending evaluation from completed
 evidence. Documentation and download updater edits invalidate earlier verification
 of those files, so regenerate the final verification after all release edits.
+
+For a preparatory handoff (not a final evidence archive):
+
+```sh
+python packaging/build_reproducibility_manifest.py \
+  --source release-assets/AutoHijdra-source.zip \
+  --synthetic demo-synthetic/synthetic_demo.json \
+  --verification verified-run/verification.json \
+  --source-manifest verified-run/source_manifest.json \
+  --output release-assets/reproducibility-prep.json
+```
+
+The tool verifies the source archive and synthetic fixture, checks that the
+referenced passed verification matches its canonical source-manifest hash, and
+reports current source drift. Evaluation and source-freeze attestations remain
+pending; the preparatory manifest is never represented as final verification.
+Existing output manifests are not overwritten.
