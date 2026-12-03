@@ -54,9 +54,11 @@ def stage(dataset: str, root: Path):
     with zipfile.ZipFile(archive) as source:
         inventory = []
         for item in source.infolist():
-            name = PurePosixPath(item.filename)
+            original = item.orig_filename
+            name = PurePosixPath(original)
             if (
-                name.is_absolute() or ".." in name.parts or "\\" in item.filename
+                name.is_absolute() or ".." in name.parts or "\\" in original
+                or "\x00" in original or ":" in original
                 or ((item.external_attr >> 16) & 0o170000) == 0o120000
             ):
                 raise ValueError("unsafe archive entry")

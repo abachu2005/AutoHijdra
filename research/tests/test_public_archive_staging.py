@@ -32,7 +32,7 @@ def test_verified_archive_extracts_without_network(tmp_path, monkeypatch):
     assert (tmp_path / "fixture/extracted/data/readme.txt").read_text() == "synthetic"
 
 
-@pytest.mark.parametrize("name", ["../escape", "/absolute", "dir\\escape"])
+@pytest.mark.parametrize("name", ["../escape", "/absolute", "dir\\escape", "C:drive", "a\x00b"])
 def test_unsafe_archive_never_extracts(tmp_path, monkeypatch, name):
     prepare(tmp_path, monkeypatch, "fixture", [(name, "bad")])
     with pytest.raises(ValueError, match="unsafe"):

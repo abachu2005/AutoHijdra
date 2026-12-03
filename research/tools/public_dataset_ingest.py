@@ -168,7 +168,9 @@ def safe_extract(
         seen: set[str] = set()
         total = 0
         for member in members:
-            name = member.filename if is_zip else member.name
+            # ZipInfo.filename normalizes backslashes on Windows and truncates
+            # NULs; validate the original archive bytes' decoded name instead.
+            name = member.orig_filename if is_zip else member.name
             relative = _safe_member(name)
             key = str(relative).casefold()
             if key in seen:

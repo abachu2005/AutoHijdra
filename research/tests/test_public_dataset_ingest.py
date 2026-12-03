@@ -93,7 +93,7 @@ def test_inventory_rejects_symlinks(tmp_path):
         ingest.inventory(tmp_path)
 
 
-@pytest.mark.parametrize("name", ["../escape", "/absolute", "a/../../b", r"a\b", "C:drive"])
+@pytest.mark.parametrize("name", ["../escape", "/absolute", "a/../../b", r"a\b", "C:drive", "a\x00b"])
 def test_zip_traversal_rejected_before_writes(tmp_path, name):
     archive = tmp_path / "bad.zip"
     with zipfile.ZipFile(archive, "w") as stream:
