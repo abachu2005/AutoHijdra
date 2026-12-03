@@ -13,6 +13,12 @@ import pytest
 from research.tools import adapt_swin_decoder as runner
 
 
+def test_peak_rss_reports_positive_bytes():
+    value = runner.peak_rss_bytes()
+    assert isinstance(value, int)
+    assert value > 0
+
+
 def pairs(delta=.02):
     return [
         {"case_id": case, "status": "completed",
