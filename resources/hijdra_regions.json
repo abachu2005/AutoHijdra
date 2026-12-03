@@ -1,0 +1,21 @@
+{
+  "cisterns": [
+    "interhemispheric_fissure",
+    "left_lateral_sylvian_fissure",
+    "right_lateral_sylvian_fissure",
+    "left_basal_sylvian_fissure",
+    "right_basal_sylvian_fissure",
+    "left_suprasellar_cistern",
+    "right_suprasellar_cistern",
+    "left_ambient_cistern",
+    "right_ambient_cistern",
+    "quadrigeminal_cistern"
+  ],
+  "ventricles": [
+    "left_lateral_ventricle",
+    "right_lateral_ventricle",
+    "third_ventricle",
+    "fourth_ventricle"
+  ],
+  "version": 1
+}

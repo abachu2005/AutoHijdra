@@ -1,0 +1,42 @@
+name: test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python-version: ["3.11", "3.12"]
+    runs-on: ${{ matrix.os }}
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install offscreen Qt runtime libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libopengl0 libxkbcommon0 libdbus-1-3
+      - name: Verify installed release wheel in a clean environment
+        run: python research/tools/verify_assisted_workflow.py --profile public --clean-package --output .research-cache/ci-verification
+      - name: Assert frozen verification coverage
+        run: python packaging/check_golden_verification.py --profile public --golden research/golden/assisted_verification.json --current .research-cache/ci-verification/verification.json
+      - name: Retain actual counts, skips, logs and source hashes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verification-${{ matrix.os }}-py${{ matrix.python-version }}
+          path: |
+            .research-cache/ci-verification/*.json
+            .research-cache/ci-verification/*.xml
+            .research-cache/ci-verification/*.log
+            .research-cache/ci-verification/wheels/*.whl
+          if-no-files-found: error
+      - run: python -m compileall -q src tests research/tools research/tests

@@ -1,0 +1,114 @@
+{
+  "attempted": 100,
+  "claim_boundaries": [
+    "Blood-mask overlap is segmentation replication with unknown training overlap.",
+    "Estimated score availability is not expert Hijdra agreement.",
+    "Current audit does not verify remote pixels anew or measure CT-only throughput."
+  ],
+  "clinical_validation": false,
+  "cohort_case_count": 100,
+  "completed": 100,
+  "failed": 0,
+  "historical": false,
+  "independent_validation": false,
+  "operation": "[redacted]",
+  "original_runs_historical": true,
+  "provenance": {
+    "estimated": {
+      "canonical_location": "[redacted]",
+      "record_count": 100,
+      "records_sha256": "a51d4b36d531e8925f20e2ebd26dd62e851f069424972afc0a5a83f44bab84b0",
+      "summary_sha256": "cb438bb483e2e7defc6bdc1c44bd9864dd4456fb7ba35dc5a5a0d89fcf91c9a7"
+    },
+    "segmentation": {
+      "canonical_location": "[redacted]",
+      "record_count": 100,
+      "records_sha256": "5800b2e6ae6de396eaad1b8af1176e6cc4e1728785f80c21f65c7871c58b0e89",
+      "summary_sha256": "e403e281fe0a2da17325e5229ca3cdcd872751df771ef4d7202f72ad6cc61bd8"
+    },
+    "strict": {
+      "canonical_location": "[redacted]",
+      "record_count": 100,
+      "records_sha256": "8fdc31c3ea0f13341650c6e2e234c9f3ffd04dde788de2e4e951697e64d9d373",
+      "summary_sha256": "28e91e964cee12aaafef932011244f923e75b474d2df88792c57953d318a92b0"
+    }
+  },
+  "release": "v0.1.1",
+  "status": "verified",
+  "summaries": {
+    "estimated": {
+      "available_estimated_regional_grades": 1344,
+      "calibrated_against_expert_grades": false,
+      "clinical_validation": false,
+      "clinician_confirmed_cases": 0,
+      "complete_estimated_sums": 96,
+      "completed": 96,
+      "denominator": 100,
+      "estimator_config_hashes": [
+        "10abce9ae17a4976f32ffaa4c8429f77960e28868ac080bea58017b1669b3f6e"
+      ],
+      "estimator_versions": [
+        "hybrid-estimated-hijdra-research-v1"
+      ],
+      "failed": 4,
+      "heuristic_regions": 632,
+      "limitations": [
+        "Thresholds are uncalibrated engineering hypotheses.",
+        "Complete estimates do not establish Hijdra accuracy or outcome prediction.",
+        "[redacted]",
+        "Training overlap of public scans with the segmentation model is unknown."
+      ],
+      "records_sha256": "a51d4b36d531e8925f20e2ebd26dd62e851f069424972afc0a5a83f44bab84b0",
+      "threshold_sensitive_regions": 167
+    },
+    "segmentation": {
+      "attempted": 100,
+      "benchmark_id": "SWIN-REPLICATION-20261001-V1",
+      "completed": 100,
+      "dice_max_completed": 0.9445656341305412,
+      "dice_mean_completed": 0.7331581408383437,
+      "dice_mean_failed_as_zero_sensitivity": 0.7331581408383435,
+      "dice_median_completed": 0.7618659250058364,
+      "dice_min_completed": 0.004527447651386531,
+      "dice_sd_completed": 0.14459958474198628,
+      "end_to_end_hijdra": false,
+      "failed": 0,
+      "independent_validation": false,
+      "median_runtime_seconds_completed": 13.658316961000082,
+      "records_sha256": "5800b2e6ae6de396eaad1b8af1176e6cc4e1728785f80c21f65c7871c58b0e89",
+      "run_spec_sha256": "b91fd73589b3f52cc19bec271da55cec61476c38553f8f52a0c76cf0b2a92cd2",
+      "study_role": "technical_replication_training_overlap_unknown"
+    },
+    "strict": {
+      "available_regional_grades": 712,
+      "blank_csv_scores_mean": "[redacted]",
+      "clinician_confirmed_cases": 0,
+      "completed": 96,
+      "denominator": 100,
+      "end_to_end_ct_only_throughput": false,
+      "failed": 4,
+      "hijdra_accuracy_evaluation": false,
+      "independent_validation": false,
+      "input_route": "imported_model_output_replay",
+      "not_evaluated_cases": 4,
+      "numeric_cisternal_subtotals": 3,
+      "numeric_combined_totals": 3,
+      "numeric_ventricular_subtotals": 52,
+      "prediction_abstained_cases_completed": 93,
+      "prediction_exact14_available_cases": 3,
+      "prediction_exact14_available_fraction_all_cases": 0.03,
+      "records_sha256": "8fdc31c3ea0f13341650c6e2e234c9f3ffd04dde788de2e4e951697e64d9d373",
+      "reference_abstained_cases_completed": 94,
+      "reference_exact14_available_cases": 2,
+      "run_spec_sha256": "d40f517af1fb848b2a83d9a0568ab9bb1858e831362f4d40767275a907dbb21d",
+      "study_role": "technical_replication_training_overlap_unknown",
+      "timing_scope": "downstream_replay_including_integrity_checks_no_inference"
+    }
+  },
+  "upstream_registration_failures": [
+    "sah_rhuh_029",
+    "sah_rhuh_046",
+    "sah_rhuh_058",
+    "sah_rhuh_074"
+  ]
+}

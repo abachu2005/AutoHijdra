@@ -1,0 +1,266 @@
+{
+  "datasets": [
+    {
+      "access": {
+        "automatic_download": true,
+        "status": "open"
+      },
+      "cohort_metadata": {
+        "split_source": null,
+        "training_overlap": "unknown; check source model and patient-level overlap",
+        "volume_count": null
+      },
+      "files": [
+        {
+          "archive_format": "rar",
+          "checksum": {
+            "algorithm": "md5",
+            "provenance": "upstream",
+            "source": "https://zenodo.org/api/records/8228847",
+            "value": "a67bf358ebb326f156071864c318ab42"
+          },
+          "download_url": "https://zenodo.org/api/records/8228847/files/subarachnoid_hemorrhage_rhuh.rar/content",
+          "name": "subarachnoid_hemorrhage_rhuh.rar",
+          "size_bytes": 648502298
+        }
+      ],
+      "id": "rio_hortega_sah_segmentation",
+      "input_domain": "skull_stripped_normalized_template",
+      "input_domain_source": "https://zenodo.org/api/records/8228847",
+      "intended_use": [
+        "engineering integration",
+        "hemorrhage segmentation component evaluation"
+      ],
+      "label_semantics": {
+        "allowed_labels": null,
+        "foreground_labels": null,
+        "source": "https://zenodo.org/api/records/8228847",
+        "target": "hemorrhage_in_sah_cohort_not_subtype_verified",
+        "uncertainty": "Expert bleeding segmentation is documented; voxel IDs and separate SAH/IVH coverage are unverified until archive/documentation audit. SAH diagnosis does not imply SAH-only masks."
+      },
+      "license": "CC-BY-4.0",
+      "license_source": "https://zenodo.org/api/records/8228847",
+      "not_valid_for": [
+        "independent Hijdra regional-grade agreement",
+        "claims of clinical Hijdra accuracy"
+      ],
+      "notes": "Public metadata explicitly documents anonymization, resampling, skull stripping and intensity normalization. Not clinical_ncct_hu. Exact archive layout and patient count are not yet inspected; no binary downloaded.",
+      "record_url": "https://zenodo.org/records/8228847",
+      "title": "Non-Contrast CT Scans Dataset for Subarachnoid Hemorrhage: Bleeding Segmentation"
+    },
+    {
+      "access": {
+        "automatic_download": true,
+        "notes": "Official WuBiao/BHSD URL resolves to Wendy-Fly/BHSD; API reports gated=false. Public access does not waive NCND terms.",
+        "requires_noncommercial_acknowledgement": true,
+        "source": "https://huggingface.co/api/datasets/Wendy-Fly/BHSD",
+        "status": "open_noncommercial"
+      },
+      "cohort_metadata": {
+        "official_test_volumes": 96,
+        "official_train_test_first_id_overlap_observed": 0,
+        "official_training_volumes": 96,
+        "split_file_size_bytes": 20746,
+        "split_git_blob_sha1": "81ec61b7e06f6fa8741b75117f10435c86c986cb",
+        "split_source": "https://github.com/White65534/BHSD/blob/2c134161a06edcf0edd98aae8addc5cb8af88aae/dataset.json",
+        "training_overlap": "unknown for selected model; source RSNA overlap must also be audited",
+        "uncertainty": "192 pixel-annotated volumes is consistent. Other source descriptions disagree on slice-labeled counts (1980/2000/2200); these are not voxel references and are not acquired for segmentation evaluation.",
+        "volume_count": 192
+      },
+      "files": [
+        {
+          "archive_format": "zip",
+          "checksum": {
+            "algorithm": "sha256",
+            "kind": "Git LFS content OID, not Git blob SHA1",
+            "provenance": "upstream",
+            "source": "https://huggingface.co/api/datasets/Wendy-Fly/BHSD/tree/e4751a31843ad7667b4459eaf3fd9698e6793beb",
+            "value": "582bf184af993541a4958a4d209a6a44e3bbe702a5daefaf9fb1733a4e7a6e39"
+          },
+          "download_url": "https://huggingface.co/datasets/Wendy-Fly/BHSD/resolve/e4751a31843ad7667b4459eaf3fd9698e6793beb/label_192.zip",
+          "name": "label_192.zip",
+          "size_bytes": 1446135083
+        }
+      ],
+      "id": "bhsd_pixel_192",
+      "input_domain": "clinical_ncct_hu_unverified",
+      "input_domain_source": "https://arxiv.org/abs/2308.11298",
+      "intended_use": [
+        "noncommercial technical segmentation evaluation with source-linked labels and explicitly audited HU semantics"
+      ],
+      "label_semantics": {
+        "allowed_labels": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "foreground_labels": [
+          3,
+          4
+        ],
+        "labels": {
+          "0": "background",
+          "1": "epidural",
+          "2": "intraparenchymal",
+          "3": "intraventricular",
+          "4": "subarachnoid",
+          "5": "subdural"
+        },
+        "source": "https://github.com/White65534/BHSD/blob/2c134161a06edcf0edd98aae8addc5cb8af88aae/dataset.json",
+        "target": "SAH_IVH"
+      },
+      "license": "LicenseRef-BHSD-NCND",
+      "license_source": "https://github.com/White65534/BHSD/blob/2c134161a06edcf0edd98aae8addc5cb8af88aae/README.md",
+      "license_uncertainty": "Official README says NCND, no commercial use, do not modify BHSD for another dataset; license.png is supplied instead of LICENSE. Hugging Face card says MIT, conflicting with official terms. Do not interpret mirror metadata as a permissive relicensing; do not redistribute derived datasets. Formal CC version not inferred from paper license.",
+      "not_valid_for": [
+        "commercial dataset use",
+        "redistribution of adapted dataset",
+        "independent clinical Hijdra-grade accuracy"
+      ],
+      "notes": "Archive layout not inspected. Source card warns files may need .nii.gz suffix; tool does not rename or resample automatically. Explicit case mapping prevents accidental image/mask pairing.",
+      "record_url": "https://github.com/White65534/BHSD",
+      "source_revision": "2c134161a06edcf0edd98aae8addc5cb8af88aae",
+      "title": "BHSD: 192 volumes with pixel-level multiclass hemorrhage annotations"
+    },
+    {
+      "access": {
+        "automatic_download": true,
+        "requires_noncommercial_acknowledgement": true,
+        "status": "open_noncommercial"
+      },
+      "cohort_metadata": {
+        "all_volumes_ich_positive": true,
+        "split_source": null,
+        "training_overlap": "unknown; audit CQ500 training overlap for chosen model",
+        "volume_count": 51
+      },
+      "component_licenses": [
+        {
+          "component": "Seg-CQ500 annotation release",
+          "license": "CC-BY-4.0",
+          "source": "https://zenodo.org/api/records/8063221"
+        },
+        {
+          "component": "Underlying CQ500 images",
+          "license": "CC-BY-NC-SA (version and individual-content EULA require recheck)",
+          "source": "https://www.qure.ai/us/blog/challenges-of-development-validation-of-deep-learning-for-radiology"
+        }
+      ],
+      "files": [
+        {
+          "archive_format": "zip",
+          "checksum": {
+            "algorithm": "md5",
+            "provenance": "upstream",
+            "source": "https://zenodo.org/api/records/8063221",
+            "value": "e48ec9d89a42a859dcf0719498631ae6"
+          },
+          "download_url": "https://zenodo.org/api/records/8063221/files/Seg-CQ500.zip/content",
+          "name": "Seg-CQ500.zip",
+          "size_bytes": 2459717672
+        }
+      ],
+      "id": "seg_cq500",
+      "input_domain": "clinical_ncct_hu_unverified",
+      "input_domain_source": "https://www.frontiersin.org/journals/neuroimaging/articles/10.3389/fnimg.2023.1157565/full",
+      "intended_use": [
+        "binary all-ICH technical component evaluation with an all-ICH model"
+      ],
+      "label_semantics": {
+        "allowed_labels": [
+          0,
+          1
+        ],
+        "foreground_labels": [
+          1
+        ],
+        "source": "https://www.frontiersin.org/journals/neuroimaging/articles/10.3389/fnimg.2023.1157565/full",
+        "target": "all_ICH",
+        "uncertainty": "Binary ICH task documented; actual stored voxel IDs must be checked on ingestion. No subtype separation."
+      },
+      "license": "CC-BY-4.0",
+      "license_source": "https://zenodo.org/api/records/8063221",
+      "license_uncertainty": "Zenodo's annotation license does not override underlying CQ500 image rights. Original image host returned HTTP 500; archived EULA not verified. Restrict combined image/mask use to noncommercial technical research pending terms audit; no redistribution.",
+      "not_valid_for": [
+        "SAH-specific or SAH_IVH Dice",
+        "SAH subtype sensitivity",
+        "healthy-case specificity",
+        "clinical Hijdra-grade accuracy"
+      ],
+      "notes": "Existing SAH_IVH benchmark contract must reject these binary references. No implicit remapping of ICH foreground to SAH. Image inclusion and archive layout uninspected.",
+      "record_url": "https://zenodo.org/records/8063221",
+      "title": "Seg-CQ500: 51 CT volumes with binary intracranial hemorrhage masks"
+    },
+    {
+      "access": {
+        "agreement_git_blob_sha1": "e4098cdae79e93d23ea9a1614a4c9482289f5fd3",
+        "agreement_size_bytes": 107522,
+        "agreement_url": "https://github.com/PerceptionComputingLab/INSTANCE2022/blob/main/Agreements/instance2022_agreements.pdf",
+        "anonymous_http_status_observed": 403,
+        "automatic_download": false,
+        "dataset_page": "https://instance.grand-challenge.org/Dataset/",
+        "notes": "Agreement metadata inspected, PDF text not decoded in this environment. No agreement signed, no auth bypass attempted. Human must confirm authorized software evaluation and obtain access before any ingestion.",
+        "status": "blocked_access_and_use_terms"
+      },
+      "cohort_metadata": {
+        "closed_test_volumes": 70,
+        "public_reference_count_verified": null,
+        "training_overlap": "unknown",
+        "training_volumes": 100,
+        "validation_volumes": 30,
+        "volume_count": 200
+      },
+      "files": [],
+      "id": "instance2022",
+      "input_domain": "clinical_ncct_hu_unverified",
+      "input_domain_source": "https://instance.grand-challenge.org/",
+      "intended_use": [
+        "inventory candidate only until permission and access clarified"
+      ],
+      "label_semantics": {
+        "allowed_labels": null,
+        "foreground_labels": null,
+        "source": "https://instance.grand-challenge.org/",
+        "target": "all_ICH",
+        "uncertainty": "ICH task documented; stored label IDs not verified from accessible primary metadata."
+      },
+      "license": null,
+      "license_source": "https://instance.grand-challenge.org/Participation/",
+      "license_uncertainty": "Participation page literally says CC BY-NC-ND 6.0 (not a recognized CC release); preserve as unverified, not CC-BY-NC-ND-4.0. It requires signed agreement and challenge-only use, prohibits other algorithm development and redistribution. 2026-09-11 public-access news does not resolve these terms.",
+      "not_valid_for": [
+        "automatic download",
+        "unauthorized non-challenge use",
+        "SAH-specific evaluation",
+        "clinical Hijdra validation"
+      ],
+      "record_url": "https://instance.grand-challenge.org/",
+      "title": "INSTANCE 2022 noncontrast head CT intracranial hemorrhage challenge"
+    },
+    {
+      "files": [],
+      "id": "synthetic_geometry_fixtures",
+      "intended_use": [
+        "unit tests",
+        "orientation tests",
+        "volume-conservation tests"
+      ],
+      "license": "Apache-2.0",
+      "notes": "Generated at test time; contains no patient data.",
+      "title": "AutoHijdra generated geometry fixtures"
+    }
+  ],
+  "download_probe": "HTTPS HEAD only on 2026-12-02: all three registered archive URLs returned 200 with Content-Length matching size_bytes. No archive bodies downloaded.",
+  "excluded_datasets": [
+    {
+      "id": "hemorica",
+      "reason": "Withdrawn; excluded from acquisition and evaluation."
+    }
+  ],
+  "integrity_policy": "Upstream checksums verify consistency with published metadata, not independent authenticity. Observed SHA256 freezes are explicitly local reproducibility evidence, never upstream authentication.",
+  "schema_version": "2.0",
+  "scope": "Public-source technical software evaluation only; no clinical Hijdra validation or manuscript. No dataset binaries are bundled.",
+  "verified_on": "2026-12-02"
+}

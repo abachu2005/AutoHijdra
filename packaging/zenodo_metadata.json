@@ -1,0 +1,19 @@
+{
+  "access_right": "open",
+  "creators": [
+    {
+      "name": "Bachu, Abhinav"
+    }
+  ],
+  "description": "Open-source software for an assisted intracranial blood-mask review and scoring workflow. Includes source code and pixel-free technical verification and public CT evaluation summaries. Public cohort transfer results, downstream score availability, and operational failures are reported separately. This release does not establish clinical diagnostic accuracy, expert regional Hijdra agreement, reader time savings, or outcome prediction. Patient images and third-party model weights are not redistributed.",
+  "keywords": [
+    "software",
+    "reproducibility",
+    "computed tomography",
+    "technical verification"
+  ],
+  "license": "Apache-2.0",
+  "title": "AutoHijdra v0.1.1: technical software and reproducibility evidence",
+  "upload_type": "software",
+  "version": "0.1.1"
+}

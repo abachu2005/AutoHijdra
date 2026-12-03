@@ -1,0 +1,352 @@
+{
+  "cases": 20,
+  "known_limitations": [
+    "No visual expert anatomy validation was performed.",
+    "Normalized territories are navigation scaffolds, not cistern lumina.",
+    "A passing geometry check does not establish regional correctness."
+  ],
+  "passed_geometry": 20,
+  "results": [
+    {
+      "case": "sah_rhuh_001",
+      "engineering_result": "eligible_for_provisional_normalized_navigation",
+      "finite_affine": true,
+      "left_right_axis_sign": 1.0,
+      "positive_voxel_volume": true,
+      "shape": [
+        193,
+        229,
+        193
+      ],
+      "zooms_mm": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "case": "sah_rhuh_002",
+      "engineering_result": "eligible_for_provisional_normalized_navigation",
+      "finite_affine": true,
+      "left_right_axis_sign": 1.0,
+      "positive_voxel_volume": true,
+      "shape": [
+        193,
+        229,
+        193
+      ],
+      "zooms_mm": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "case": "sah_rhuh_003",
+      "engineering_result": "eligible_for_provisional_normalized_navigation",
+      "finite_affine": true,
+      "left_right_axis_sign": 1.0,
+      "positive_voxel_volume": true,
+      "shape": [
+        193,
+        229,
+        193
+      ],
+      "zooms_mm": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "case": "sah_rhuh_004",
+      "engineering_result": "eligible_for_provisional_normalized_navigation",
+      "finite_affine": true,
+      "left_right_axis_sign": 1.0,
+      "positive_voxel_volume": true,
+      "shape": [
+        193,
+        229,
+        193
+      ],
+      "zooms_mm": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "case": "sah_rhuh_005",
+      "engineering_result": "eligible_for_provisional_normalized_navigation",
+      "finite_affine": true,
+      "left_right_axis_sign": 1.0,
+      "positive_voxel_volume": true,
+      "shape": [
+        193,
+        229,
+        193
+      ],
+      "zooms_mm": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "case": "sah_rhuh_006",
+      "engineering_result": "eligible_for_provisional_normalized_navigation",
+      "finite_affine": true,
+      "left_right_axis_sign": 1.0,
+      "positive_voxel_volume": true,
+      "shape": [
+        193,
+        229,
+        193
+      ],
+      "zooms_mm": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "case": "sah_rhuh_007",
+      "engineering_result": "eligible_for_provisional_normalized_navigation",
+      "finite_affine": true,
+      "left_right_axis_sign": 1.0,
+      "positive_voxel_volume": true,
+      "shape": [
+        193,
+        229,
+        193
+      ],
+      "zooms_mm": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "case": "sah_rhuh_008",
+      "engineering_result": "eligible_for_provisional_normalized_navigation",
+      "finite_affine": true,
+      "left_right_axis_sign": 1.0,
+      "positive_voxel_volume": true,
+      "shape": [
+        193,
+        229,
+        193
+      ],
+      "zooms_mm": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "case": "sah_rhuh_009",
+      "engineering_result": "eligible_for_provisional_normalized_navigation",
+      "finite_affine": true,
+      "left_right_axis_sign": 1.0,
+      "positive_voxel_volume": true,
+      "shape": [
+        193,
+        229,
+        193
+      ],
+      "zooms_mm": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "case": "sah_rhuh_010",
+      "engineering_result": "eligible_for_provisional_normalized_navigation",
+      "finite_affine": true,
+      "left_right_axis_sign": 1.0,
+      "positive_voxel_volume": true,
+      "shape": [
+        193,
+        229,
+        193
+      ],
+      "zooms_mm": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "case": "sah_rhuh_011",
+      "engineering_result": "eligible_for_provisional_normalized_navigation",
+      "finite_affine": true,
+      "left_right_axis_sign": 1.0,
+      "positive_voxel_volume": true,
+      "shape": [
+        193,
+        229,
+        193
+      ],
+      "zooms_mm": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "case": "sah_rhuh_012",
+      "engineering_result": "eligible_for_provisional_normalized_navigation",
+      "finite_affine": true,
+      "left_right_axis_sign": 1.0,
+      "positive_voxel_volume": true,
+      "shape": [
+        193,
+        229,
+        193
+      ],
+      "zooms_mm": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "case": "sah_rhuh_013",
+      "engineering_result": "eligible_for_provisional_normalized_navigation",
+      "finite_affine": true,
+      "left_right_axis_sign": 1.0,
+      "positive_voxel_volume": true,
+      "shape": [
+        193,
+        229,
+        193
+      ],
+      "zooms_mm": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "case": "sah_rhuh_014",
+      "engineering_result": "eligible_for_provisional_normalized_navigation",
+      "finite_affine": true,
+      "left_right_axis_sign": 1.0,
+      "positive_voxel_volume": true,
+      "shape": [
+        193,
+        229,
+        193
+      ],
+      "zooms_mm": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "case": "sah_rhuh_015",
+      "engineering_result": "eligible_for_provisional_normalized_navigation",
+      "finite_affine": true,
+      "left_right_axis_sign": 1.0,
+      "positive_voxel_volume": true,
+      "shape": [
+        193,
+        229,
+        193
+      ],
+      "zooms_mm": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "case": "sah_rhuh_016",
+      "engineering_result": "eligible_for_provisional_normalized_navigation",
+      "finite_affine": true,
+      "left_right_axis_sign": 1.0,
+      "positive_voxel_volume": true,
+      "shape": [
+        193,
+        229,
+        193
+      ],
+      "zooms_mm": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "case": "sah_rhuh_017",
+      "engineering_result": "eligible_for_provisional_normalized_navigation",
+      "finite_affine": true,
+      "left_right_axis_sign": 1.0,
+      "positive_voxel_volume": true,
+      "shape": [
+        193,
+        229,
+        193
+      ],
+      "zooms_mm": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "case": "sah_rhuh_018",
+      "engineering_result": "eligible_for_provisional_normalized_navigation",
+      "finite_affine": true,
+      "left_right_axis_sign": 1.0,
+      "positive_voxel_volume": true,
+      "shape": [
+        193,
+        229,
+        193
+      ],
+      "zooms_mm": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "case": "sah_rhuh_019",
+      "engineering_result": "eligible_for_provisional_normalized_navigation",
+      "finite_affine": true,
+      "left_right_axis_sign": 1.0,
+      "positive_voxel_volume": true,
+      "shape": [
+        193,
+        229,
+        193
+      ],
+      "zooms_mm": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "case": "sah_rhuh_020",
+      "engineering_result": "eligible_for_provisional_normalized_navigation",
+      "finite_affine": true,
+      "left_right_axis_sign": 1.0,
+      "positive_voxel_volume": true,
+      "shape": [
+        193,
+        229,
+        193
+      ],
+      "zooms_mm": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  ],
+  "status": "engineering-only"
+}

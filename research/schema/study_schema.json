@@ -1,0 +1,1338 @@
+{
+  "choices": {
+    "aneurysm_treatment": [
+      "clipping",
+      "coiling",
+      "flow_diversion",
+      "other_endovascular",
+      "none",
+      "unknown"
+    ],
+    "eligibility": [
+      "pending",
+      "eligible",
+      "excluded"
+    ],
+    "ethnicity": [
+      "hispanic_latino",
+      "not_hispanic_latino",
+      "unknown",
+      "not_collected"
+    ],
+    "grade_status": [
+      "proposed",
+      "abstained",
+      "missing"
+    ],
+    "label_source": [
+      "independent_retrospective_review",
+      "existing_complete_regional_score",
+      "consensus",
+      "adjudicated"
+    ],
+    "outcome_status": [
+      "observed",
+      "not_available",
+      "not_applicable",
+      "not_collected",
+      "unknown"
+    ],
+    "qc_status": [
+      "pending",
+      "passed",
+      "warning",
+      "failed",
+      "abstained",
+      "not_run"
+    ],
+    "race": [
+      "american_indian_alaska_native",
+      "asian",
+      "black_african_american",
+      "native_hawaiian_pacific_islander",
+      "white",
+      "multiple",
+      "other",
+      "unknown",
+      "not_collected"
+    ],
+    "reference_status": [
+      "complete",
+      "incomplete",
+      "ungradable"
+    ],
+    "review_status": [
+      "pending",
+      "accepted",
+      "overridden",
+      "unknown",
+      "ungradable"
+    ],
+    "scan_status": [
+      "pending",
+      "selected",
+      "excluded",
+      "superseded"
+    ],
+    "sex": [
+      "female",
+      "male",
+      "intersex",
+      "another_or_unknown"
+    ],
+    "split": [
+      "development",
+      "validation",
+      "test",
+      "unassigned"
+    ],
+    "yes_no_unknown": [
+      "yes",
+      "no",
+      "unknown"
+    ]
+  },
+  "keys": {
+    "patient": [
+      "study_id"
+    ],
+    "reference": [
+      "study_id",
+      "scan_id",
+      "reader_id"
+    ],
+    "review": [
+      "study_id",
+      "scan_id",
+      "run_id",
+      "reader_id",
+      "revision_id"
+    ],
+    "run": [
+      "study_id",
+      "scan_id",
+      "run_id"
+    ],
+    "scan": [
+      "study_id",
+      "scan_id"
+    ]
+  },
+  "missing_statuses": [
+    "observed",
+    "not_available",
+    "not_applicable",
+    "not_collected",
+    "unknown"
+  ],
+  "regions": [
+    {
+      "group": "cistern",
+      "id": "interhemispheric_fissure",
+      "label": "Frontal interhemispheric fissure"
+    },
+    {
+      "group": "cistern",
+      "id": "left_lateral_sylvian_fissure",
+      "label": "Left lateral Sylvian fissure"
+    },
+    {
+      "group": "cistern",
+      "id": "right_lateral_sylvian_fissure",
+      "label": "Right lateral Sylvian fissure"
+    },
+    {
+      "group": "cistern",
+      "id": "left_basal_sylvian_fissure",
+      "label": "Left basal Sylvian fissure"
+    },
+    {
+      "group": "cistern",
+      "id": "right_basal_sylvian_fissure",
+      "label": "Right basal Sylvian fissure"
+    },
+    {
+      "group": "cistern",
+      "id": "left_suprasellar_cistern",
+      "label": "Left suprasellar cistern"
+    },
+    {
+      "group": "cistern",
+      "id": "right_suprasellar_cistern",
+      "label": "Right suprasellar cistern"
+    },
+    {
+      "group": "cistern",
+      "id": "left_ambient_cistern",
+      "label": "Left ambient cistern"
+    },
+    {
+      "group": "cistern",
+      "id": "right_ambient_cistern",
+      "label": "Right ambient cistern"
+    },
+    {
+      "group": "cistern",
+      "id": "quadrigeminal_cistern",
+      "label": "Quadrigeminal cistern"
+    },
+    {
+      "group": "ventricle",
+      "id": "left_lateral_ventricle",
+      "label": "Left lateral ventricle"
+    },
+    {
+      "group": "ventricle",
+      "id": "right_lateral_ventricle",
+      "label": "Right lateral ventricle"
+    },
+    {
+      "group": "ventricle",
+      "id": "third_ventricle",
+      "label": "Third ventricle"
+    },
+    {
+      "group": "ventricle",
+      "id": "fourth_ventricle",
+      "label": "Fourth ventricle"
+    }
+  ],
+  "schema_version": "1.0.0",
+  "sheets": [
+    {
+      "fields": [
+        [
+          "study_id",
+          "Coded study identifier",
+          "text",
+          true,
+          "coded",
+          "research"
+        ],
+        [
+          "screening_status",
+          "Screening disposition",
+          "choice:eligibility",
+          true,
+          "derived",
+          "research"
+        ],
+        [
+          "source_list",
+          "Source used to identify candidate",
+          "text",
+          false,
+          "observed",
+          "restricted"
+        ],
+        [
+          "adult_18_plus",
+          "Age 18 years or older",
+          "choice:yes_no_unknown",
+          true,
+          "observed",
+          "research"
+        ],
+        [
+          "sah_on_ncct",
+          "Subarachnoid hemorrhage visible on NCCT",
+          "choice:yes_no_unknown",
+          true,
+          "observed",
+          "research"
+        ],
+        [
+          "aneurysmal_source_confirmed",
+          "Aneurysmal source confirmed",
+          "choice:yes_no_unknown",
+          true,
+          "observed",
+          "research"
+        ],
+        [
+          "pretreatment_ncct_available",
+          "Pretreatment diagnostic NCCT available",
+          "choice:yes_no_unknown",
+          true,
+          "observed",
+          "research"
+        ],
+        [
+          "adequate_image_quality",
+          "Adequate image quality and coverage",
+          "choice:yes_no_unknown",
+          true,
+          "observed",
+          "research"
+        ],
+        [
+          "exclusion_reason",
+          "Prespecified exclusion reason",
+          "text",
+          false,
+          "observed",
+          "research"
+        ],
+        [
+          "eligibility_verified_by",
+          "Study personnel code verifying eligibility",
+          "text",
+          false,
+          "observed",
+          "restricted"
+        ],
+        [
+          "eligibility_verified_date",
+          "Eligibility verification date",
+          "date",
+          false,
+          "observed",
+          "restricted"
+        ]
+      ],
+      "grain": "one row per candidate patient",
+      "name": "SCREENING_LOG",
+      "unique_key": [
+        "study_id"
+      ]
+    },
+    {
+      "fields": [
+        [
+          "study_id",
+          "Coded study identifier",
+          "text",
+          true,
+          "coded",
+          "research"
+        ],
+        [
+          "analysis_split",
+          "Patient-level analysis partition",
+          "choice:split",
+          true,
+          "derived",
+          "research"
+        ],
+        [
+          "age_years",
+          "Age at qualifying presentation",
+          "integer:18:120",
+          false,
+          "observed",
+          "limited"
+        ],
+        [
+          "sex",
+          "Sex recorded in source record",
+          "choice:sex",
+          false,
+          "observed",
+          "limited"
+        ],
+        [
+          "race",
+          "Race recorded in source record",
+          "choice:race",
+          false,
+          "observed",
+          "limited"
+        ],
+        [
+          "ethnicity",
+          "Ethnicity recorded in source record",
+          "choice:ethnicity",
+          false,
+          "observed",
+          "limited"
+        ],
+        [
+          "smoking_status",
+          "Smoking status at presentation",
+          "text",
+          false,
+          "observed",
+          "research"
+        ],
+        [
+          "hunt_hess_grade",
+          "Hunt and Hess grade",
+          "integer:1:5",
+          false,
+          "observed",
+          "research"
+        ],
+        [
+          "wfns_grade",
+          "WFNS grade",
+          "integer:1:5",
+          false,
+          "observed",
+          "research"
+        ],
+        [
+          "gcs_admission",
+          "Admission Glasgow Coma Scale",
+          "integer:3:15",
+          false,
+          "observed",
+          "research"
+        ],
+        [
+          "modified_fisher_grade",
+          "Modified Fisher grade",
+          "integer:0:4",
+          false,
+          "observed",
+          "research"
+        ],
+        [
+          "aneurysm_location",
+          "Ruptured aneurysm location",
+          "text",
+          false,
+          "observed",
+          "research"
+        ],
+        [
+          "aneurysm_size_mm",
+          "Maximum aneurysm size",
+          "decimal:0:100",
+          false,
+          "observed",
+          "research"
+        ],
+        [
+          "aneurysm_treatment",
+          "Primary aneurysm treatment",
+          "choice:aneurysm_treatment",
+          false,
+          "observed",
+          "research"
+        ],
+        [
+          "case_missing_status",
+          "Overall case abstraction availability",
+          "choice:outcome_status",
+          true,
+          "derived",
+          "research"
+        ],
+        [
+          "source_reference",
+          "Coded source reference or abstraction form",
+          "text",
+          false,
+          "observed",
+          "restricted"
+        ]
+      ],
+      "grain": "one row per included patient",
+      "name": "CASE_DATA",
+      "unique_key": [
+        "study_id"
+      ]
+    },
+    {
+      "fields": [
+        [
+          "study_id",
+          "Coded study identifier",
+          "text",
+          true,
+          "coded",
+          "research"
+        ],
+        [
+          "scan_id",
+          "Coded scan/series identifier",
+          "text",
+          true,
+          "coded",
+          "research"
+        ],
+        [
+          "scan_status",
+          "Selection disposition",
+          "choice:scan_status",
+          true,
+          "derived",
+          "research"
+        ],
+        [
+          "timing_from_ictus_hours",
+          "Hours from ictus to image",
+          "decimal:0:1000",
+          false,
+          "observed",
+          "limited"
+        ],
+        [
+          "timing_from_presentation_hours",
+          "Hours from presentation to image",
+          "decimal:-24:1000",
+          false,
+          "observed",
+          "limited"
+        ],
+        [
+          "pretreatment",
+          "Image acquired before aneurysm treatment",
+          "choice:yes_no_unknown",
+          true,
+          "observed",
+          "research"
+        ],
+        [
+          "rows",
+          "Voxel rows",
+          "integer:1:4096",
+          false,
+          "observed",
+          "research"
+        ],
+        [
+          "columns",
+          "Voxel columns",
+          "integer:1:4096",
+          false,
+          "observed",
+          "research"
+        ],
+        [
+          "slices",
+          "Number of reconstructed slices",
+          "integer:1:4096",
+          false,
+          "observed",
+          "research"
+        ],
+        [
+          "spacing_x_mm",
+          "Voxel spacing x",
+          "decimal:0:20",
+          false,
+          "observed",
+          "research"
+        ],
+        [
+          "spacing_y_mm",
+          "Voxel spacing y",
+          "decimal:0:20",
+          false,
+          "observed",
+          "research"
+        ],
+        [
+          "spacing_z_mm",
+          "Voxel spacing z",
+          "decimal:0:50",
+          false,
+          "observed",
+          "research"
+        ],
+        [
+          "complete_cranial_coverage",
+          "Complete cranial coverage",
+          "choice:yes_no_unknown",
+          true,
+          "observed",
+          "research"
+        ],
+        [
+          "artifact_status",
+          "Artifact assessment",
+          "choice:qc_status",
+          true,
+          "observed",
+          "research"
+        ],
+        [
+          "image_quality_note",
+          "Concise coded quality note; no PHI",
+          "text",
+          false,
+          "observed",
+          "restricted"
+        ],
+        [
+          "source_file_sha256",
+          "SHA-256 of research image",
+          "sha256",
+          false,
+          "derived",
+          "research"
+        ]
+      ],
+      "grain": "one row per candidate CT series or reconstruction",
+      "name": "IMAGING_INVENTORY",
+      "unique_key": [
+        "study_id",
+        "scan_id"
+      ]
+    },
+    {
+      "fields": [
+        [
+          "study_id",
+          "Coded study identifier",
+          "text",
+          true,
+          "coded",
+          "research"
+        ],
+        [
+          "scan_id",
+          "Coded scan identifier",
+          "text",
+          true,
+          "coded",
+          "research"
+        ],
+        [
+          "run_id",
+          "Unique processing run identifier",
+          "text",
+          true,
+          "generated",
+          "research"
+        ],
+        [
+          "ingest_status",
+          "Ingestion stage status",
+          "choice:qc_status",
+          true,
+          "derived",
+          "research"
+        ],
+        [
+          "segmentation_status",
+          "Segmentation stage status",
+          "choice:qc_status",
+          true,
+          "derived",
+          "research"
+        ],
+        [
+          "localization_status",
+          "Localization stage status",
+          "choice:qc_status",
+          true,
+          "derived",
+          "research"
+        ],
+        [
+          "measurement_status",
+          "Measurement stage status",
+          "choice:qc_status",
+          true,
+          "derived",
+          "research"
+        ],
+        [
+          "scoring_status",
+          "Scoring stage status",
+          "choice:qc_status",
+          true,
+          "derived",
+          "research"
+        ],
+        [
+          "failure_code",
+          "Machine-readable failure code",
+          "text",
+          false,
+          "derived",
+          "research"
+        ],
+        [
+          "failure_detail",
+          "Non-PHI failure detail",
+          "text",
+          false,
+          "derived",
+          "restricted"
+        ],
+        [
+          "runtime_seconds",
+          "Total processing time in seconds",
+          "decimal:0:1000000",
+          false,
+          "derived",
+          "research"
+        ],
+        [
+          "requires_manual_review",
+          "Manual review required",
+          "choice:yes_no_unknown",
+          true,
+          "derived",
+          "research"
+        ],
+        [
+          "software_version",
+          "AutoHijdra software version",
+          "text",
+          true,
+          "derived",
+          "research"
+        ],
+        [
+          "model_id",
+          "Segmentation model identifier",
+          "text",
+          false,
+          "derived",
+          "research"
+        ],
+        [
+          "model_sha256",
+          "Model artifact SHA-256",
+          "sha256",
+          false,
+          "derived",
+          "research"
+        ],
+        [
+          "ruleset_version",
+          "Scoring ruleset version",
+          "text",
+          false,
+          "derived",
+          "research"
+        ],
+        [
+          "dependency_fingerprint",
+          "Combined dependency fingerprint",
+          "sha256",
+          true,
+          "derived",
+          "research"
+        ]
+      ],
+      "grain": "one row per processing run",
+      "name": "PROCESSING_QC",
+      "unique_key": [
+        "study_id",
+        "scan_id",
+        "run_id"
+      ]
+    },
+    {
+      "fields": [
+        [
+          "study_id",
+          "Coded study identifier",
+          "text",
+          true,
+          "coded",
+          "research"
+        ],
+        [
+          "scan_id",
+          "Coded scan identifier",
+          "text",
+          true,
+          "coded",
+          "research"
+        ],
+        [
+          "run_id",
+          "Unique processing run identifier",
+          "text",
+          true,
+          "generated",
+          "research"
+        ],
+        [
+          "created_at",
+          "Run completion timestamp",
+          "datetime",
+          true,
+          "derived",
+          "limited"
+        ],
+        [
+          "overall_status",
+          "Whole-case output status",
+          "choice:qc_status",
+          true,
+          "derived",
+          "research"
+        ],
+        [
+          "cisternal_total",
+          "Automated cisternal total; blank unless complete",
+          "formula",
+          false,
+          "calculated",
+          "research"
+        ],
+        [
+          "ventricular_total",
+          "Automated ventricular total; blank unless complete",
+          "formula",
+          false,
+          "calculated",
+          "research"
+        ],
+        [
+          "hijdra_total",
+          "Automated total; blank unless complete",
+          "formula",
+          false,
+          "calculated",
+          "research"
+        ]
+      ],
+      "grain": "one row per processing run",
+      "name": "AUTOHIJDRA_OUTPUT",
+      "region_bundle": "automated",
+      "unique_key": [
+        "study_id",
+        "scan_id",
+        "run_id"
+      ]
+    },
+    {
+      "fields": [
+        [
+          "study_id",
+          "Coded study identifier",
+          "text",
+          true,
+          "coded",
+          "research"
+        ],
+        [
+          "scan_id",
+          "Coded scan identifier",
+          "text",
+          true,
+          "coded",
+          "research"
+        ],
+        [
+          "run_id",
+          "Reviewed processing run",
+          "text",
+          true,
+          "observed",
+          "research"
+        ],
+        [
+          "reader_id",
+          "Coded assisted reviewer identifier",
+          "text",
+          true,
+          "coded",
+          "restricted"
+        ],
+        [
+          "revision_id",
+          "Review revision identifier",
+          "text",
+          true,
+          "generated",
+          "research"
+        ],
+        [
+          "review_started_at",
+          "Review start timestamp",
+          "datetime",
+          false,
+          "observed",
+          "limited"
+        ],
+        [
+          "review_completed_at",
+          "Review completion timestamp",
+          "datetime",
+          false,
+          "observed",
+          "limited"
+        ],
+        [
+          "review_seconds",
+          "Review duration in seconds",
+          "decimal:0:100000",
+          false,
+          "derived",
+          "research"
+        ],
+        [
+          "dependency_fingerprint",
+          "Dependency fingerprint reviewed",
+          "sha256",
+          true,
+          "derived",
+          "research"
+        ],
+        [
+          "approval_valid",
+          "Approval remains valid for dependencies",
+          "choice:yes_no_unknown",
+          true,
+          "derived",
+          "research"
+        ],
+        [
+          "cisternal_total",
+          "Reviewed cisternal total; blank unless complete",
+          "formula",
+          false,
+          "calculated",
+          "research"
+        ],
+        [
+          "ventricular_total",
+          "Reviewed ventricular total; blank unless complete",
+          "formula",
+          false,
+          "calculated",
+          "research"
+        ],
+        [
+          "hijdra_total",
+          "Reviewed total; blank unless complete",
+          "formula",
+          false,
+          "calculated",
+          "research"
+        ],
+        [
+          "override_count",
+          "Number of overridden regional proposals",
+          "formula",
+          false,
+          "calculated",
+          "research"
+        ]
+      ],
+      "grain": "one row per finalized or working review revision",
+      "name": "ASSISTED_REVIEW",
+      "region_bundle": "review",
+      "unique_key": [
+        "study_id",
+        "scan_id",
+        "run_id",
+        "reader_id",
+        "revision_id"
+      ]
+    },
+    {
+      "fields": [
+        [
+          "study_id",
+          "Coded study identifier",
+          "text",
+          true,
+          "coded",
+          "research"
+        ],
+        [
+          "scan_id",
+          "Coded scan identifier",
+          "text",
+          true,
+          "coded",
+          "research"
+        ],
+        [
+          "region_id",
+          "Hijdra region identifier",
+          "choice:regions",
+          true,
+          "observed",
+          "research"
+        ],
+        [
+          "reader_1_id",
+          "First independent reader",
+          "text",
+          true,
+          "coded",
+          "restricted"
+        ],
+        [
+          "reader_1_grade",
+          "First reader grade",
+          "integer:0:3",
+          false,
+          "observed",
+          "research"
+        ],
+        [
+          "reader_2_id",
+          "Second independent reader",
+          "text",
+          true,
+          "coded",
+          "restricted"
+        ],
+        [
+          "reader_2_grade",
+          "Second reader grade",
+          "integer:0:3",
+          false,
+          "observed",
+          "research"
+        ],
+        [
+          "adjudicator_id",
+          "Coded adjudicator identifier",
+          "text",
+          false,
+          "coded",
+          "restricted"
+        ],
+        [
+          "final_grade",
+          "Adjudicated reference grade",
+          "integer:0:3",
+          false,
+          "adjudicated",
+          "research"
+        ],
+        [
+          "adjudication_status",
+          "Adjudication completion status",
+          "choice:reference_status",
+          true,
+          "derived",
+          "research"
+        ],
+        [
+          "rationale_code",
+          "Prespecified rationale code",
+          "text",
+          false,
+          "observed",
+          "research"
+        ]
+      ],
+      "grain": "one row per case-region requiring adjudication",
+      "name": "ADJUDICATION",
+      "unique_key": [
+        "study_id",
+        "scan_id",
+        "region_id"
+      ]
+    },
+    {
+      "fields": [
+        [
+          "study_id",
+          "Coded study identifier",
+          "text",
+          true,
+          "coded",
+          "research"
+        ],
+        [
+          "dci",
+          "Delayed cerebral ischemia",
+          "choice:yes_no_unknown",
+          false,
+          "observed",
+          "research"
+        ],
+        [
+          "dci_status",
+          "DCI ascertainment availability",
+          "choice:outcome_status",
+          true,
+          "derived",
+          "research"
+        ],
+        [
+          "angiographic_vasospasm",
+          "Angiographic vasospasm",
+          "choice:yes_no_unknown",
+          false,
+          "observed",
+          "research"
+        ],
+        [
+          "symptomatic_vasospasm",
+          "Symptomatic vasospasm",
+          "choice:yes_no_unknown",
+          false,
+          "observed",
+          "research"
+        ],
+        [
+          "vasospasm_treatment",
+          "Treatment directed at vasospasm",
+          "choice:yes_no_unknown",
+          false,
+          "observed",
+          "research"
+        ],
+        [
+          "acute_hydrocephalus",
+          "Acute hydrocephalus",
+          "choice:yes_no_unknown",
+          false,
+          "observed",
+          "research"
+        ],
+        [
+          "evd_placed",
+          "External ventricular drain placed",
+          "choice:yes_no_unknown",
+          false,
+          "observed",
+          "research"
+        ],
+        [
+          "shunt_dependent_hydrocephalus",
+          "Permanent CSF diversion",
+          "choice:yes_no_unknown",
+          false,
+          "observed",
+          "research"
+        ],
+        [
+          "discharge_mrs",
+          "Modified Rankin Scale at discharge",
+          "integer:0:6",
+          false,
+          "observed",
+          "research"
+        ],
+        [
+          "followup_mrs",
+          "Modified Rankin Scale at specified follow-up",
+          "integer:0:6",
+          false,
+          "observed",
+          "research"
+        ],
+        [
+          "followup_days",
+          "Days from presentation to follow-up mRS",
+          "integer:0:3650",
+          false,
+          "derived",
+          "research"
+        ],
+        [
+          "in_hospital_mortality",
+          "Death during index hospitalization",
+          "choice:yes_no_unknown",
+          false,
+          "observed",
+          "research"
+        ],
+        [
+          "length_of_stay_days",
+          "Index hospital length of stay",
+          "decimal:0:1000",
+          false,
+          "derived",
+          "research"
+        ],
+        [
+          "outcome_source",
+          "Coded ascertainment source",
+          "text",
+          false,
+          "observed",
+          "restricted"
+        ]
+      ],
+      "grain": "one row per included patient",
+      "name": "OUTCOMES",
+      "unique_key": [
+        "study_id"
+      ]
+    },
+    {
+      "fields": [
+        [
+          "dataset_version",
+          "Immutable analysis dataset version",
+          "text",
+          true,
+          "generated",
+          "research"
+        ],
+        [
+          "frozen_at",
+          "Freeze timestamp",
+          "datetime",
+          true,
+          "generated",
+          "limited"
+        ],
+        [
+          "selected_run_rule",
+          "Explicit processing-run selection rule",
+          "text",
+          true,
+          "observed",
+          "research"
+        ],
+        [
+          "selected_revision_rule",
+          "Explicit assisted-review revision rule",
+          "text",
+          true,
+          "observed",
+          "research"
+        ],
+        [
+          "reference_rule",
+          "Explicit independent-reference selection rule",
+          "text",
+          true,
+          "observed",
+          "research"
+        ],
+        [
+          "split_scope",
+          "Development/validation/test scope",
+          "choice:split",
+          true,
+          "observed",
+          "research"
+        ],
+        [
+          "patient_csv",
+          "Patient-level analysis file",
+          "text",
+          true,
+          "generated",
+          "research"
+        ],
+        [
+          "region_csv",
+          "Long-format regional analysis file",
+          "text",
+          true,
+          "generated",
+          "research"
+        ],
+        [
+          "manifest_json",
+          "Freeze manifest",
+          "text",
+          true,
+          "generated",
+          "research"
+        ],
+        [
+          "validation_status",
+          "Validation result",
+          "choice:qc_status",
+          true,
+          "derived",
+          "research"
+        ]
+      ],
+      "grain": "one row per frozen analysis release",
+      "name": "ANALYSIS_INDEX",
+      "unique_key": [
+        "dataset_version"
+      ]
+    },
+    {
+      "fields": [
+        [
+          "change_id",
+          "Unique change identifier",
+          "text",
+          true,
+          "generated",
+          "research"
+        ],
+        [
+          "changed_at",
+          "Change timestamp",
+          "datetime",
+          true,
+          "observed",
+          "limited"
+        ],
+        [
+          "changed_by",
+          "Coded study personnel identifier",
+          "text",
+          true,
+          "coded",
+          "restricted"
+        ],
+        [
+          "study_id",
+          "Affected study identifier",
+          "text",
+          false,
+          "coded",
+          "research"
+        ],
+        [
+          "sheet_name",
+          "Affected sheet",
+          "text",
+          true,
+          "observed",
+          "research"
+        ],
+        [
+          "record_key",
+          "Affected composite record key",
+          "text",
+          true,
+          "observed",
+          "research"
+        ],
+        [
+          "field_name",
+          "Affected field",
+          "text",
+          true,
+          "observed",
+          "research"
+        ],
+        [
+          "old_value",
+          "Previous value",
+          "text",
+          false,
+          "observed",
+          "restricted"
+        ],
+        [
+          "new_value",
+          "Replacement value",
+          "text",
+          false,
+          "observed",
+          "restricted"
+        ],
+        [
+          "reason_code",
+          "Reason for change",
+          "text",
+          true,
+          "observed",
+          "research"
+        ],
+        [
+          "dataset_version",
+          "Dataset version receiving change",
+          "text",
+          false,
+          "observed",
+          "research"
+        ]
+      ],
+      "grain": "one row per documented manual change",
+      "name": "CHANGE_LOG",
+      "unique_key": [
+        "change_id"
+      ]
+    }
+  ]
+}

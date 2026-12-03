@@ -1,0 +1,140 @@
+{
+  "artifacts": {
+    "pytest.log": "1cf68b90d4e563d0cf26f73e261b7dd6ef9a1abc20dedf17324ea6f77ef88672",
+    "pytest.xml": "80f3fb39c9cfbf43250e35b0b0178c3da07b450905a6897c4849a5b95e9de034",
+    "source_manifest.json": "fce2390fee8cfff8cf95b19dc12bfcfee6cd33d5e849ab3faec15793cfeb78f5"
+  },
+  "benchmark_id": "technical-freeze-verified-current-20261202",
+  "clinical_validation": false,
+  "counts": {
+    "errors": 0,
+    "failures": 0,
+    "passed": 579,
+    "skipped": 1,
+    "tests": 580
+  },
+  "desktop_acceptance_skipped": [],
+  "duration_seconds": 22.172489881515503,
+  "evidence_type": "automated_software_verification",
+  "exit_code": 0,
+  "git_head": "c92c6237c465d3b1dd7aade7543ec5b71c07b4ad",
+  "historical": false,
+  "junit_error": null,
+  "package_verification": null,
+  "physician_usability_study": false,
+  "release": "v0.1.1",
+  "required_suite_deficits": {},
+  "required_suite_minimums": {
+    "test_assisted_acceptance": 1,
+    "test_desktop_gui": 1,
+    "test_domain": 1,
+    "test_estimate_review": 1,
+    "test_io": 1,
+    "test_mask_corrections": 1,
+    "test_release_verification_contract": 1,
+    "test_research_package": 1,
+    "test_review_backend": 1
+  },
+  "runtime": {
+    "packages": {
+      "PySide6-Essentials": "not-installed",
+      "SimpleITK": "2.5.8",
+      "autohijdra": "0.1.1",
+      "nibabel": "5.5.0",
+      "numpy": "2.4.6",
+      "openpyxl": "3.1.5",
+      "pyqtgraph": "0.14.0",
+      "pytest": "9.2.0",
+      "python-docx": "1.2.0",
+      "torch": "not-installed"
+    }
+  },
+  "skipped": [
+    {
+      "reason": "[redacted]",
+      "test": "research.tests.test_swin_decoder_adaptation.test_real_torch_tiny_decoder_cache_backward_and_frozen_buffers"
+    }
+  ],
+  "source_changed_files": [],
+  "source_manifest_sha256": "fce2390fee8cfff8cf95b19dc12bfcfee6cd33d5e849ab3faec15793cfeb78f5",
+  "source_snapshot_scope": {
+    "directories": [
+      "src",
+      "tests",
+      "packaging",
+      "[redacted]",
+      "docs",
+      "resources",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]"
+    ],
+    "excluded_parts": [
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "archive",
+      "archives",
+      "epilepsy_prognosis"
+    ],
+    "excluded_prefixes": [
+      "[redacted]",
+      "[redacted]"
+    ],
+    "files": [
+      "pyproject.toml",
+      "CITATION.cff",
+      "README.md",
+      "uv.lock"
+    ]
+  },
+  "source_unchanged": true,
+  "started_unix": 1796273025.412352,
+  "status": "passed",
+  "suite_passed": {
+    "test_assisted_acceptance": 6,
+    "test_assisted_verification": 1,
+    "test_atlas_builder": 1,
+    "test_author_review_evidence": 25,
+    "test_benchmark_contracts": 17,
+    "test_case_store": 2,
+    "test_core_pipeline_synthetic": 8,
+    "test_desktop_gui": 11,
+    "test_domain": 3,
+    "test_estimate_cli": 2,
+    "test_estimate_review": 15,
+    "test_estimated_scoring": 63,
+    "test_evaluation": 4,
+    "test_export": 9,
+    "test_golden_verification": 3,
+    "test_io": 3,
+    "test_mask_corrections": 8,
+    "test_measurement_scoring": 3,
+    "test_nifti_review_geometry": 3,
+    "test_optional_desktop": 2,
+    "test_pipeline": 2,
+    "test_provisional_anatomy": 4,
+    "test_public_archive_staging": 5,
+    "test_public_ct_evaluation": 38,
+    "test_public_dataset_ingest": 46,
+    "test_public_freeze_summary": 2,
+    "test_release_verification_contract": 14,
+    "test_research_package": 10,
+    "test_review_backend": 14,
+    "test_review_state": 8,
+    "test_rio_freeze_audit": 1,
+    "test_segmentation_backend": 9,
+    "test_swin_abstract": 92,
+    "test_swin_artifact_audit": 4,
+    "test_swin_checkpoint_contract": 3,
+    "test_swin_decoder_adaptation": 39,
+    "test_swin_development_safety": 6,
+    "test_swin_downstream": 28,
+    "test_swin_head_adaptation": 18,
+    "test_technical_evidence": 47
+  },
+  "time_savings_established": false
+}

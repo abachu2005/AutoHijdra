@@ -1,0 +1,332 @@
+name: Build release installers
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Verify release source
+    runs-on: ubuntu-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Check version consistency
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+              echo "Release tags must use vMAJOR.MINOR.PATCH" >&2
+              exit 1
+            }
+            python packaging/sync_version.py --check --expect "${GITHUB_REF_NAME#v}"
+          else
+            python packaging/sync_version.py --check
+          fi
+      - name: Install offscreen Qt runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libopengl0 libxkbcommon0 libdbus-1-3
+      - name: Verify installed release wheel in a clean environment
+        run: python research/tools/verify_assisted_workflow.py --profile public --clean-package --output .research-cache/release-verification
+      - name: Assert frozen verification coverage
+        run: python packaging/check_golden_verification.py --profile public --golden research/golden/assisted_verification.json --current .research-cache/release-verification/verification.json
+      - name: Compile release scripts
+        run: python -m compileall -q packaging
+      - name: Preserve release verification for evidence packaging
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-verification
+          path: .research-cache/release-verification/*.json
+          if-no-files-found: error
+
+  evidence-release:
+    name: Publish verified software and pixel-free evidence
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-verification
+          path: .research-cache/release-verification
+      - name: Install synthetic demonstration dependencies
+        run: python -m pip install ".[research]"
+      - name: Prepare hash-linked verification attestation
+        run: |
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          root = Path(".research-cache/release-verification")
+          original = root / "verification.json"
+          payload = json.loads(original.read_text())
+          if payload["status"] != "passed" or not payload["source_unchanged"]:
+              raise SystemExit("release verification is not passed and immutable")
+          payload.update(release="v0.1.1", historical=False,
+                         canonical_sha256=hashlib.sha256(original.read_bytes()).hexdigest())
+          (root / "attestation.json").write_text(json.dumps(payload, indent=2) + "\n")
+          PY
+      - name: Build and validate release archives
+        run: |
+          mkdir -p release-assets
+          python -m research.tools.technical_demo synthetic --output .research-cache/release-synthetic
+          python -m research.tools.build_technical_evidence source --output release-assets/AutoHijdra-source.zip
+          python -m research.tools.build_technical_evidence evidence \
+            --verification .research-cache/release-verification/attestation.json \
+            --source-manifest .research-cache/release-verification/source_manifest.json \
+            --public-evaluation research/reproducibility/public_ct_evaluation_summary.json \
+            --synthetic-demo .research-cache/release-synthetic/synthetic_demo.json \
+            --output release-assets/AutoHijdra-technical-evidence.zip
+          python -m research.tools.build_technical_evidence validate release-assets/AutoHijdra-source.zip
+          python -m research.tools.build_technical_evidence validate release-assets/AutoHijdra-technical-evidence.zip
+          cp research/protocols/public_ct_technical_evaluation.md release-assets/
+          cd release-assets
+          sha256sum *.zip *.md > SHA256SUMS-evidence.txt
+      - name: Create release and attach software evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --verify-tag \
+              --title "AutoHijdra $GITHUB_REF_NAME" \
+              --notes-file docs/RELEASE_NOTES_0.1.1.md
+          fi
+          gh release upload "$GITHUB_REF_NAME" release-assets/* --clobber
+
+  build:
+    name: Build ${{ matrix.label }}
+    needs: test
+    runs-on: ${{ matrix.os }}
+    env:
+      QT_QPA_PLATFORM: offscreen
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            label: macOS DMG
+            artifact: autohijdra-macos
+          - os: windows-latest
+            label: Windows installer
+            artifact: autohijdra-windows
+          - os: ubuntu-22.04
+            label: Linux AppImage
+            artifact: autohijdra-linux
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install offscreen Qt runtime libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libopengl0 libxkbcommon0 libdbus-1-3
+      - name: Install desktop and build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ".[desktop]" pyinstaller
+      - name: Build desktop bundle
+        run: >
+          pyinstaller packaging/autohijdra.spec --noconfirm --clean
+          --distpath packaging/dist --workpath packaging/build
+      - name: Verify desktop bundle
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == "macOS" ]]; then
+            app="packaging/dist/AutoHijdra.app"
+          else
+            app="packaging/dist/AutoHijdra"
+          fi
+          python packaging/verify_build.py --app "$app" --launch
+
+      - name: Build macOS DMG
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          brew install create-dmg
+          bash packaging/macos/build_dmg.sh
+          mkdir -p artifacts
+          mv packaging/dist/AutoHijdra.dmg artifacts/AutoHijdra-macos.dmg
+      - name: Verify packaged macOS DMG
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          hdiutil verify artifacts/AutoHijdra-macos.dmg
+          mountpoint="$RUNNER_TEMP/autohijdra-mount"
+          mkdir -p "$mountpoint"
+          hdiutil attach artifacts/AutoHijdra-macos.dmg -readonly -nobrowse -mountpoint "$mountpoint"
+          trap 'hdiutil detach "$mountpoint" || true' EXIT
+          python packaging/verify_build.py --app "$mountpoint/AutoHijdra.app" --launch
+          codesign --verify --deep --strict "$mountpoint/AutoHijdra.app"
+
+      - name: Build Windows setup
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging\windows\installer.iss
+          New-Item -ItemType Directory -Force -Path artifacts | Out-Null
+          Move-Item packaging\dist\AutoHijdra-Setup.exe artifacts\AutoHijdra-windows-setup.exe
+      - name: Verify packaged Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $install = Join-Path $env:RUNNER_TEMP "AutoHijdra"
+          $process = Start-Process artifacts\AutoHijdra-windows-setup.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/DIR=$install" -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "installer exited $($process.ExitCode)" }
+          python packaging/verify_build.py --app $install --launch
+          $uninstall = Join-Path $install "unins000.exe"
+          $process = Start-Process $uninstall -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "uninstaller exited $($process.ExitCode)" }
+
+      - name: Install Linux packaging prerequisites
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfuse2
+          curl --fail --location --retry 3 \
+            --output "$RUNNER_TEMP/appimagetool" \
+            https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x "$RUNNER_TEMP/appimagetool"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Build Linux AppImage
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          bash packaging/linux/build_appimage.sh
+          mkdir -p artifacts
+          mv packaging/dist/AutoHijdra-linux-x86_64.AppImage artifacts/
+      - name: Verify packaged Linux AppImage
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          chmod +x artifacts/AutoHijdra-linux-x86_64.AppImage
+          timeout 8s artifacts/AutoHijdra-linux-x86_64.AppImage || code=$?
+          [[ "${code:-124}" == 124 ]] || exit "${code:-1}"
+          (cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/artifacts/AutoHijdra-linux-x86_64.AppImage" --appimage-extract)
+          test -x "$RUNNER_TEMP/squashfs-root/AppRun"
+          test -f "$RUNNER_TEMP/squashfs-root/autohijdra.desktop"
+
+      - name: Record checksums
+        shell: bash
+        run: |
+          cd artifacts
+          python - <<'PY'
+          import hashlib
+          from pathlib import Path
+
+          files = sorted(path for path in Path(".").iterdir() if path.is_file())
+          with Path("SHA256SUMS.txt").open("w", encoding="utf-8") as output:
+              for path in files:
+                  digest = hashlib.sha256(path.read_bytes()).hexdigest()
+                  output.write(f"{digest}  {path.name}\n")
+          PY
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 14
+
+  release-gate:
+    name: Confirm all native installers
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download native artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+      - name: Verify expected files and checksums
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib
+          from pathlib import Path
+
+          root = Path("release-artifacts")
+          expected = {
+              "autohijdra-macos": "AutoHijdra-macos.dmg",
+              "autohijdra-windows": "AutoHijdra-windows-setup.exe",
+              "autohijdra-linux": "AutoHijdra-linux-x86_64.AppImage",
+          }
+          for directory, filename in expected.items():
+              artifact = root / directory / filename
+              sums = root / directory / "SHA256SUMS.txt"
+              if not artifact.is_file() or not sums.is_file():
+                  raise SystemExit(f"missing release output: {artifact} or {sums}")
+              digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
+              entries = {
+                  line.split(maxsplit=1)[1].lstrip("*"): line.split(maxsplit=1)[0]
+                  for line in sums.read_text(encoding="utf-8").splitlines()
+                  if line.strip()
+              }
+              if entries.get(filename) != digest:
+                  raise SystemExit(f"checksum mismatch for {filename}")
+              print(f"verified {filename}: {digest}")
+          PY
+
+  publish:
+    name: Attach verified installers to release
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [release-gate, evidence-release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+      - name: Publish installer assets and combined checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib
+          from pathlib import Path
+          import shutil
+          root = Path("release-assets")
+          root.mkdir()
+          for path in sorted(Path("release-artifacts").glob("*/*")):
+              if path.name != "SHA256SUMS.txt" and path.is_file():
+                  destination = root / path.name
+                  if destination.exists():
+                      raise SystemExit("duplicate installer filename")
+                  shutil.copyfile(path, destination)
+          with (root / "SHA256SUMS-installers.txt").open("w") as stream:
+              for path in sorted(root.iterdir()):
+                  if path.name != "SHA256SUMS-installers.txt":
+                      stream.write(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n")
+          PY
+          gh release view "$GITHUB_REF_NAME" >/dev/null
+          gh release upload "$GITHUB_REF_NAME" release-assets/*

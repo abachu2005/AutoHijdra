@@ -1,0 +1,26 @@
+{
+  "accepted_upstream_license_ids": [
+    "cc-by-4.0",
+    "CC-BY-4.0"
+  ],
+  "archive_name": "subarachnoid_hemorrhage_rhuh.rar",
+  "automatic_ct_prediction": false,
+  "case": {
+    "ct_member": "subarachnoid_hemorrhage_rhuh/sah_rhuh_001/sah_rhuh_001_ct.nii.gz",
+    "reference_member": "subarachnoid_hemorrhage_rhuh/sah_rhuh_001/sah_rhuh_001_seg.nii.gz"
+  },
+  "download_strategy": "[redacted]",
+  "hijdra_regional_grades_available": false,
+  "independent_validation": false,
+  "intensity_semantics": "[redacted]",
+  "max_archive_bytes": 1000000000,
+  "max_uncompressed_bytes": 2000000000,
+  "metadata_status": "[redacted]",
+  "metadata_url": "https://zenodo.org/api/records/8228847",
+  "record_id": "8228847",
+  "record_url": "https://zenodo.org/records/8228847",
+  "reference_mask_demo": true,
+  "release": "v0.1.1",
+  "schema_version": "1.0",
+  "training_overlap": "unknown"
+}

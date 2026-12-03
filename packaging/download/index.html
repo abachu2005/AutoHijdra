@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>AutoHijdra — Download</title>
+  <style>
+    :root { color-scheme: dark; --bg:#09111d; --card:#121d2b; --line:#26384b; --text:#edf5f4; --muted:#9eb0bd; --accent:#56c2b6; --warn:#f1c66d; }
+    * { box-sizing:border-box }
+    body { margin:0; background:radial-gradient(circle at 50% 0,#162a3b 0,var(--bg) 48%); color:var(--text); font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    main { width:min(780px,calc(100% - 32px)); margin:0 auto; padding:52px 0; }
+    h1 { margin:0; font-size:clamp(30px,6vw,48px); letter-spacing:-.035em; }
+    h2 { margin:0 0 6px; font-size:18px; }
+    .lead { max-width:650px; color:var(--muted); font-size:17px; }
+    .version { display:inline-block; margin:10px 0 24px; padding:4px 10px; border:1px solid var(--line); border-radius:99px; color:var(--accent); }
+    .notice,.card { background:color-mix(in srgb,var(--card) 92%,transparent); border:1px solid var(--line); border-radius:14px; padding:20px; margin:14px 0; }
+    .notice { border-left:4px solid var(--warn); }
+    .notice strong { color:var(--warn); }
+    .card { display:flex; align-items:center; justify-content:space-between; gap:18px; }
+    .card p,.setup p,footer { margin:0; color:var(--muted); }
+    a.button { padding:10px 16px; border-radius:9px; background:var(--accent); color:#071411; font-weight:700; text-decoration:none; white-space:nowrap; }
+    .setup { margin-top:30px; }
+    .setup ol { color:var(--muted); padding-left:22px; }
+    code { color:var(--text); background:#070d14; border-radius:5px; padding:2px 5px; }
+    footer { margin-top:30px; font-size:12px; text-align:center; }
+    @media(max-width:560px){ .card{align-items:flex-start;flex-direction:column} a.button{width:100%;text-align:center} }
+  </style>
+</head>
+<body>
+<main>
+  <h1>AutoHijdra</h1>
+  <p class="lead">Local-capable, physician-in-the-loop research software for assisted Hijdra scoring from noncontrast head CT.</p>
+  <span class="version" id="version">Version 0.1.1</span>
+
+  <section class="notice">
+    <strong>Research use only.</strong> AutoHijdra is not a medical device and does not replace clinical judgment. Automated localization and grades are unvalidated proposals that require physician review.
+  </section>
+
+  <section class="notice" id="release-status">
+    <strong>Downloads are not published.</strong> Source/evidence and native installer availability are reported separately. Only verified published assets receive links.
+  </section>
+
+  <section class="card"><div><h2>Source software</h2><p>Pixel-free source archive with dependency metadata and reproducibility tools.</p></div><a class="button" id="download-source" hidden>Download source</a></section>
+  <section class="card"><div><h2>Technical evidence</h2><p>Verified summaries, protocols and hashes; no patient pixels or model weights.</p></div><a class="button" id="download-evidence" hidden>Download evidence</a></section>
+  <section class="card"><div><h2>macOS</h2><p>Open the DMG and drag AutoHijdra to Applications.</p></div><a class="button" id="download-macos" hidden>Download DMG</a></section>
+  <section class="card"><div><h2>Windows</h2><p>64-bit setup wizard with Start Menu shortcut and uninstaller.</p></div><a class="button" id="download-windows" hidden>Download setup</a></section>
+  <section class="card"><div><h2>Linux</h2><p>x86_64 AppImage; make it executable before launch.</p></div><a class="button" id="download-linux" hidden>Download AppImage</a></section>
+
+  <section class="setup">
+    <h2>Local research model setup</h2>
+    <p>The installers do <strong>not</strong> contain nnU-Net or Charité model weights. The registered Charité models are CC-BY-NC-4.0 and marked non-redistributable, so obtain authorized weights separately from their official research source.</p>
+    <ol>
+      <li>Install a compatible local nnU-Net v2 runtime outside AutoHijdra.</li>
+      <li>Store the authorized weight file in a protected local research directory.</li>
+      <li>Calculate its SHA-256 digest (for example, <code>shasum -a 256 model-file</code>).</li>
+      <li>Run the AutoHijdra CLI with <code>--model-file</code>, <code>--model-sha256</code>, and, if needed, <code>--nnunet-executable</code>. Imported blood masks remain usable without model weights.</li>
+    </ol>
+    <p>Do not place model files in the application directory or redistribute them with these installers. Follow your institution's data-governance and model-license requirements.</p>
+  </section>
+
+  <footer>AutoHijdra desktop distribution · no patient data or research model weights are included</footer>
+</main>
+<script>
+  fetch("version.json", {cache:"no-store"}).then(r => r.ok ? r.json() : null).then(data => {
+    if (!data) return;
+    if (data.version) document.getElementById("version").textContent = "Version " + data.version;
+    if (data.status !== "published") return;
+    let installers = 0;
+    ["macos","windows","linux","source","evidence"].forEach(kind => {
+      const link = document.getElementById("download-" + kind);
+      const assets = ["source","evidence"].includes(kind) ? data.release_assets : data.downloads;
+      const asset = assets && assets[kind];
+      if (!link || !asset || !/^[0-9a-f]{64}$/.test(asset.sha256) ||
+          !Number.isSafeInteger(asset.size_bytes) || asset.size_bytes <= 0) return;
+      try {
+        const url = new URL(asset.url);
+        const release = new URL(data.release_url);
+        if (release.protocol !== "https:" || release.host !== "github.com" ||
+            release.search || release.hash ||
+            !release.pathname.endsWith("/releases/tag/v" + data.version) ||
+            url.protocol !== "https:" || url.host !== "github.com" || url.search || url.hash ||
+            !url.pathname.startsWith(release.pathname.replace("/tag/", "/download/") + "/")) return;
+        link.href = url.href;
+        link.title = "SHA-256: " + asset.sha256 + " · " + asset.size_bytes + " bytes";
+        link.hidden = false;
+        if (["macos","windows","linux"].includes(kind)) installers++;
+      } catch (_) {}
+    });
+    if (installers === 3) document.getElementById("release-status").hidden = true;
+    else document.getElementById("release-status").textContent =
+      "Source/evidence availability is shown below. Native installers are not published; no installer download is enabled.";
+  }).catch(() => {});
+</script>
+</body>
+</html>

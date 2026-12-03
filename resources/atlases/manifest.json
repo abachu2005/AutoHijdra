@@ -1,0 +1,44 @@
+{
+  "atlases": [
+    {
+      "id": "normalized-territories-v1",
+      "redistributable": true,
+      "regions": 14,
+      "status": "provisional-test-and-review-only",
+      "type": "generated-normalized-scaffold"
+    },
+    {
+      "bundled": false,
+      "does_not_provide": [
+        "Hijdra cisternal or fissural labels"
+      ],
+      "id": "muschelli-high-resolution-ct-template",
+      "license": "CC-BY-NC-SA-4.0",
+      "license_source": "https://github.com/muschellij2/high_res_ct_template",
+      "provides": [
+        "CT intensity template",
+        "CSF segmentation",
+        "lateral ventricles",
+        "third and fourth ventricle labels",
+        "coarse structural landmarks"
+      ],
+      "source": "https://github.com/muschellij2/high_res_ct_template",
+      "status": "permitted-research-scaffold",
+      "type": "external-structural-scaffold"
+    },
+    {
+      "builder": "research/tools/build_hijdra_atlas.py",
+      "bundled": false,
+      "id": "autohijdra-muschelli-derived-v1",
+      "license": "CC-BY-NC-SA-4.0",
+      "note": "Deterministic labels derived from published CSF and named structures; not published or independently validated Hijdra anatomy.",
+      "regions": 14,
+      "source_atlas": "muschelli-high-resolution-ct-template",
+      "status": "qualified-anatomical-review-pending",
+      "type": "project-derived-hijdra-search-compartments"
+    }
+  ],
+  "note": "A permitted structural scaffold and reproducible derived labels are available for research integration. No independently anatomically validated Hijdra atlas is bundled.",
+  "schema_version": 1,
+  "status": "provisional"
+}

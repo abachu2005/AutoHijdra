@@ -1,0 +1,65 @@
+{
+  "models": [
+    {
+      "backend": "nnunet-v2",
+      "checkpoint_name": "3d_checkpoint_best.pth",
+      "companion_sha256": {
+        "dataset.json": "241d57d732768d655ab33101ac266edf5c3f5751e94d6f6c2d153cc18cd8dccf",
+        "plans.json": "b388277d45709182a9d82cf3d4ac3ed34f1ade85db2383be62e534f976e118f2"
+      },
+      "companion_source": "https://github.com/claim-berlin/aSAH-multiclass-segmentation/tree/269f4724fde89515eac8dbdac648925dc24bf492/nnUNET_results/Dataset001_SAH/nnUNetTrainer__nnUNetPlans__3d_fullres",
+      "configuration": "3d_fullres",
+      "dataset": "001",
+      "download_url": "https://zenodo.org/api/records/12579491/files/3d_checkpoint_best.pth/content",
+      "fold": "0",
+      "id": "charite-asah-multiclass-3d",
+      "labels": {
+        "0": "background",
+        "1": "SAH",
+        "2": "IVH",
+        "3": "ventricle",
+        "4": "ICH",
+        "5": "aneurysm",
+        "6": "subdural"
+      },
+      "license": "CC-BY-NC-4.0",
+      "plans": "nnUNetPlans",
+      "redistribution": false,
+      "sha256": "8ae5593ec4cca45a5797fa8c8bb6d2af09e8ee7b1b38c3b3dbe08a79cdbbf54c9b",
+      "size_bytes": 348785233,
+      "status": "research-noncommercial",
+      "trainer": "nnUNetTrainer"
+    },
+    {
+      "backend": "nnunet-v2",
+      "checkpoint_name": "2d_checkpoint_best.pth",
+      "configuration": "2d",
+      "dataset": "001",
+      "download_url": "https://zenodo.org/api/records/12579491/files/2d_checkpoint_best.pth/content",
+      "fold": "0",
+      "id": "charite-asah-multiclass-2d",
+      "labels": {
+        "0": "background",
+        "1": "SAH",
+        "2": "IVH",
+        "3": "ventricle",
+        "4": "ICH",
+        "5": "aneurysm",
+        "6": "subdural"
+      },
+      "license": "CC-BY-NC-4.0",
+      "plans": "nnUNetPlans",
+      "redistribution": false,
+      "size_bytes": 371335937,
+      "status": "research-noncommercial",
+      "trainer": "nnUNetTrainer"
+    }
+  ],
+  "policy": {
+    "network_downloads": "explicit-only",
+    "note": "No weights are bundled. Downloads require an explicit install action and license acknowledgement.",
+    "require_license_acknowledgement": true,
+    "require_sha256": true
+  },
+  "schema_version": 1
+}

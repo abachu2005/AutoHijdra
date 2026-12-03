@@ -1,0 +1,43 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "autohijdra"
+version = "0.1.1"
+description = "Local-first foundations for automated Hijdra CT scoring"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.11"
+dependencies = [
+  "nibabel",
+  "numpy",
+  "pydantic>=2",
+  "pydicom",
+  "scipy",
+  "SimpleITK>=2.4,<3",
+  "typer",
+]
+
+[project.scripts]
+autohijdra = "autohijdra.cli:app"
+
+[project.optional-dependencies]
+desktop = ["PySide6-Essentials>=6.8", "pyqtgraph"]
+test = ["pytest", "openpyxl>=3.1"]
+research = ["openpyxl>=3.1", "python-docx>=1.1,<2"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/autohijdra"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"src/autohijdra/resources/models.json" = "autohijdra/resources/models.json"
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "research/tests"]
+addopts = "-q"
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+packages = ["autohijdra"]

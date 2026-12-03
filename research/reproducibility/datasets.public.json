@@ -1,0 +1,266 @@
+{
+  "datasets": [
+    {
+      "access": {
+        "automatic_download": true,
+        "status": "open"
+      },
+      "cohort_metadata": {
+        "split_source": null,
+        "training_overlap": "[redacted]",
+        "volume_count": null
+      },
+      "files": [
+        {
+          "archive_format": "rar",
+          "checksum": {
+            "algorithm": "md5",
+            "provenance": "upstream",
+            "source": "https://zenodo.org/api/records/8228847",
+            "value": "a67bf358ebb326f156071864c318ab42"
+          },
+          "download_url": "https://zenodo.org/api/records/8228847/files/subarachnoid_hemorrhage_rhuh.rar/content",
+          "name": "subarachnoid_hemorrhage_rhuh.rar",
+          "size_bytes": 648502298
+        }
+      ],
+      "id": "rio_hortega_sah_segmentation",
+      "input_domain": "skull_stripped_normalized_template",
+      "input_domain_source": "https://zenodo.org/api/records/8228847",
+      "intended_use": [
+        "engineering integration",
+        "hemorrhage segmentation component evaluation"
+      ],
+      "label_semantics": {
+        "allowed_labels": null,
+        "foreground_labels": null,
+        "source": "https://zenodo.org/api/records/8228847",
+        "target": "hemorrhage_in_sah_cohort_not_subtype_verified",
+        "uncertainty": "[redacted]"
+      },
+      "license": "CC-BY-4.0",
+      "license_source": "https://zenodo.org/api/records/8228847",
+      "not_valid_for": [
+        "independent Hijdra regional-grade agreement",
+        "claims of clinical Hijdra accuracy"
+      ],
+      "notes": "[redacted]",
+      "record_url": "https://zenodo.org/records/8228847",
+      "title": "Non-Contrast CT Scans Dataset for Subarachnoid Hemorrhage: Bleeding Segmentation"
+    },
+    {
+      "access": {
+        "automatic_download": true,
+        "notes": "[redacted]",
+        "requires_noncommercial_acknowledgement": true,
+        "source": "[redacted]",
+        "status": "open_noncommercial"
+      },
+      "cohort_metadata": {
+        "official_test_volumes": 96,
+        "official_train_test_first_id_overlap_observed": 0,
+        "official_training_volumes": 96,
+        "split_file_size_bytes": 20746,
+        "split_git_blob_sha1": "81ec61b7e06f6fa8741b75117f10435c86c986cb",
+        "split_source": "https://github.com/White65534/BHSD/blob/2c134161a06edcf0edd98aae8addc5cb8af88aae/dataset.json",
+        "training_overlap": "[redacted]",
+        "uncertainty": "[redacted]",
+        "volume_count": 192
+      },
+      "files": [
+        {
+          "archive_format": "zip",
+          "checksum": {
+            "algorithm": "sha256",
+            "kind": "[redacted]",
+            "provenance": "upstream",
+            "source": "[redacted]",
+            "value": "582bf184af993541a4958a4d209a6a44e3bbe702a5daefaf9fb1733a4e7a6e39"
+          },
+          "download_url": "[redacted]",
+          "name": "label_192.zip",
+          "size_bytes": 1446135083
+        }
+      ],
+      "id": "bhsd_pixel_192",
+      "input_domain": "clinical_ncct_hu_unverified",
+      "input_domain_source": "[redacted]",
+      "intended_use": [
+        "noncommercial technical segmentation evaluation with source-linked labels and explicitly audited HU semantics"
+      ],
+      "label_semantics": {
+        "allowed_labels": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "foreground_labels": [
+          3,
+          4
+        ],
+        "labels": {
+          "0": "background",
+          "1": "epidural",
+          "2": "intraparenchymal",
+          "3": "intraventricular",
+          "4": "subarachnoid",
+          "5": "subdural"
+        },
+        "source": "https://github.com/White65534/BHSD/blob/2c134161a06edcf0edd98aae8addc5cb8af88aae/dataset.json",
+        "target": "SAH_IVH"
+      },
+      "license": "LicenseRef-BHSD-NCND",
+      "license_source": "https://github.com/White65534/BHSD/blob/2c134161a06edcf0edd98aae8addc5cb8af88aae/README.md",
+      "license_uncertainty": "[redacted]",
+      "not_valid_for": [
+        "commercial dataset use",
+        "redistribution of adapted dataset",
+        "independent clinical Hijdra-grade accuracy"
+      ],
+      "notes": "[redacted]",
+      "record_url": "https://github.com/White65534/BHSD",
+      "source_revision": "2c134161a06edcf0edd98aae8addc5cb8af88aae",
+      "title": "BHSD: 192 volumes with pixel-level multiclass hemorrhage annotations"
+    },
+    {
+      "access": {
+        "automatic_download": true,
+        "requires_noncommercial_acknowledgement": true,
+        "status": "open_noncommercial"
+      },
+      "cohort_metadata": {
+        "all_volumes_ich_positive": true,
+        "split_source": null,
+        "training_overlap": "[redacted]",
+        "volume_count": 51
+      },
+      "component_licenses": [
+        {
+          "component": "Seg-CQ500 annotation release",
+          "license": "CC-BY-4.0",
+          "source": "https://zenodo.org/api/records/8063221"
+        },
+        {
+          "component": "Underlying CQ500 images",
+          "license": "[redacted]",
+          "source": "[redacted]"
+        }
+      ],
+      "files": [
+        {
+          "archive_format": "zip",
+          "checksum": {
+            "algorithm": "md5",
+            "provenance": "upstream",
+            "source": "https://zenodo.org/api/records/8063221",
+            "value": "e48ec9d89a42a859dcf0719498631ae6"
+          },
+          "download_url": "https://zenodo.org/api/records/8063221/files/Seg-CQ500.zip/content",
+          "name": "Seg-CQ500.zip",
+          "size_bytes": 2459717672
+        }
+      ],
+      "id": "seg_cq500",
+      "input_domain": "clinical_ncct_hu_unverified",
+      "input_domain_source": "[redacted]",
+      "intended_use": [
+        "binary all-ICH technical component evaluation with an all-ICH model"
+      ],
+      "label_semantics": {
+        "allowed_labels": [
+          0,
+          1
+        ],
+        "foreground_labels": [
+          1
+        ],
+        "source": "[redacted]",
+        "target": "all_ICH",
+        "uncertainty": "[redacted]"
+      },
+      "license": "CC-BY-4.0",
+      "license_source": "https://zenodo.org/api/records/8063221",
+      "license_uncertainty": "[redacted]",
+      "not_valid_for": [
+        "SAH-specific or SAH_IVH Dice",
+        "SAH subtype sensitivity",
+        "healthy-case specificity",
+        "clinical Hijdra-grade accuracy"
+      ],
+      "notes": "Existing SAH_IVH benchmark contract must reject these binary references. No implicit remapping of ICH foreground to SAH. Image inclusion and archive layout uninspected.",
+      "record_url": "https://zenodo.org/records/8063221",
+      "title": "Seg-CQ500: 51 CT volumes with binary intracranial hemorrhage masks"
+    },
+    {
+      "access": {
+        "agreement_git_blob_sha1": "e4098cdae79e93d23ea9a1614a4c9482289f5fd3",
+        "agreement_size_bytes": 107522,
+        "agreement_url": "https://github.com/PerceptionComputingLab/INSTANCE2022/blob/main/Agreements/instance2022_agreements.pdf",
+        "anonymous_http_status_observed": 403,
+        "automatic_download": false,
+        "dataset_page": "[redacted]",
+        "notes": "[redacted]",
+        "status": "blocked_access_and_use_terms"
+      },
+      "cohort_metadata": {
+        "closed_test_volumes": 70,
+        "public_reference_count_verified": null,
+        "training_overlap": "unknown",
+        "training_volumes": 100,
+        "validation_volumes": 30,
+        "volume_count": 200
+      },
+      "files": [],
+      "id": "instance2022",
+      "input_domain": "clinical_ncct_hu_unverified",
+      "input_domain_source": "[redacted]",
+      "intended_use": [
+        "inventory candidate only until permission and access clarified"
+      ],
+      "label_semantics": {
+        "allowed_labels": null,
+        "foreground_labels": null,
+        "source": "[redacted]",
+        "target": "all_ICH",
+        "uncertainty": "[redacted]"
+      },
+      "license": null,
+      "license_source": "[redacted]",
+      "license_uncertainty": "[redacted]",
+      "not_valid_for": [
+        "automatic download",
+        "unauthorized non-challenge use",
+        "SAH-specific evaluation",
+        "clinical Hijdra validation"
+      ],
+      "record_url": "[redacted]",
+      "title": "INSTANCE 2022 noncontrast head CT intracranial hemorrhage challenge"
+    },
+    {
+      "files": [],
+      "id": "synthetic_geometry_fixtures",
+      "intended_use": [
+        "unit tests",
+        "orientation tests",
+        "volume-conservation tests"
+      ],
+      "license": "Apache-2.0",
+      "notes": "[redacted]",
+      "title": "AutoHijdra generated geometry fixtures"
+    }
+  ],
+  "download_probe": "HTTPS HEAD only on 2026-12-02: all three registered archive URLs returned 200 with Content-Length matching size_bytes. No archive bodies downloaded.",
+  "excluded_datasets": [
+    {
+      "id": "hemorica",
+      "reason": "[redacted]"
+    }
+  ],
+  "integrity_policy": "[redacted]",
+  "schema_version": "2.0",
+  "scope": "[redacted]",
+  "verified_on": "2026-12-02"
+}

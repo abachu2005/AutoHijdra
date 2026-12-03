@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use AutoHijdra, cite this software and the model/data sources listed in its documentation."
+title: "AutoHijdra"
+type: software
+version: 0.1.1
+# Source release candidate only; publication and release date are not established.
+authors:
+  - family-names: Bachu
+    given-names: Abhinav
+license: Apache-2.0

@@ -1,0 +1,20 @@
+{
+  "backend": "nnunetv2_SimpleITK_reader",
+  "clinical_validation": false,
+  "dataset": "seg-cq500",
+  "diagnostic_case": "CQ500-CT-181",
+  "diagnostic_operation": "separate repeat invocation solely to recover process error details",
+  "diagnostic_result_added_to_cohort_metrics": false,
+  "evidence_type": "operational_failure_diagnostic",
+  "geometry_override": false,
+  "image_sha256": "1421fd954ce167bc57f8efc37e6a3dec331a2882b432bbaeaa17ba08a2217c1d",
+  "interpretation": "A source image and mask can match each other while the inference reader rejects their nonorthogonal grid. The original failed attempt remains in the fixed cohort denominator.",
+  "observed_error": "[redacted]",
+  "original_records_modified": false,
+  "release": "v0.1.1",
+  "resampling": false,
+  "run": "seg-cq500-evaluation-corrected",
+  "run_spec_sha256": "5d906d4b88b2fc046bc7ba6f8a5ea732a08693f3a2e32f6e287d24e95e234ce7",
+  "source_grid": "matched_image_and_reference_with_nonorthogonal_direction_columns",
+  "status": "confirmed_backend_geometry_limit"
+}
