@@ -326,7 +326,7 @@ def test_blood_labels_option_selects_the_blood_classes(work, tmp_path):
                          "--blood-labels", value, "--atlas-directory", work["atlas"],
                          "--output", tmp_path / "cases")
         assert refused.exit_code == 2 and "--blood-labels" in flat(refused)
-    assert "--blood-labels" in ok("imported-mask", "--help").output
+    assert "--blood-labels" in flat(ok("imported-mask", "--help"))
 
 
 def test_ventricle_labels_option_declares_which_labels_refine_the_ventricles(work, tmp_path):
@@ -353,7 +353,7 @@ def test_ventricle_labels_option_declares_which_labels_refine_the_ventricles(wor
                      "--atlas-directory", work["atlas"], "--output", tmp_path / "cases")
     assert refused.exit_code == 2 and "only applies together with --mask" in flat(refused)
     for command in ("imported-mask", "batch", "run"):
-        assert "--ventricle-labels" in ok(command, "--help").output
+        assert "--ventricle-labels" in flat(ok(command, "--help"))
 
 
 def test_run_with_mask_keeps_artifacts_so_the_case_can_be_estimated(work, tmp_path):

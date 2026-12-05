@@ -210,7 +210,7 @@
   "tests/test_assisted_acceptance.py": "bba2941c06cb10b559ebe2fb0d6290bb882badd247ea32a5aaf7f7d406d2e958",
   "tests/test_atlas_registration.py": "268865b5bc11e0511c3fda15ddfa314f72b256259e9f73e89b4e382ba1ad9d2c",
   "tests/test_case_store.py": "4b751bbcf588ee9e7c1fd92a633bb2b78d5a45f5f2f2897e32faa535703e8a48",
-  "tests/test_cli.py": "075555331eea04b819a44a28ea01ee20fac648b28f2fa85b845302f32065e4a8",
+  "tests/test_cli.py": "6808a8257847a8e23d0924a5e43d05f4d2b4403db3578d2db436dd1af99ae646",
   "tests/test_core_pipeline_synthetic.py": "7f8960564127f930cd9803842126d30e9e2ae89dce820e7047d7debe0cf78fb0",
   "tests/test_ct_intensity_qc.py": "48e63129509054cac63065de7bdf81694e4e549b8a2ad2d2c8cc4587161c3ebf",
   "tests/test_desktop_gui.py": "282a5363f2f3f3a0c720ae3bf9b801a268180f6ad92d5cb4146b1421b709fb59",
