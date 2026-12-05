@@ -54,13 +54,10 @@ jobs:
           path: .research-cache/release-verification/*.json
           if-no-files-found: error
 
-  evidence-release:
-    name: Publish verified software and pixel-free evidence
-    if: startsWith(github.ref, 'refs/tags/')
+  evidence:
+    name: Build pixel-free source and evidence archives
     needs: test
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -75,14 +72,19 @@ jobs:
       - name: Prepare hash-linked verification attestation
         run: |
           python - <<'PY'
-          import hashlib, json
+          import hashlib, json, sys
           from pathlib import Path
+          sys.path.insert(0, "packaging")
+          from sync_version import read_version
+          from research.tools.build_technical_evidence import RELEASE
+          if RELEASE != "v" + read_version():
+              raise SystemExit(f"evidence release {RELEASE} is not the package version {read_version()}")
           root = Path(".research-cache/release-verification")
           original = root / "verification.json"
           payload = json.loads(original.read_text())
           if payload["status"] != "passed" or not payload["source_unchanged"]:
               raise SystemExit("release verification is not passed and immutable")
-          payload.update(release="v0.1.1", historical=False,
+          payload.update(release=RELEASE, historical=False,
                          canonical_sha256=hashlib.sha256(original.read_bytes()).hexdigest())
           (root / "attestation.json").write_text(json.dumps(payload, indent=2) + "\n")
           PY
@@ -94,25 +96,20 @@ jobs:
           python -m research.tools.build_technical_evidence evidence \
             --verification .research-cache/release-verification/attestation.json \
             --source-manifest .research-cache/release-verification/source_manifest.json \
-            --public-evaluation research/reproducibility/public_ct_evaluation_summary.json \
+            --public-evaluation research/reproducibility/v2/public_ct_v2_release_record.json \
             --synthetic-demo .research-cache/release-synthetic/synthetic_demo.json \
             --output release-assets/AutoHijdra-technical-evidence.zip
           python -m research.tools.build_technical_evidence validate release-assets/AutoHijdra-source.zip
           python -m research.tools.build_technical_evidence validate release-assets/AutoHijdra-technical-evidence.zip
-          cp research/protocols/public_ct_technical_evaluation.md release-assets/
-          cd release-assets
-          sha256sum *.zip *.md > SHA256SUMS-evidence.txt
-      - name: Create release and attach software evidence
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" --verify-tag \
-              --title "AutoHijdra $GITHUB_REF_NAME" \
-              --notes-file docs/RELEASE_NOTES_0.1.1.md
-          fi
-          gh release upload "$GITHUB_REF_NAME" release-assets/* --clobber
+          cp .research-cache/release-verification/attestation.json release-assets/verification-attestation.json
+          cp CITATION.cff release-assets/
+      - name: Keep the archives for the release and for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-evidence
+          path: release-assets/*
+          if-no-files-found: error
+          retention-days: 14
 
   build:
     name: Build ${{ matrix.label }}
@@ -160,7 +157,7 @@ jobs:
           else
             app="packaging/dist/AutoHijdra"
           fi
-          python packaging/verify_build.py --app "$app" --launch
+          python packaging/verify_build.py --app "$app" --launch --command-line
 
       - name: Build macOS DMG
         if: runner.os == 'macOS'
@@ -179,7 +176,7 @@ jobs:
           mkdir -p "$mountpoint"
           hdiutil attach artifacts/AutoHijdra-macos.dmg -readonly -nobrowse -mountpoint "$mountpoint"
           trap 'hdiutil detach "$mountpoint" || true' EXIT
-          python packaging/verify_build.py --app "$mountpoint/AutoHijdra.app" --launch
+          python packaging/verify_build.py --app "$mountpoint/AutoHijdra.app" --launch --command-line
           codesign --verify --deep --strict "$mountpoint/AutoHijdra.app"
 
       - name: Build Windows setup
@@ -197,7 +194,7 @@ jobs:
           $install = Join-Path $env:RUNNER_TEMP "AutoHijdra"
           $process = Start-Process artifacts\AutoHijdra-windows-setup.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/DIR=$install" -Wait -PassThru
           if ($process.ExitCode -ne 0) { throw "installer exited $($process.ExitCode)" }
-          python packaging/verify_build.py --app $install --launch
+          python packaging/verify_build.py --app $install --launch --command-line
           $uninstall = Join-Path $install "unins000.exe"
           $process = Start-Process $uninstall -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait -PassThru
           if ($process.ExitCode -ne 0) { throw "uninstaller exited $($process.ExitCode)" }
@@ -230,6 +227,8 @@ jobs:
           chmod +x artifacts/AutoHijdra-linux-x86_64.AppImage
           timeout 8s artifacts/AutoHijdra-linux-x86_64.AppImage || code=$?
           [[ "${code:-124}" == 124 ]] || exit "${code:-1}"
+          artifacts/AutoHijdra-linux-x86_64.AppImage demo synthetic --output "$RUNNER_TEMP/appimage-demo"
+          artifacts/AutoHijdra-linux-x86_64.AppImage demo verify "$RUNNER_TEMP/appimage-demo/synthetic_demo.json"
           (cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/artifacts/AutoHijdra-linux-x86_64.AppImage" --appimage-extract)
           test -x "$RUNNER_TEMP/squashfs-root/AppRun"
           test -f "$RUNNER_TEMP/squashfs-root/autohijdra.desktop"
@@ -295,38 +294,118 @@ jobs:
           PY
 
   publish:
-    name: Attach verified installers to release
+    name: Publish the verified release
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [release-gate, evidence-release]
+    needs: [release-gate, evidence]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install archive validation dependencies
+        run: python -m pip install ".[research]"
       - uses: actions/download-artifact@v4
         with:
           path: release-artifacts
-      - name: Publish installer assets and combined checksums
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+      - name: Require the test matrix and the quickstart to have passed on this commit
         shell: bash
         run: |
-          python - <<'PY'
-          import hashlib
+          for workflow in test quickstart; do
+            url=""
+            for attempt in $(seq 1 60); do
+              url=$(gh run list --workflow "$workflow" --commit "$GITHUB_SHA" --status success \
+                      --json url --jq '.[0].url // ""')
+              [[ -n "$url" ]] && break
+              sleep 30
+            done
+            [[ -n "$url" ]] || { echo "no successful $workflow run for $GITHUB_SHA" >&2; exit 1; }
+            echo "${workflow}_run=$url" >> "$GITHUB_ENV"
+          done
+      - name: Assemble assets, download manifest, attestation and checksums
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          release_url="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${GITHUB_REF_NAME}"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          mkdir release-assets
+          cp release-artifacts/release-evidence/* release-assets/
+          cp release-artifacts/autohijdra-macos/AutoHijdra-macos.dmg \
+             release-artifacts/autohijdra-windows/AutoHijdra-windows-setup.exe \
+             release-artifacts/autohijdra-linux/AutoHijdra-linux-x86_64.AppImage release-assets/
+          cp packaging/download/version.json release-assets/version.json
+          python packaging/update_download_manifest.py --release-url "$release_url" \
+            --assets release-assets --manifest release-assets/version.json --source-evidence
+          python packaging/update_download_manifest.py --release-url "$release_url" \
+            --assets release-assets --manifest release-assets/version.json
+          RELEASE_URL="$release_url" python - <<'PY'
+          import hashlib, json, os
           from pathlib import Path
-          import shutil
           root = Path("release-assets")
-          root.mkdir()
-          for path in sorted(Path("release-artifacts").glob("*/*")):
-              if path.name != "SHA256SUMS.txt" and path.is_file():
-                  destination = root / path.name
-                  if destination.exists():
-                      raise SystemExit("duplicate installer filename")
-                  shutil.copyfile(path, destination)
-          with (root / "SHA256SUMS-installers.txt").open("w") as stream:
+          def entry(path):
+              return {"sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                      "size_bytes": path.stat().st_size}
+          expected = {
+              "AutoHijdra-source.zip", "AutoHijdra-technical-evidence.zip",
+              "AutoHijdra-macos.dmg", "AutoHijdra-windows-setup.exe",
+              "AutoHijdra-linux-x86_64.AppImage", "CITATION.cff", "version.json",
+              "verification-attestation.json",
+          }
+          present = {path.name for path in root.iterdir()}
+          if present != expected:
+              raise SystemExit(f"unexpected release assets: {sorted(present ^ expected)}")
+          server = os.environ["GITHUB_SERVER_URL"] + "/" + os.environ["GITHUB_REPOSITORY"]
+          attestation = {
+              "schema_version": "1.0", "release": os.environ["GITHUB_REF_NAME"],
+              "source_commit": os.environ["GITHUB_SHA"],
+              "release_url": os.environ["RELEASE_URL"],
+              "release_run": f"{server}/actions/runs/{os.environ['GITHUB_RUN_ID']}",
+              "test_matrix_run": os.environ["test_run"],
+              "quickstart_run": os.environ["quickstart_run"],
+              "assets": {name: entry(root / name) for name in sorted(expected)},
+              "built_from": "this commit, by the release workflow; nothing is uploaded by hand",
+              "archival_deposit": {"status": "none_at_publication", "doi": None},
+              "clinical_validation": False, "physician_usability_study": False,
+              "hash_contract": "Exact asset bytes; the attestation and the checksum list exclude themselves.",
+          }
+          (root / "publication-attestation.json").write_text(json.dumps(attestation, indent=2) + "\n")
+          with (root / "SHA256SUMS.txt").open("w") as stream:
               for path in sorted(root.iterdir()):
-                  if path.name != "SHA256SUMS-installers.txt":
+                  if path.name != "SHA256SUMS.txt":
                       stream.write(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n")
           PY
-          gh release view "$GITHUB_REF_NAME" >/dev/null
-          gh release upload "$GITHUB_REF_NAME" release-assets/*
+          cat release-assets/SHA256SUMS.txt
+      - name: Upload to a draft, check every uploaded digest, then publish
+        shell: bash
+        run: |
+          notes="docs/RELEASE_NOTES_${VERSION}.md"
+          test -f "$notes"
+          if gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft > draft-state 2>/dev/null; then
+            [[ "$(cat draft-state)" == "true" ]] || { echo "release is already published" >&2; exit 1; }
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --draft \
+              --title "AutoHijdra $GITHUB_REF_NAME" --notes-file "$notes"
+          fi
+          gh release upload "$GITHUB_REF_NAME" release-assets/* --clobber
+          gh release view "$GITHUB_REF_NAME" --json assets > uploaded.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          uploaded = {item["name"]: item for item in json.loads(Path("uploaded.json").read_text())["assets"]}
+          lines = Path("release-assets/SHA256SUMS.txt").read_text().splitlines()
+          expected = dict(reversed(line.split(maxsplit=1)) for line in lines)
+          if set(uploaded) != set(expected) | {"SHA256SUMS.txt"}:
+              raise SystemExit(f"uploaded assets differ: {sorted(set(uploaded) ^ set(expected))}")
+          for name, digest in expected.items():
+              item = uploaded[name]
+              if item["state"] != "uploaded" or item.get("digest") != "sha256:" + digest:
+                  raise SystemExit(f"uploaded asset does not match its checksum: {name}")
+          print(f"verified {len(expected)} uploaded assets")
+          PY
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest

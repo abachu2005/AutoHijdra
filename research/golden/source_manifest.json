@@ -77,7 +77,6 @@
   "research/tools/run_imported_benchmark.py": "839b3272de72d52931ba2ef930f77250437700381e06eeaf6a799f6f37ebe4bf",
   "research/tools/run_public_ct_evaluation.py": "ac73709db1064154d64c25ce254d58264a40432a1e26a40d48ccad9470368723",
   "research/tools/run_swin_downstream.py": "ad83c41f2dd7dda0b90d7c4e2695d72adc326e6c32b6859a0380d130c4c5c17b",
-  "research/tools/run_swin_replication.py": "c7b5c7d72453099e999709e25a2c9fb08b45500660b05c1613cd306d88ef9d47",
   "research/tools/schema.py": "ad046473e18f8488eb8a0f67aec71bd15322c39db15d604d3144af5d5887e00a",
   "research/tools/stage_public_archives.py": "e1d8cd33c79be0c0df275277b517b1ad75f96eab2ee9854a5f7f0d8397bfe942",
   "research/tools/summarize_public_freeze.py": "91c8b455b88a92fbda3a0d674055fe5f8b7549d28fec6b6ed6c9fb3950798c32",

@@ -117,3 +117,160 @@ def test_duplicate_region_rows_are_rejected(tmp_path) -> None:
     rows.append(dict(rows[0]))
     with pytest.raises(ValueError, match="duplicate"):
         export_bundle(rows, tmp_path, dependency_fingerprint="abc")
+
+
+# --- Paths are redacted by value; finalized manifests carry provenance ---
+
+from pathlib import Path  # noqa: E402
+
+from autohijdra.export import export_review_bundle  # noqa: E402
+from autohijdra.export.writers import redact_paths  # noqa: E402
+from autohijdra.review import ReviewSession  # noqa: E402
+
+HOME = str(Path.home())
+
+
+@pytest.mark.parametrize("value, expected", [
+    ("/Users/jane/atlas/template_2mm.nii.gz", "[redacted-path]/template_2mm.nii.gz"),
+    ("/home/jdoe/.autohijdra/models/fold_0/3d_checkpoint_best.pth",
+     "[redacted-path]/3d_checkpoint_best.pth"),
+    (r"C:\Users\jane\cases\ct.nii.gz", "[redacted-path]/ct.nii.gz"),
+    ("D:/scans/head/ct.nii", "[redacted-path]/ct.nii"),
+    (r"\\nas01\radiology\ct.nii", "[redacted-path]/ct.nii"),
+    ("file:///Users/jane/atlas/regions.nii.gz", "[redacted-path]/regions.nii.gz"),
+    ("~/data/ct.nii.gz", "[redacted-path]/ct.nii.gz"),
+    (HOME, "[redacted-path]"),
+    (HOME + "/Library/Application Support/AutoHijdra/cases/a.json", "[redacted-path]/a.json"),
+    ("/home/jdoe", "[redacted-path]"),
+    ("registration failed for /mnt/data/study 1/ct.nii.gz (retry)",
+     "registration failed for [redacted-path] (retry)"),
+    (f"atlas at {HOME}/atlas is unusable", "atlas at [redacted-path] is unusable"),
+    (r"could not open C:\Users\jane\ct.nii", "could not open [redacted-path]"),
+])
+def test_absolute_paths_are_redacted_by_value(value, expected):
+    assert redact_paths(value) == expected
+    assert redact_paths(expected) == expected           # idempotent
+
+
+@pytest.mark.parametrize("value", [
+    "https://zenodo.org/records/12579491", "https://doi.org/10.1161/01.STR.21.8.1156",
+    "SAH/IVH", "14/30", "2026/12/03", "imported-mask", "template_2mm.nii.gz",
+    "src/autohijdra/cli.py", "mm^3/voxel", "n/a", "registered-derived-atlas-patient-refined-v3",
+    "", "a\\b",
+])
+def test_ordinary_text_with_slashes_is_left_alone(value):
+    assert redact_paths(value) == value
+
+
+def finalized_session(metadata: dict) -> ReviewSession:
+    session = ReviewSession.from_proposals(
+        {region.value: 1 for region in Region}, {"flow": "test"}, case_id="anonymous-7")
+    session.set_artifact_metadata(metadata)
+    for region in Region:
+        session.accept(region.value)
+    session.set_review_metadata(reviewer_id="reviewer-01", notes=None, amendment_reason=None)
+    session.finalize()
+    return session
+
+
+def bundle_text(directory) -> str:
+    return "\n".join(path.read_text(encoding="utf-8") for path in sorted(directory.iterdir()))
+
+
+LOCALIZATION_FORMS = {
+    # As written by v0.1.1: absolute paths of the atlas files.
+    "v0.1.1 strings": {
+        "template": "/Users/jane.doe/atlas/template_2mm.nii.gz",
+        "atlas": HOME + "/atlas/hijdra_regions_2mm.nii.gz",
+    },
+    # As written now: file name and content hash only.
+    "name and hash": {
+        "template": {"file": "template_2mm.nii.gz", "sha256": "6f" * 32},
+        "atlas": {"file": "hijdra_regions_2mm.nii.gz", "sha256": "bb" * 32},
+    },
+}
+
+
+@pytest.mark.parametrize("form", sorted(LOCALIZATION_FORMS))
+def test_exported_bundle_never_contains_local_paths(tmp_path, form):
+    localization = LOCALIZATION_FORMS[form]
+    session = finalized_session({
+        "localization": {"method": "registered-derived-atlas-patient-refined-v3", **localization},
+        "dependencies": {"image_sha256": "a" * 64, "mask_sha256": "b" * 64,
+                         "model": {"checkpoint": HOME + "/models/fold_0/3d_checkpoint_best.pth",
+                                   "checkpoint_sha256": "c" * 64}},
+        "segmentation": {"backend": "nnunet-v2", "blood_labels": [1, 2],
+                         "command": ["nnUNetv2_predict", "-i", "/tmp/autohijdra-x/input"]},
+        "limitations": [f"Atlas loaded from {HOME}/atlas."],
+        r"C:\Users\jane.doe\cache": "a key can be a path too",
+    })
+    # The saved case document (what the desktop and the CLI store) is exported.
+    paths = export_review_bundle(session.to_dict(), tmp_path / "export")
+    assert {path.name for path in paths} == {
+        "review.json", "review.csv", "review.html", "manifest.json"}
+    text = bundle_text(tmp_path / "export")
+    for private in (HOME, "jane.doe", "/Users/", "/tmp/", "C:\\\\Users", "C:\\Users"):
+        assert private not in text, private
+    exported = json.loads((tmp_path / "export/review.json").read_text())
+    metadata = exported["data"]["revision"]["artifact_metadata"]
+    if form == "v0.1.1 strings":
+        assert metadata["localization"]["template"] == "[redacted-path]/template_2mm.nii.gz"
+        assert metadata["localization"]["atlas"] == "[redacted-path]/hijdra_regions_2mm.nii.gz"
+    else:
+        assert metadata["localization"]["template"] == localization["template"]
+        assert metadata["localization"]["atlas"] == localization["atlas"]
+    assert metadata["localization"]["method"] == "registered-derived-atlas-patient-refined-v3"
+    assert metadata["dependencies"]["model"]["checkpoint"] == (
+        "[redacted-path]/3d_checkpoint_best.pth")
+    assert metadata["limitations"] == ["Atlas loaded from [redacted-path]."]
+    verify_bundle(tmp_path / "export")
+
+
+def test_finalized_manifest_carries_input_hashes_and_model_provenance(tmp_path):
+    import hashlib
+
+    artifacts = {}
+    for name in ("image", "prediction"):
+        path = tmp_path / f"{name}.nii.gz"
+        path.write_bytes(name.encode())
+        artifacts[name] = {"path": str(path), "sha256": hashlib.sha256(name.encode()).hexdigest()}
+    image, prediction = artifacts["image"]["sha256"], artifacts["prediction"]["sha256"]
+    session = finalized_session({
+        "dependencies": {"image_sha256": image, "mask_sha256": "b" * 64,
+                         "localization_sha256": "d" * 64,
+                         "model": {"checkpoint_sha256": "c" * 64, "configuration": "3d_fullres"}},
+        "segmentation": {"backend": "nnunet-v2", "blood_labels": [1, 2]},
+        "artifacts": artifacts,
+    })
+    export_review_bundle(session.to_dict(), tmp_path / "export")
+    manifest = json.loads((tmp_path / "export/manifest.json").read_text())
+    # An artifact that is one of the listed inputs is not repeated.
+    assert manifest["input_hashes"] == {
+        "image_sha256": image, "localization_sha256": "d" * 64, "mask_sha256": "b" * 64,
+        "prediction_artifact_sha256": prediction,
+    }
+    assert str(tmp_path) not in bundle_text(tmp_path / "export")
+    assert manifest["models"] == [{
+        "backend": "nnunet-v2", "blood_labels": [1, 2],
+        "model": {"checkpoint_sha256": "c" * 64, "configuration": "3d_fullres"},
+    }]
+    assert manifest["revision"]["revision_id"] == session.revisions[-1].revision_id
+    verify_bundle(tmp_path / "export")
+    # The manifest's provenance is bound to the snapshot: editing it is detected.
+    manifest["input_hashes"]["image_sha256"] = "f" * 64
+    (tmp_path / "export/manifest.json").write_text(json.dumps(manifest))
+    with pytest.raises(ValueError):
+        verify_bundle(tmp_path / "export")
+    # A caller cannot attach hashes that contradict the finalized snapshot.
+    with pytest.raises(ValueError):
+        export_bundle(session, tmp_path / "other",
+                      dependency_fingerprint=session.dependency_fingerprint,
+                      input_hashes={"image_sha256": "0" * 64})
+
+
+def test_case_without_recorded_inputs_exports_empty_provenance(tmp_path):
+    session = finalized_session({})
+    export_review_bundle(session.to_dict(), tmp_path / "export")
+    manifest = json.loads((tmp_path / "export/manifest.json").read_text())
+    assert manifest["input_hashes"] == {} and manifest["models"] == []
+    verify_bundle(tmp_path / "export")

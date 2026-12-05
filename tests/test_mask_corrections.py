@@ -30,13 +30,53 @@ def test_physical_brush_sparse_undo_and_redo():
 def test_editor_rejects_labels_shear_and_oversized_history():
     with pytest.raises(ValueError):
         MaskEditor(np.full((2, 2, 2), 1.5), np.eye(4))
+    # Voxel axes 0 and 1 are sheared against each other: the plane they span
+    # cannot take a planar brush, the two planes containing axis 2 can.
     affine = np.eye(4)
     affine[0, 1] = .2
+    sheared = MaskEditor(np.zeros((5, 5, 5)), affine)
+    assert sheared.editable_axes == (0, 1)
     with pytest.raises(ValueError, match="sheared"):
-        MaskEditor(np.zeros((2, 2, 2)), affine)
+        sheared.paint((2, 2, 2), axis=2, radius_mm=1, label=1)
+    assert not sheared.data.any()
+    # Axis 1 steps 1.0198 mm, beyond the 1 mm radius; axis 2 steps exactly 1 mm.
+    assert sheared.paint((2, 2, 2), axis=0, radius_mm=1, label=1) == 3
+    assert sheared.data[2, 2, 1] and sheared.data[2, 2, 3] and not sheared.data[2, 1, 2]
+    # No plane has orthogonal in-plane axes: nothing is editable at all.
+    skewed = np.eye(4)
+    skewed[:3, :3] = [[1, .2, .2], [0, 1, .2], [0, 0, 1]]
+    with pytest.raises(ValueError, match="sheared"):
+        MaskEditor(np.zeros((2, 2, 2)), skewed)
     editor = MaskEditor(np.zeros((9, 9, 3)), np.eye(4), history_bytes=1)
     with pytest.raises(ValueError, match="budget"):
         editor.paint((4, 4, 1), axis=2, radius_mm=1, label=1)
+    assert not editor.data.any()
+
+
+def test_gantry_tilt_slices_are_editable_with_a_physical_brush():
+    """On a tilted CT the acquired slice plane has orthogonal in-plane axes."""
+    angle = np.radians(8)
+    affine = np.eye(4)
+    affine[:3, 0] = (-0.5, 0, 0)
+    affine[:3, 1] = (0, 1.0 * np.cos(angle), 1.0 * np.sin(angle))
+    affine[:3, 2] = (0, 0, 3.0)
+    editor = MaskEditor(np.zeros((21, 21, 5)), affine)
+    # Axes 1 and 2 are sheared against each other, so only the plane of
+    # constant axis 0 is refused.
+    assert editor.editable_axes == (1, 2)
+    count = editor.paint((10, 10, 2), axis=2, radius_mm=2, label=1)
+    occupied = np.argwhere(editor.data)
+    assert np.all(occupied[:, 2] == 2)
+    # A 2 mm disc on a 0.5 x 1.0 mm in-plane grid: 4 voxels along axis 0,
+    # 2 along axis 1.
+    assert editor.data[14, 10, 2] and not editor.data[15, 10, 2]
+    assert editor.data[10, 12, 2] and not editor.data[10, 13, 2]
+    reference = MaskEditor(np.zeros((21, 21, 5)), np.diag([0.5, 1.0, 3.0, 1.0]))
+    assert count == reference.paint((10, 10, 2), axis=2, radius_mm=2, label=1)
+    np.testing.assert_array_equal(editor.data, reference.data)
+    assert editor.undo() and not editor.data.any()
+    with pytest.raises(ValueError, match="sheared"):
+        editor.paint((10, 10, 2), axis=0, radius_mm=2, label=1)
     assert not editor.data.any()
 
 

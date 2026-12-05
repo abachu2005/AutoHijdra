@@ -6,10 +6,12 @@
         "status": "open"
       },
       "cohort_metadata": {
+        "case_grouping_rule": null,
         "split_source": null,
         "training_overlap": "unknown; check source model and patient-level overlap",
         "volume_count": null
       },
+      "doi": "10.5281/zenodo.8228847",
       "files": [
         {
           "archive_format": "rar",
@@ -44,7 +46,7 @@
         "independent Hijdra regional-grade agreement",
         "claims of clinical Hijdra accuracy"
       ],
-      "notes": "Public metadata explicitly documents anonymization, resampling, skull stripping and intensity normalization. Not clinical_ncct_hu. Exact archive layout and patient count are not yet inspected; no binary downloaded.",
+      "notes": "Public metadata explicitly documents anonymization, resampling, skull stripping and intensity normalization. Not clinical_ncct_hu. resources/rio_hortega_archive_manifest.json is a file-name inventory of the archive: 200 NIfTI members, one CT and one segmentation for each of sah_rhuh_001 to sah_rhuh_100. The archive is RAR, which the ingest tool refuses to extract. The v0.1.1 release reports only an integrity and arithmetic audit of 100 historical runs on this dataset, not new inference.",
       "record_url": "https://zenodo.org/records/8228847",
       "title": "Non-Contrast CT Scans Dataset for Subarachnoid Hemorrhage: Bleeding Segmentation"
     },
@@ -57,6 +59,7 @@
         "status": "open_noncommercial"
       },
       "cohort_metadata": {
+        "case_grouping_rule": "First ID_<hex> token is a candidate reconstructed RSNA patient identifier; preserve both ID tokens in case_id. Validate against source identifiers, never equate case count to patient count.",
         "official_test_volumes": 96,
         "official_train_test_first_id_overlap_observed": 0,
         "official_training_volumes": 96,
@@ -113,14 +116,34 @@
         "target": "SAH_IVH"
       },
       "license": "LicenseRef-BHSD-NCND",
+      "license_evidence": [
+        {
+          "checked_on": "2026-12-04",
+          "source": "https://github.com/White65534/BHSD/blob/2c134161a06edcf0edd98aae8addc5cb8af88aae/README.md#license",
+          "statement": "NCND, no commercial use, do not modify for another dataset"
+        },
+        {
+          "checked_on": "2026-12-04",
+          "source": "https://github.com/White65534/BHSD/blob/2c134161a06edcf0edd98aae8addc5cb8af88aae/license.png",
+          "statement": "CC BY-NC-ND 4.0 deed shown as an image"
+        },
+        {
+          "checked_on": "2026-12-04",
+          "revision": "e4751a31843ad7667b4459eaf3fd9698e6793beb",
+          "source": "https://huggingface.co/datasets/Wendy-Fly/BHSD",
+          "statement": "license: mit (dataset card metadata)"
+        }
+      ],
+      "license_reading_applied": "CC-BY-NC-ND-4.0 (conservative; see license_uncertainty)",
       "license_source": "https://github.com/White65534/BHSD/blob/2c134161a06edcf0edd98aae8addc5cb8af88aae/README.md",
-      "license_uncertainty": "Official README says NCND, no commercial use, do not modify BHSD for another dataset; license.png is supplied instead of LICENSE. Hugging Face card says MIT, conflicting with official terms. Do not interpret mirror metadata as a permissive relicensing; do not redistribute derived datasets. Formal CC version not inferred from paper license.",
+      "license_uncertainty": "Two conflicting statements by the dataset authors, rechecked 2026-12-04. (1) Their code repository (github.com/White65534/BHSD at commit 2c134161a06edcf0edd98aae8addc5cb8af88aae, head of the default branch): the README says 'BHSD is under NCND license. no commerical use. Do not modify BHSD for another dataset' and license.png shows the Creative Commons deed 'CC BY-NC-ND 4.0'; there is no LICENSE file and dataset.json says 'licence: AIML'. (2) The Hugging Face dataset the README links to (now resolving to Wendy-Fly/BHSD, revision e4751a31843ad7667b4459eaf3fd9698e6793beb, last changed 2024-10-21, not gated) declares 'license: mit' in its card metadata. Neither withdraws the other; the authors were not asked. Reading applied by this project: CC BY-NC-ND 4.0, the more restrictive statement. Noncommercial use only; no redistribution of images, masks or modified copies; no derived dataset; only numerical results and checksums are published. The MIT statement is not relied on.",
       "not_valid_for": [
         "commercial dataset use",
         "redistribution of adapted dataset",
         "independent clinical Hijdra-grade accuracy"
       ],
-      "notes": "Archive layout not inspected. Source card warns files may need .nii.gz suffix; tool does not rename or resample automatically. Explicit case mapping prevents accidental image/mask pairing.",
+      "notes": "Layout used by the v0.1.1 evaluation: label_192/images/<case>.nii.gz and label_192/ground truths/<case>.nii.gz (the directory name contains a space). In that run all 192 volumes were screened and the 109 with at least one annotated SAH voxel (label 4) were selected before inference; 83 were excluded. Three of the 109 failed because their NIfTI qform and sform disagree. The tool does not rename or resample automatically. Explicit case mapping prevents accidental image/mask pairing.",
+      "paper_doi": "10.1007/978-3-031-45673-2_15",
       "record_url": "https://github.com/White65534/BHSD",
       "source_revision": "2c134161a06edcf0edd98aae8addc5cb8af88aae",
       "title": "BHSD: 192 volumes with pixel-level multiclass hemorrhage annotations"
@@ -133,6 +156,7 @@
       },
       "cohort_metadata": {
         "all_volumes_ich_positive": true,
+        "case_grouping_rule": null,
         "split_source": null,
         "training_overlap": "unknown; audit CQ500 training overlap for chosen model",
         "volume_count": 51
@@ -144,11 +168,20 @@
           "source": "https://zenodo.org/api/records/8063221"
         },
         {
+          "archived_source": "https://web.archive.org/web/20241112092754/http://headctstudy.qure.ai/dataset",
           "component": "Underlying CQ500 images",
-          "license": "CC-BY-NC-SA (version and individual-content EULA require recheck)",
+          "license": "CC-BY-NC-SA-4.0 plus End User License Agreement (from archived copies of the original host)",
+          "paper_doi": "10.1016/S0140-6736(18)31645-3",
           "source": "https://www.qure.ai/us/blog/challenges-of-development-validation-of-deep-learning-for-radiology"
+        },
+        {
+          "component": "Software under Seg-CQ500/tools inside the archive",
+          "license": "MIT",
+          "note": "Covers the upstream scripts only, not the CT images or masks.",
+          "source": "LICENSE file inside Seg-CQ500.zip, read during the v0.1.1 evaluation"
         }
       ],
+      "doi": "10.5281/zenodo.8063221",
       "files": [
         {
           "archive_format": "zip",
@@ -179,18 +212,39 @@
         ],
         "source": "https://www.frontiersin.org/journals/neuroimaging/articles/10.3389/fnimg.2023.1157565/full",
         "target": "all_ICH",
-        "uncertainty": "Binary ICH task documented; actual stored voxel IDs must be checked on ingestion. No subtype separation."
+        "uncertainty": "Binary ICH task documented; no subtype separation. Stored voxel IDs are not uniform: in the v0.1.1 evaluation 48 masks used {0,1} and 3 used {0,2}. The evaluation tools therefore write a binary copy of each mask (any nonzero voxel is foreground, no resampling) before comparison."
       },
       "license": "CC-BY-4.0",
+      "license_evidence": [
+        {
+          "checked_on": "2026-12-04",
+          "kind": "archived copy of the primary source",
+          "source": "https://web.archive.org/web/20241112092754/http://headctstudy.qure.ai/dataset",
+          "statement": "CQ500 is licensed CC BY-NC-SA 4.0; individual contents under the EULA; non-commercial use"
+        },
+        {
+          "checked_on": "2026-12-04",
+          "kind": "archived copy of the primary source",
+          "source": "https://web.archive.org/web/20231206173616/http://headctstudy.qure.ai/static/EULA.txt",
+          "statement": "End User License Agreement: non-commercial purposes (clause 5); no copying or derivative works of site content without consent (clause 8)"
+        },
+        {
+          "checked_on": "2026-12-03",
+          "source": "https://zenodo.org/api/records/8063221",
+          "statement": "Seg-CQ500 annotation record: cc-by-4.0"
+        }
+      ],
+      "license_reading_applied": "CC-BY-NC-SA-4.0 plus CQ500 EULA for the archive as a whole (conservative; see license_uncertainty)",
       "license_source": "https://zenodo.org/api/records/8063221",
-      "license_uncertainty": "Zenodo's annotation license does not override underlying CQ500 image rights. Original image host returned HTTP 500; archived EULA not verified. Restrict combined image/mask use to noncommercial technical research pending terms audit; no redistribution.",
+      "license_uncertainty": "Zenodo's CC BY 4.0 covers the annotation release and does not override the rights in the underlying CQ500 images. The original CQ500 host (headctstudy.qure.ai) returned HTTP 500 on 2026-12-02 and has not resolved in DNS since (rechecked 2026-12-04). Internet Archive copies of the host state the terms: the dataset page (snapshot 2024-11-12) says CQ500 is licensed CC BY-NC-SA 4.0, that rights in individual contents are licensed under an End User License Agreement, that together they allow non-commercial use, and that modifications such as annotations must be made public under the same licence; the EULA (snapshot 2023-12-06) requires non-commercial use and forbids copying or derivative works of site content without written consent. These are archived copies, not live terms. Open points: Seg-CQ500 annotations are published as CC BY 4.0 although the CQ500 page asks for CC BY-NC-SA 4.0, and the relation between the EULA and the CC licence is not stated. Reading applied by this project: the archive as a whole is CC BY-NC-SA 4.0 plus the EULA; noncommercial technical research only; no redistribution of images, masks or modified copies; only numerical results and checksums are published.",
       "not_valid_for": [
         "SAH-specific or SAH_IVH Dice",
         "SAH subtype sensitivity",
         "healthy-case specificity",
         "clinical Hijdra-grade accuracy"
       ],
-      "notes": "Existing SAH_IVH benchmark contract must reject these binary references. No implicit remapping of ICH foreground to SAH. Image inclusion and archive layout uninspected.",
+      "notes": "Existing SAH_IVH benchmark contract must reject these binary references. No implicit remapping of ICH foreground to SAH. Layout used by the v0.1.1 evaluation: Seg-CQ500/data/volumes/CQ500-CT-<n>/CT.nii (the CT), brain.nii.gz (a brain mask, not a CT) and ICH_mask.nii.gz. In that run 19 of 51 cases completed; 24 failed inside nnU-Net and 8 failed because the mask affine does not match the CT.",
+      "paper_doi": "10.3389/fnimg.2023.1157565",
       "record_url": "https://zenodo.org/records/8063221",
       "title": "Seg-CQ500: 51 CT volumes with binary intracranial hemorrhage masks"
     },
@@ -206,6 +260,7 @@
         "status": "blocked_access_and_use_terms"
       },
       "cohort_metadata": {
+        "case_grouping_rule": null,
         "closed_test_volumes": 70,
         "public_reference_count_verified": null,
         "training_overlap": "unknown",
@@ -260,6 +315,8 @@
     }
   ],
   "integrity_policy": "Upstream checksums verify consistency with published metadata, not independent authenticity. Observed SHA256 freezes are explicitly local reproducibility evidence, never upstream authentication.",
+  "metadata_recheck": "Record metadata only, no archive bodies: the Zenodo record API for 8228847 and 8063221 reported licence cc-by-4.0 and the registered file sizes and MD5 values; the Hugging Face API for Wendy-Fly/BHSD reported revision e4751a31843ad7667b4459eaf3fd9698e6793beb, gated=false and card licence mit; the BHSD README at the pinned GitHub revision still states the NCND, no-commercial-use, no-modification terms. On 2026-12-04 the licence statements of BHSD (repository README and licence image, Hugging Face card) and of CQ500 (Internet Archive copies of the offline original host) were read again; see license_evidence of each dataset. No archive body was downloaded.",
+  "metadata_rechecked_on": "2026-12-03",
   "schema_version": "2.0",
   "scope": "Public-source technical software evaluation only; no clinical Hijdra validation or manuscript. No dataset binaries are bundled.",
   "verified_on": "2026-12-02"

@@ -10,7 +10,12 @@ import time
 import numpy as np
 
 from autohijdra.io import load_nifti
-from autohijdra.pipeline import file_sha256, verify_evidence_artifacts
+from autohijdra.pipeline import (
+    evidence_header_policy,
+    file_sha256,
+    region_validity,
+    verify_evidence_artifacts,
+)
 from autohijdra.qc import localization_qc
 from autohijdra.domain import CISTERN_REGIONS, Region, VENTRICLE_REGIONS
 from autohijdra.scoring.estimates import estimate_case
@@ -77,19 +82,27 @@ def run(baseline: Path, output: Path) -> dict:
             evidence = json.loads((baseline / "cases" / case_id / "prediction-evidence.json").read_text())
             verify_evidence_artifacts(evidence)
             artifacts = evidence["artifacts"]
-            image = load_nifti(Path(artifacts["image"]["path"]))
+            # Resolve header geometry as the baseline did (None for older evidence).
+            policy = evidence_header_policy(evidence)
+            image = load_nifti(Path(artifacts["image"]["path"]), header_policy=policy)
             mask_info = artifacts.get("segmentation", artifacts.get("mask"))
             if mask_info is None:
                 raise ValueError("No prediction artifact")
-            mask = load_nifti(Path(mask_info["path"]))
-            anatomy = load_nifti(Path(artifacts["localization"]["path"]))
+            mask = load_nifti(Path(mask_info["path"]), header_policy=policy)
+            anatomy = load_nifti(Path(artifacts["localization"]["path"]), header_policy=policy)
             image.validate_mask(mask)
             image.validate_mask(anatomy)
             if not np.isin(mask.data, [0, 1]).all():
                 raise ValueError("Expected binary frozen model output")
+            # Case-scope QC gates every region; a region missing from the
+            # anatomy is unavailable by itself and leaves its totals null.
+            qc = localization_qc(anatomy.data)
+            region_valid, region_reasons = region_validity(
+                qc, evidence.get("localization", {}).get("region_availability"))
             estimates = estimate_case(
                 image, mask.data.astype(bool), anatomy.data, evidence["proposals"],
-                localization_valid=localization_qc(anatomy.data).passed,
+                localization_valid=qc.case_passed, region_valid=region_valid,
+                region_reasons=region_reasons,
             )
             verify_estimated_totals(estimates)
             if any(file_sha256(Path(path)) != digest for path, digest in source_files.items()):
@@ -154,7 +167,8 @@ def run(baseline: Path, output: Path) -> dict:
         "limitations": [
             "Thresholds are uncalibrated engineering hypotheses.",
             "Complete estimates do not establish Hijdra accuracy or outcome prediction.",
-            "Upstream missing anatomy remains a failure, never filled by an estimator.",
+            "A region missing from upstream anatomy stays unavailable and leaves its totals null; "
+            "a failed upstream case remains a failure. Neither is filled by an estimator.",
             "Training overlap of public scans with the segmentation model is unknown.",
         ],
     }

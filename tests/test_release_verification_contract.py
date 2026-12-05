@@ -18,15 +18,22 @@ spec.loader.exec_module(sync)
 
 
 def _check_citation_publication(citation):
+    """A release may carry its date before (or without) a DOI; never the reverse.
+
+    A published release has a date as soon as it exists, while a DOI is issued
+    separately and may never be. A DOI without a release date, a malformed
+    value or a duplicated key is refused.
+    """
     fields = {}
     for key in ("doi", "date-released"):
         values = re.findall(rf"^{key}:[ \t]*(.*)$", citation, re.M)
         assert len(values) <= 1, f"duplicate {key}"
         if values:
             fields[key] = values[0].strip().strip("\"'")
-    assert set(fields) in (set(), {"doi", "date-released"}), "DOI and release date must occur together"
-    if fields:
+    assert "doi" not in fields or "date-released" in fields, "a DOI needs a release date"
+    if "doi" in fields:
         assert re.fullmatch(r"10\.\d{4,9}/[^\s]+", fields["doi"]), "invalid DOI"
+    if "date-released" in fields:
         assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", fields["date-released"]), "invalid release date"
         date.fromisoformat(fields["date-released"])
 
@@ -35,18 +42,21 @@ def test_concrete_source_version_and_citation_match():
     from importlib.resources import files
     import autohijdra
 
-    assert autohijdra.__version__ == "0.1.1"
+    assert autohijdra.__version__ == "0.2.0"
     assert files("autohijdra").joinpath("resources/models.json").is_file()
-    assert sync.read_version(ROOT) == "0.1.1"
-    assert sync._match(ROOT / "pyproject.toml", sync.PROJECT_RE, "project version") == "0.1.1"
-    assert sync._match(ROOT / "CITATION.cff", sync.CITATION_RE, "citation version") == "0.1.1"
+    assert sync.read_version(ROOT) == "0.2.0"
+    assert sync._match(ROOT / "pyproject.toml", sync.PROJECT_RE, "project version") == "0.2.0"
+    assert sync._match(ROOT / "CITATION.cff", sync.CITATION_RE, "citation version") == "0.2.0"
     citation = (ROOT / "CITATION.cff").read_text()
     _check_citation_publication(citation)
+    # The repository's citation file never carries a DOI that was not issued.
+    assert not re.search(r"^doi:", citation, re.M) or re.search(r"^date-released:", citation, re.M)
     assert sync._expected_download("0.1.1")["status"] == "unpublished"
 
 
 @pytest.mark.parametrize("citation", [
     "version: 0.1.1\n",
+    "version: 0.1.1\ndate-released: 2026-12-03\n",          # released, no DOI issued
     "version: 0.1.1\ndoi: 10.5281/zenodo.123456\ndate-released: 2026-12-02\n",
     "version: 0.1.1\ndoi: '10.5281/zenodo.123456'\ndate-released: \"2026-12-02\"\n",
 ])
@@ -56,7 +66,9 @@ def test_citation_supports_unpublished_and_published_states(citation):
 
 @pytest.mark.parametrize("metadata", [
     "doi: 10.5281/zenodo.123456\n",
-    "date-released: 2026-12-02\n",
+    "date-released: 2026-02-30\n",
+    "date-released: December 3, 2026\n",
+    "date-released: 2026-12-03\ndate-released: 2026-12-04\n",
     "doi: pending\ndate-released: 2026-12-02\n",
     "doi: 10.5281/zenodo.123456\ndate-released: 2026-02-30\n",
     "doi: 10.5281/zenodo.123456\ndate-released: 20261202\n",

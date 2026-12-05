@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import asdict
 import hashlib
 import importlib.metadata
 import json
@@ -15,13 +16,28 @@ import numpy as np
 
 from autohijdra.application import atomic_write_json
 from autohijdra.domain import CISTERN_REGIONS, Region, VENTRICLE_REGIONS
-from autohijdra.io import load_nifti, save_nifti
-from autohijdra.pipeline import file_sha256, run_segmented_case, verify_evidence_artifacts
-from autohijdra.qc import localization_qc
+from autohijdra.geometry import GRID_MATCH_VOXEL_FRACTION, GridMatch, classify_grid
+from autohijdra.io import inspect_nifti_geometry, load_nifti, save_nifti
+from autohijdra.io.nifti import HEADER_AGREEMENT_VOXEL_FRACTION, HEADER_POLICIES
+from autohijdra.pipeline import (
+    file_sha256,
+    region_validity,
+    run_segmented_case,
+    verify_evidence_artifacts,
+)
+from autohijdra.qc import ct_intensity_qc, localization_qc
+from autohijdra.runtime import FailureCode, PipelineFailure
 from autohijdra.scoring.estimates import EstimateConfig, estimate_case
-from autohijdra.segmentation import NnUNetBackend, NnUNetConfig, SegmentationResult
-from autohijdra.volume import Volume
+from autohijdra.segmentation import (
+    NnUNetBackend, NnUNetConfig, SegmentationResult, ventricle_labels_from_names,
+)
+from autohijdra.volume import AFFINE_ELEMENTWISE_ATOL, Volume, match_grids
 
+
+#: Header policy of a run whose configuration does not name one. It is always
+#: passed explicitly, so the AUTOHIJDRA_NIFTI_HEADER_POLICY environment
+#: variable can never change the geometry of a frozen run.
+DEFAULT_HEADER_POLICY = "auto"
 
 ROUTES = {"imported_reference_workflow", "saved_prediction_replay", "nnunet_inference"}
 TARGETS = {"SAH", "IVH", "SAH_IVH", "ALL_ICH", "ICH_PARTIAL_COVERAGE"}
@@ -95,6 +111,8 @@ def validate_semantics(semantics: Any, mapping: Any) -> None:
         raise ValueError("Mapping kind must be binary, subtype_union, or blood_union")
     if mapping["kind"] == "binary" and (allowed != {0, 1} or foreground != {1}):
         raise ValueError("Binary masks must explicitly map background 0 and blood 1")
+    if "class_names" in mapping:
+        _class_names(mapping)
     subtypes = mapping.get("subtypes", {})
     if not isinstance(subtypes, dict) or not set(subtypes) <= {"SAH", "IVH"}:
         raise ValueError("Only documented SAH/IVH subtype mappings are supported")
@@ -116,10 +134,9 @@ def validate_semantics(semantics: Any, mapping: Any) -> None:
     if mapping["kind"] == "blood_union":
         if target not in {"ALL_ICH", "ICH_PARTIAL_COVERAGE"} or subtypes:
             raise ValueError("blood_union requires an ICH target without subtype metrics")
-        names = mapping.get("class_names")
-        if (not isinstance(names, dict) or set(names) != {str(v) for v in allowed}
-                or any(not isinstance(v, str) or not v.strip() for v in names.values())):
+        if "class_names" not in mapping:
             raise ValueError("blood_union requires class_names for every allowed label")
+        names = mapping["class_names"]
         blood_labels = {int(label) for label, name in names.items()
                         if _class_name(name) in BLOOD_CLASSES}
         if blood_labels != foreground:
@@ -135,6 +152,27 @@ def validate_semantics(semantics: Any, mapping: Any) -> None:
         mapped = {_class_name(mapping["class_names"][str(v)]) for v in foreground}
         if mapped != covered:
             raise ValueError("Partial covered_classes must match foreground class_names")
+
+
+def _class_names(mapping: dict[str, Any]) -> dict[int, str]:
+    """Documented name of every allowed label, keyed by label value."""
+    names = mapping.get("class_names")
+    if (not isinstance(names, dict)
+            or set(names) != {str(v) for v in mapping["allowed_labels"]}
+            or any(not isinstance(v, str) or not v.strip() for v in names.values())):
+        raise ValueError("class_names must name every allowed label")
+    return {int(label): name for label, name in names.items()}
+
+
+def _ventricle_labels(mapping: dict[str, Any]) -> tuple[int, ...]:
+    """Labels documented as a ventricle or intraventricular blood (may be none).
+
+    Only documented class names count: without ``class_names`` no label of
+    the mask is read as a ventricle, whatever its number.
+    """
+    if "class_names" not in mapping:
+        return ()
+    return ventricle_labels_from_names(_class_names(mapping))
 
 
 def _class_name(name: str) -> str:
@@ -185,15 +223,70 @@ def _labels(volume: Volume, mapping: dict[str, Any]) -> np.ndarray:
     return np.isin(data, mapping["foreground_labels"])
 
 
-def _geometry(image: Volume, mask: Volume | None = None) -> None:
-    """No resampling, clipping, or invalid-source-geometry escape hatch."""
+def _geometry(image: Volume, mask: Volume | None = None) -> GridMatch | None:
+    """No resampling, clipping, or invalid-source-geometry escape hatch.
+
+    A mask must lie on the image grid: equal shape and affines that agree
+    either elementwise or within a fixed fraction of a voxel at every corner.
+    The measured displacement and tolerance are returned for the record.
+    """
     affine = np.asarray(image.affine)
     if (not image.data.size or not np.isfinite(image.data).all()
             or not np.allclose(affine[3], [0, 0, 0, 1], atol=1e-8, rtol=0)
             or abs(float(np.linalg.det(affine[:3, :3]))) < 1e-8):
         raise ValueError("Invalid source geometry or intensities")
-    if mask is not None:
-        image.validate_mask(mask, atol=1e-5)
+    if mask is None:
+        return None
+    return image.validate_mask(mask, atol=AFFINE_ELEMENTWISE_ATOL)
+
+
+def header_policy_from(config: dict[str, Any]) -> str:
+    """Optional top-level ``geometry.header_policy`` (default ``auto``)."""
+    geometry = config.get("geometry", {})
+    if not isinstance(geometry, dict) or not set(geometry) <= {"header_policy"}:
+        raise ValueError("geometry must be an object with the single key header_policy")
+    policy = geometry.get("header_policy", DEFAULT_HEADER_POLICY)
+    if policy not in HEADER_POLICIES:
+        raise ValueError(f"geometry.header_policy must be one of {list(HEADER_POLICIES)}")
+    return str(policy)
+
+
+def case_header_policy(item: dict[str, Any], run_policy: str) -> tuple[str, str]:
+    """Header policy of one case and where it was declared (``case`` or ``run``).
+
+    A manifest case may name its own ``header_policy`` when its file needs a
+    declared choice (for example qform and sform that state different voxel
+    spacings). The choice is part of the frozen manifest and must carry a
+    written ``header_policy_rationale``; nothing is chosen from results.
+    """
+    if "header_policy" not in item:
+        if "header_policy_rationale" in item:
+            raise ValueError(f"{item.get('case_id')}: header_policy_rationale without header_policy")
+        return run_policy, "run"
+    policy = item["header_policy"]
+    if policy not in HEADER_POLICIES:
+        raise ValueError(
+            f"{item.get('case_id')}: header_policy must be one of {list(HEADER_POLICIES)}")
+    rationale = item.get("header_policy_rationale")
+    if not isinstance(rationale, str) or not rationale.strip():
+        raise ValueError(
+            f"{item.get('case_id')}: a case header_policy needs a written header_policy_rationale")
+    return str(policy), "case"
+
+
+def _require_image_grid(image: Volume, mask: Volume, geometry: dict[str, Any], key: str) -> None:
+    """Record how far ``mask`` lies from the image grid, then require a match.
+
+    The measured corner displacement and its tolerance are written to
+    ``geometry[key]`` whether or not the grids match, so a failed case still
+    documents by how much it missed. Nothing is resampled.
+    """
+    match = match_grids(image.shape, image.affine, mask.shape, mask.affine,
+                        atol=AFFINE_ELEMENTWISE_ATOL)
+    geometry[key] = match.as_dict()
+    if not match.matched:
+        geometry["status"] = key + "_mismatch"
+    _geometry(image, mask)
 
 
 def binary_metrics(reference: np.ndarray, prediction: np.ndarray,
@@ -260,6 +353,59 @@ def segmentation_metrics(reference: Volume, prediction: Volume, item: dict[str, 
             "union": binary_metrics(ref, pred, voxel_ml), "subtypes": subtypes}
 
 
+CLASS_CONFUSION_NOTE = (
+    "Descriptive voxel counts of predicted against reference classes on the native grid. "
+    "Secondary to the prespecified target metric: classes are matched by documented name only, "
+    "and a class absent from one label set has no matched metric."
+)
+
+
+def class_confusion(reference: Volume, prediction: Volume, item: dict[str, Any],
+                    prediction_spec: dict[str, Any]) -> dict[str, Any]:
+    """Where predicted classes fall on reference classes, when both label sets
+    document a name for every label. Never changes the target metric."""
+    ref_map, pred_map = item["label_mapping"], prediction_spec["label_mapping"]
+    if "class_names" not in ref_map or "class_names" not in pred_map:
+        return {"status": "unavailable", "reason": "class_names_not_documented"}
+    ref_names, pred_names = _class_names(ref_map), _class_names(pred_map)
+    ref_labels, pred_labels = sorted(ref_names), sorted(pred_names)
+    ref_data = np.asarray(reference.data).astype(np.int64)
+    pred_data = np.asarray(prediction.data).astype(np.int64)
+    ref_index = np.searchsorted(ref_labels, ref_data)
+    pred_index = np.searchsorted(pred_labels, pred_data)
+    counts = np.bincount(
+        (pred_index * len(ref_labels) + ref_index).ravel(),
+        minlength=len(pred_labels) * len(ref_labels),
+    ).reshape(len(pred_labels), len(ref_labels))
+    voxel_ml = abs(float(np.linalg.det(prediction.affine[:3, :3]))) / 1000
+
+    def blood(names: dict[int, str]) -> dict[str, list[int]]:
+        grouped: dict[str, list[int]] = {}
+        for label, name in names.items():
+            if _class_name(name) in BLOOD_CLASSES:
+                grouped.setdefault(_class_name(name), []).append(label)
+        return grouped
+
+    ref_blood, pred_blood = blood(ref_names), blood(pred_names)
+    matched = {
+        name: binary_metrics(np.isin(ref_data, ref_blood[name]),
+                             np.isin(pred_data, pred_blood[name]), voxel_ml)
+        for name in sorted(set(ref_blood) & set(pred_blood))
+    }
+    every = lambda grouped: sorted(v for labels in grouped.values() for v in labels)  # noqa: E731
+    return {
+        "status": "available", "interpretation": CLASS_CONFUSION_NOTE,
+        "predicted_classes": [pred_names[v] for v in pred_labels],
+        "reference_classes": [ref_names[v] for v in ref_labels],
+        "voxel_counts_rows_predicted_columns_reference": counts.tolist(),
+        "matched_classes": matched,
+        "reference_only_classes": sorted(set(ref_blood) - set(pred_blood)),
+        "prediction_only_classes": sorted(set(pred_blood) - set(ref_blood)),
+        "all_blood": binary_metrics(np.isin(ref_data, every(ref_blood)),
+                                    np.isin(pred_data, every(pred_blood)), voxel_ml),
+    }
+
+
 def backend_from(config: dict[str, Any]) -> NnUNetBackend:
     model = config["model"]
     settings = dict(model["config"])
@@ -290,7 +436,9 @@ def _strict_summary(proposals: dict[str, Any]) -> dict[str, Any]:
 
 
 def _downstream(image: Volume, segmentation: SegmentationResult, config: dict[str, Any],
-                item: dict[str, Any], case_dir: Path, artifacts: dict[str, Any]) -> dict[str, Any]:
+                item: dict[str, Any], case_dir: Path, artifacts: dict[str, Any],
+                image_header: dict[str, Any] | None = None,
+                policy: str | None = None) -> dict[str, Any]:
     settings = config.get("downstream", {})
     if not settings.get("enabled"):
         return {"status": "not_requested"}
@@ -299,12 +447,15 @@ def _downstream(image: Volume, segmentation: SegmentationResult, config: dict[st
               else config["prediction"]["semantics"]["target"])
     if target != "SAH_IVH":
         return {"status": "unavailable", "reason": "downstream_requires_SAH_IVH_semantics"}
+    policy = policy or config["_header_policy"]
     try:
         session, evidence = run_segmented_case(
             image, segmentation, case_id=item["case_id"],
             dependencies={"run_spec_sha256": config["_spec_sha256"]},
             artifacts=dict(artifacts), atlas_directory=Path(settings["atlas_directory"]),
             artifact_directory=case_dir / "downstream",
+            geometry={"header_policy": policy, **({"image_header": image_header}
+                                                  if image_header is not None else {})},
         )
         verify_evidence_artifacts(evidence)
         atomic_write_json(case_dir / "session.json", session.to_dict())
@@ -313,13 +464,26 @@ def _downstream(image: Volume, segmentation: SegmentationResult, config: dict[st
         artifacts["session"] = _artifact(case_dir / "session.json")
         artifacts["evidence"] = _artifact(case_dir / "evidence.json")
         strict = _strict_summary(evidence["proposals"])
-        result = {"status": "completed", "strict": strict, "estimates": None}
+        localization = evidence.get("localization", {})
+        result = {"status": "completed", "strict": strict, "estimates": None,
+                  # Per-region availability: a region outside the field of view
+                  # abstains by itself instead of failing the case.
+                  "region_qc": localization.get("region_qc"),
+                  "region_availability": localization.get("region_availability"),
+                  # Measured transform, overlap and ventricle refinement.
+                  "registration": _plain(
+                      (localization.get("metadata") or {}).get("registration"))}
         if settings.get("estimate"):
-            anatomy = load_nifti(Path(evidence["artifacts"]["localization"]["path"]))
+            anatomy = load_nifti(
+                Path(evidence["artifacts"]["localization"]["path"]), header_policy=policy)
             _geometry(image, anatomy)
+            qc = localization_qc(anatomy.data)
+            region_valid, region_reasons = region_validity(
+                qc, localization.get("region_availability"))
             estimate = estimate_case(
                 image, segmentation.mask, anatomy.data, evidence["proposals"],
-                localization_valid=localization_qc(anatomy.data).passed,
+                localization_valid=qc.case_passed, region_valid=region_valid,
+                region_reasons=region_reasons,
                 config=EstimateConfig(**settings.get("estimate_config", {})),
             )
             result["estimates"] = {
@@ -330,8 +494,17 @@ def _downstream(image: Volume, segmentation: SegmentationResult, config: dict[st
             }
         return result
     except Exception as error:
-        return {"status": "failed", "failure_code": type(error).__name__,
-                "failure_detail": str(error)}
+        failed = {"status": "failed", "failure_code": type(error).__name__,
+                  "failure_detail": str(error)}
+        # A rejected registration carries its measurements with it.
+        if getattr(error, "diagnostics", None) is not None:
+            failed["registration"] = _plain(error.diagnostics)
+        return failed
+
+
+def _plain(value: Any) -> Any:
+    """JSON form of a diagnostics record (tuples and numpy scalars included)."""
+    return None if value is None else json.loads(json.dumps(value, default=float))
 
 
 def _input_inventory(item: dict[str, Any], route: str) -> dict[str, Any]:
@@ -364,13 +537,36 @@ def run_case(item: dict[str, Any], config: dict[str, Any], output: Path,
         _verify_inventory(inputs)
         _verify_files(config["_dependencies"])
         record["integrity"]["before"] = "verified"
-        image, reference = load_nifti(Path(item["image"])), load_nifti(Path(item["reference"]))
+        policy, policy_scope = case_header_policy(item, config["_header_policy"])
+        # Header facts are recorded before loading, so a case that fails on an
+        # unresolved qform/sform conflict still documents what conflicted.
+        geometry: dict[str, Any] = {
+            "status": "not_established", "header_policy": policy,
+            "header_policy_declared_for": policy_scope,
+            "header_agreement_voxel_fraction": HEADER_AGREEMENT_VOXEL_FRACTION,
+            "affine_atol": AFFINE_ELEMENTWISE_ATOL,
+            "grid_match_voxel_fraction": GRID_MATCH_VOXEL_FRACTION,
+            "reference_clipped": False,
+        }
+        record["geometry"] = geometry
+        for key in inputs:
+            geometry[key + "_header"] = inspect_nifti_geometry(
+                Path(item[key]), header_policy=policy)
+        image = load_nifti(Path(item["image"]), header_policy=policy)
+        reference = load_nifti(Path(item["reference"]), header_policy=policy)
         _geometry(image)
-        _geometry(image, reference)
+        geometry.update(shape=list(image.shape), affine=image.affine.tolist(),
+                        grid=classify_grid(image.affine).as_dict())
+        _require_image_grid(image, reference, geometry, "reference_grid")
+        geometry["status"] = "matched"
         reference_blood = _labels(reference, item["label_mapping"])
-        record["geometry"] = {"status": "matched", "affine_atol": 1e-5,
-                              "shape": list(image.shape), "affine": image.affine.tolist(),
-                              "reference_clipped": False}
+        # The same input check the application applies before inference: a CT
+        # that is not in Hounsfield units is refused, with the measured values.
+        intensity = ct_intensity_qc(image.data)
+        record["input_qc"] = [asdict(intensity)]
+        if not intensity.passed:
+            raise PipelineFailure(FailureCode.INVALID_INPUT, intensity.message,
+                                  dict(intensity.details or {}))
         record["artifacts"].update(inputs)
         if route == "imported_reference_workflow":
             mapping = item["label_mapping"]
@@ -386,17 +582,22 @@ def run_case(item: dict[str, Any], config: dict[str, Any], output: Path,
             segmentation = SegmentationResult(
                 reference.data, reference.affine, "imported-reference-workflow",
                 {"available_labels": mapping["allowed_labels"],
-                 "foreground_labels": mapping["foreground_labels"]},
+                 "foreground_labels": mapping["foreground_labels"],
+                 "ventricle_labels": _ventricle_labels(mapping)},
             )
         else:
             mapping = config["prediction"]["label_mapping"]
             if route == "saved_prediction_replay":
-                prediction = load_nifti(Path(item["prediction"]))
+                prediction = load_nifti(Path(item["prediction"]), header_policy=policy)
             else:
                 configured_backend = backend if backend is not None else backend_from(config)
                 inferred = configured_backend.segment(image, artifact_directory=case_dir / "inference")
                 prediction = Volume(np.asarray(inferred.labels), np.asarray(inferred.affine))
-            _geometry(image, prediction)
+                # How a non-orthogonal CT was staged for the model and how its
+                # labels came back (null when the backend reports nothing).
+                geometry["geometry_normalization"] = inferred.metadata.get(
+                    "geometry_normalization")
+            _require_image_grid(image, prediction, geometry, "prediction_grid")
             _labels(prediction, mapping)
             # Persist the actual native-grid prediction independently of anatomy.
             prediction_path = case_dir / "prediction.nii.gz"
@@ -405,11 +606,14 @@ def run_case(item: dict[str, Any], config: dict[str, Any], output: Path,
             segmentation = SegmentationResult(
                 prediction.data, prediction.affine, route,
                 {"available_labels": mapping["allowed_labels"],
-                 "foreground_labels": mapping["foreground_labels"]},
+                 "foreground_labels": mapping["foreground_labels"],
+                 "ventricle_labels": _ventricle_labels(mapping)},
             )
             record["segmentation_metrics"] = segmentation_metrics(
                 reference, prediction, item, config["prediction"],
                 allow_partial_target_overlap=config.get("allow_partial_target_overlap", False))
+            record["class_confusion"] = class_confusion(
+                reference, prediction, item, config["prediction"])
             record["segmentation_status"] = "completed"
         # Verify and persist segmentation before any optional anatomical processing.
         _verify_inventory(inputs)
@@ -417,11 +621,13 @@ def run_case(item: dict[str, Any], config: dict[str, Any], output: Path,
         record["integrity"]["after"] = "verified"
         atomic_write_json(case_dir / "segmentation_result.json", {
             key: record[key] for key in ("segmentation_status", "segmentation_metrics",
-                                        "geometry", "integrity")
+                                        "class_confusion", "geometry", "integrity")
+            if key in record
         })
         record["artifacts"]["segmentation_result"] = _artifact(case_dir / "segmentation_result.json")
         record["downstream"] = _downstream(
-            image, segmentation, config, item, case_dir, record["artifacts"])
+            image, segmentation, config, item, case_dir, record["artifacts"],
+            geometry.get("image_header"), policy)
         # Include backend provenance and partial downstream diagnostics too.
         for path in sorted(case_dir.rglob("*")):
             if path.is_file() and path.name != "record.json":
@@ -435,6 +641,7 @@ def run_case(item: dict[str, Any], config: dict[str, Any], output: Path,
         record.update(failure_code=type(error).__name__, failure_detail=str(error))
         record["segmentation_status"] = "failed"
         record["segmentation_metrics"] = None
+        record.pop("class_confusion", None)
         record["ct_only_success"] = False
         # Post-integrity failure invalidates derived results, never zero-imputes them.
         if record["integrity"]["before"] == "verified":
@@ -472,6 +679,7 @@ def _freeze(config: dict[str, Any], manifest: dict[str, Any]) -> tuple[dict[str,
         validate_semantics(config["prediction"]["semantics"], config["prediction"]["label_mapping"])
     if type(config.get("allow_partial_target_overlap", False)) is not bool:
         raise ValueError("allow_partial_target_overlap must be boolean")
+    header_policy = header_policy_from(config)
     if route == "imported_reference_workflow" and config.get("allow_partial_target_overlap"):
         raise ValueError("Reference workflow cannot enable prediction transfer overlap")
     downstream = config.get("downstream", {})
@@ -486,6 +694,7 @@ def _freeze(config: dict[str, Any], manifest: dict[str, Any]) -> tuple[dict[str,
         if not isinstance(identifier, str) or not re.fullmatch("[A-Za-z0-9][A-Za-z0-9_.-]*", identifier):
             raise ValueError("case_id must be a safe single path component")
         identifiers.append(identifier)
+        case_header_policy(item, header_policy)
         validate_semantics(item.get("reference_semantics"), item.get("label_mapping"))
         if route != "imported_reference_workflow":
             _partial_overlap_contract(item, config["prediction"],
@@ -523,10 +732,24 @@ def _freeze(config: dict[str, Any], manifest: dict[str, Any]) -> tuple[dict[str,
         "source_sha256": canonical_sha256({**actual_sources, **source_files}),
         "model_files": model_files, "model_sha256": canonical_sha256(model_files),
         "atlas_files": atlas_files, "package_versions": versions,
+        # The resolved geometry contract of this run, defaults included.
+        "geometry": {
+            "header_policy": header_policy,
+            # Cases whose manifest entry declares its own policy, with the reason.
+            "case_header_policies": {
+                item["case_id"]: {"header_policy": item["header_policy"],
+                                  "rationale": item["header_policy_rationale"]}
+                for item in cases if "header_policy" in item
+            },
+            "header_agreement_voxel_fraction": HEADER_AGREEMENT_VOXEL_FRACTION,
+            "grid_match_voxel_fraction": GRID_MATCH_VOXEL_FRACTION,
+            "affine_atol": AFFINE_ELEMENTWISE_ATOL,
+        },
         "clinical_validation": False, "reference_masks_used_for_tuning": False,
         "manual_fallback": False, "resume_policy": "verify_terminal_records_no_automatic_retry",
     }
-    runtime = {**config, "_dependencies": dependencies, "_spec_sha256": canonical_sha256(spec)}
+    runtime = {**config, "_dependencies": dependencies, "_spec_sha256": canonical_sha256(spec),
+               "_header_policy": header_policy}
     return spec, runtime
 
 
@@ -566,6 +789,39 @@ def summarize(records: list[dict[str, Any]], denominator: int) -> dict[str, Any]
             value = metrics["union"][name]
             if value is not None:
                 group["metrics"][name].append(value)
+    # Class confusion is summed within one dataset only, never across datasets.
+    confusion: dict[str, Any] = {}
+    for record in records:
+        block = record.get("class_confusion") or {}
+        if block.get("status") != "available":
+            continue
+        group = confusion.setdefault(record["dataset_id"], {
+            "cases": 0, "interpretation": CLASS_CONFUSION_NOTE,
+            "predicted_classes": block["predicted_classes"],
+            "reference_classes": block["reference_classes"],
+            "voxel_counts_rows_predicted_columns_reference": np.zeros(
+                (len(block["predicted_classes"]), len(block["reference_classes"])), dtype=np.int64),
+            "_dice": {},
+        })
+        if (group["predicted_classes"] != block["predicted_classes"]
+                or group["reference_classes"] != block["reference_classes"]):
+            raise ValueError("One dataset must use one documented class list")
+        group["cases"] += 1
+        group["voxel_counts_rows_predicted_columns_reference"] += np.asarray(
+            block["voxel_counts_rows_predicted_columns_reference"], dtype=np.int64)
+        for name, metrics in [*block["matched_classes"].items(), ("all_blood", block["all_blood"])]:
+            # Overlap is summarised over cases whose reference contains the class.
+            if not metrics["reference_empty"]:
+                group["_dice"].setdefault(name, []).append(metrics["dice"])
+    for group in confusion.values():
+        group["voxel_counts_rows_predicted_columns_reference"] = group[
+            "voxel_counts_rows_predicted_columns_reference"].tolist()
+        group["dice_over_cases_with_reference_class"] = {
+            name: {"cases": len(values), "mean": float(np.mean(values)),
+                   "median": float(np.median(values))}
+            for name, values in sorted(group.pop("_dice").items())
+        }
+    summary["class_confusion_by_dataset"] = confusion
     for group in [*summary["metrics_by_dataset_target"].values(),
                   *summary["transfer_overlap_by_dataset_target"].values()]:
         group["metrics"] = {

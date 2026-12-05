@@ -1,0 +1,9 @@
+{
+  "ID_0000aaaa_ID_0000bbbb": [
+    "gantry-tilt"
+  ],
+  "ID_0000cccc_ID_0000dddd": [
+    "gantry-tilt",
+    "header-conflict"
+  ]
+}

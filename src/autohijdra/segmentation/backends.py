@@ -20,9 +20,30 @@ from typing import Any, Mapping
 import numpy as np
 from numpy.typing import NDArray
 
+from autohijdra.geometry import ct_to_working, to_native, working_grid
 from autohijdra.runtime import FailureCode, PipelineFailure, array_and_affine, sha256_file
 from autohijdra.io import load_nifti, save_nifti
-from autohijdra.volume import Volume
+from autohijdra.volume import Volume, match_grids
+
+
+#: Longest cause appended to a backend failure message.
+ERROR_LINE_LIMIT = 240
+
+
+def _last_error_line(stderr: str | None) -> str:
+    """Last non-empty stderr line, with directories removed from any path.
+
+    The full stream stays in the failure details; the message carries only
+    the cause, so a record says why inference failed without local paths.
+    """
+    lines = [line.strip() for line in (stderr or "").splitlines() if line.strip()]
+    if not lines:
+        return ""
+    words = [
+        word.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1] or word
+        for word in lines[-1].split()
+    ]
+    return " ".join(words)[:ERROR_LINE_LIMIT]
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,9 +65,36 @@ class SegmentationResult:
             raise ValueError("segmentation has no declared foreground label semantics")
         return self.mask_for(tuple(int(label) for label in foreground))
 
+    @property
+    def ventricle_labels(self) -> tuple[int, ...]:
+        """Labels declared to mark a ventricle or blood inside one (may be empty).
+
+        Label numbers carry no meaning by themselves: a label is ventricle
+        evidence only when the source of the segmentation says so.
+        """
+        return tuple(int(label) for label in self.metadata.get("ventricle_labels") or ())
+
+
+#: Class names that mark a ventricle or blood inside one.
+VENTRICLE_CLASS_NAMES = frozenset({"ivh", "ventricle", "ventricles"})
+
+
+def ventricle_labels_from_names(names: Mapping[Any, str]) -> tuple[int, ...]:
+    """Labels whose documented class name is a ventricle or intraventricular blood."""
+    return tuple(sorted(
+        int(label) for label, name in names.items()
+        if str(name).strip().lower() in VENTRICLE_CLASS_NAMES and int(label) != 0
+    ))
+
 
 class ImportedMaskBackend:
-    """Accept a mask only when its voxel grid exactly matches the source."""
+    """Accept a mask only when its voxel grid matches the source physically.
+
+    The grids match when the shapes are equal and the affines agree either
+    elementwise (1e-5) or within 1 percent of a voxel at every corner, so
+    float rounding by another tool is accepted while a real offset is not.
+    The mask is never resampled and the source affine stays authoritative.
+    """
 
     name = "imported-mask"
 
@@ -56,6 +104,7 @@ class ImportedMaskBackend:
         mask_volume: Any,
         *,
         foreground_labels: tuple[int, ...] | None = None,
+        ventricle_labels: tuple[int, ...] | None = None,
     ) -> SegmentationResult:
         image, image_affine = array_and_affine(volume)
         mask, mask_affine = array_and_affine(mask_volume)
@@ -65,11 +114,17 @@ class ImportedMaskBackend:
                 "Imported mask shape does not exactly match source volume",
                 {"source_shape": image.shape, "mask_shape": mask.shape},
             )
-        if not np.array_equal(image_affine, mask_affine):
+        match = match_grids(image.shape, image_affine, mask.shape, mask_affine)
+        if not match.matched:
             raise PipelineFailure(
                 FailureCode.INVALID_INPUT,
-                "Imported mask affine does not exactly match source volume",
-                {"source_affine": image_affine.tolist(), "mask_affine": mask_affine.tolist()},
+                f"Imported mask affine does not match source volume ({match.reason})",
+                {
+                    "source_affine": image_affine.tolist(),
+                    "mask_affine": mask_affine.tolist(),
+                    "grid_displacement_mm": match.displacement_mm,
+                    "grid_tolerance_mm": match.tolerance_mm,
+                },
             )
         if not np.all(np.isfinite(mask)):
             raise PipelineFailure(FailureCode.INVALID_INPUT, "Imported mask contains non-finite values")
@@ -87,11 +142,25 @@ class ImportedMaskBackend:
                 "Declared foreground labels must be positive integers",
                 {"declared": declared},
             )
+        ventricles = tuple(ventricle_labels or ())
+        if (any(type(label) is not int or label <= 0 for label in ventricles)
+                or len(set(ventricles)) != len(ventricles)):
+            raise PipelineFailure(
+                FailureCode.INVALID_INPUT,
+                "Declared ventricle labels must be distinct positive integers",
+                {"declared": ventricles},
+            )
         return SegmentationResult(
             labels=labels,
             affine=image_affine.copy(),
             backend=self.name,
-            metadata={"available_labels": unique, "foreground_labels": declared},
+            metadata={
+                "available_labels": unique,
+                "foreground_labels": declared,
+                "ventricle_labels": ventricles,
+                "grid_displacement_mm": match.displacement_mm,
+                "grid_tolerance_mm": match.tolerance_mm,
+            },
         )
 
 
@@ -313,9 +382,11 @@ class NnUNetBackend:
             except subprocess.TimeoutExpired:
                 continue
         if process.returncode != 0:
+            cause = _last_error_line(stderr)
             raise PipelineFailure(
                 FailureCode.PROCESS_FAILED,
-                f"nnU-Net exited with status {process.returncode}",
+                f"nnU-Net exited with status {process.returncode}"
+                + (f": {cause}" if cause else ""),
                 {"returncode": process.returncode, "stdout": stdout, "stderr": stderr},
             )
         return subprocess.CompletedProcess(
@@ -332,14 +403,31 @@ class NnUNetBackend:
         cancel_event: threading.Event | None = None,
         artifact_directory: str | Path | None = None,
     ) -> SegmentationResult:
-        """Stage one nnU-Net case, run inference, and validate its native grid."""
+        """Stage one nnU-Net case, run inference, and return native-grid labels.
+
+        nnU-Net's image reader rejects direction cosines that are not
+        orthonormal (gantry tilt). Such a CT is staged on its orthogonal
+        working grid and the predicted labels are mapped back to the native
+        grid by nearest neighbour. Orthogonal inputs are staged unchanged.
+        """
+        try:
+            grid = working_grid(volume.shape, volume.affine)
+        except ValueError as error:
+            raise PipelineFailure(
+                FailureCode.INVALID_INPUT,
+                "Source volume geometry cannot be normalized for nnU-Net",
+                {"error": str(error)},
+            ) from error
+        normalized = grid.mode != "identity"
+        staged = ct_to_working(volume, grid)
+        normalization = grid.provenance()
         with tempfile.TemporaryDirectory(prefix="autohijdra-nnunet-") as temporary:
             root = Path(temporary)
             input_dir = root / "input"
             output_dir = root / "output"
             input_dir.mkdir()
             source = input_dir / "case_0000.nii.gz"
-            save_nifti(volume, source)
+            save_nifti(staged, source)
             self.run(input_dir, output_dir, cancel_event=cancel_event)
             candidates = sorted(output_dir.glob("case.nii*"))
             if len(candidates) != 1:
@@ -350,7 +438,8 @@ class NnUNetBackend:
                 )
             predicted = load_nifti(candidates[0])
             try:
-                volume.validate_mask(predicted, atol=1e-5)
+                # The prediction must sit on the grid that was actually staged.
+                staged.validate_mask(predicted, atol=1e-5)
             except ValueError as error:
                 raise PipelineFailure(
                     FailureCode.INVALID_INPUT,
@@ -371,23 +460,41 @@ class NnUNetBackend:
                     "nnU-Net output contains labels outside the configured class map",
                     {"unexpected_labels": unexpected},
                 )
+            if normalized:
+                # Labels return to the native grid; its affine stays authoritative.
+                labels = np.asarray(to_native(labels, grid, order=0, cval=0), dtype=np.int16)
+                result_affine = np.array(volume.affine, dtype=float, copy=True)
+                try:
+                    volume.validate_mask(Volume(labels, result_affine))
+                except ValueError as error:
+                    raise PipelineFailure(
+                        FailureCode.PROCESS_FAILED,
+                        "nnU-Net labels could not be returned to the native grid",
+                        {"error": str(error)},
+                    ) from error
+            else:
+                result_affine = np.asarray(predicted.affine, dtype=float)
             prediction_path: Path | None = None
             if artifact_directory is not None:
                 destination = Path(artifact_directory)
                 destination.mkdir(parents=True, exist_ok=True)
                 prediction_path = destination / "segmentation.nii.gz"
-                save_nifti(Volume(labels, np.asarray(predicted.affine, dtype=float)), prediction_path)
+                save_nifti(Volume(labels, result_affine), prediction_path)
                 (destination / "inference.json").write_text(
-                    json.dumps(self.provenance(), indent=2, sort_keys=True) + "\n",
+                    json.dumps(
+                        {**self.provenance(), "geometry_normalization": normalization},
+                        indent=2, sort_keys=True,
+                    ) + "\n",
                     encoding="utf-8",
                 )
             return SegmentationResult(
                 labels=labels,
-                affine=np.asarray(predicted.affine, dtype=float),
+                affine=result_affine,
                 backend=self.name,
                 metadata={
                     "available_labels": tuple(int(v) for v in np.unique(labels)),
                     "foreground_labels": (1, 2),
+                    "ventricle_labels": (2, 3),
                     "label_names": {
                         0: "background",
                         1: "SAH",
@@ -401,5 +508,6 @@ class NnUNetBackend:
                         str(prediction_path.resolve()) if prediction_path is not None else None
                     ),
                     "model_provenance": self.provenance(),
+                    "geometry_normalization": normalization,
                 },
             )

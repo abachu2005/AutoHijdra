@@ -282,6 +282,57 @@ def test_geometry_orientation_physical_aspect_and_oblique_edit_guard(tmp_path):
     window.close()
 
 
+def test_gantry_tilt_keeps_unsheared_view_planes_editable(tmp_path):
+    _application, MainWindow = _gui()
+    from autohijdra.desktop.editing import DisplayGeometry
+
+    # Tilted CT: the in-plane y axis leans 8 degrees towards z, slices are
+    # stacked straight along z. Only the y-z (sagittal) view is sheared.
+    angle = np.radians(8)
+    affine = np.eye(4)
+    affine[:3, 0] = (-0.5, 0.0, 0.0)
+    affine[:3, 1] = (0.0, 0.5 * np.cos(angle), 0.5 * np.sin(angle))
+    affine[:3, 2] = (0.0, 0.0, 3.0)
+    data = np.zeros((20, 20, 6), dtype=np.int16)
+    geometry = DisplayGeometry(Volume(data, affine))
+    assert not geometry.axis_aligned
+    assert geometry.plane_editable == {"axial": True, "coronal": True, "sagittal": False}
+    assert geometry.editable
+    np.testing.assert_array_equal(geometry.native(geometry.display(data)).affine, affine)
+
+    window = MainWindow()
+    viewer = window.viewer
+    viewer.set_volumes(data, blood=np.zeros(data.shape, dtype=np.uint8), affine=affine)
+    viewer.set_edit_mode(True)
+    assert viewer.edit_mode
+    assert viewer.planes["axial"].edit_mode and viewer.planes["coronal"].edit_mode
+    assert not viewer.planes["sagittal"].edit_mode
+    assert not viewer.planes["axial"].message.isVisibleTo(window)
+    assert "Sheared view plane" in viewer.planes["sagittal"].message.text()
+    assert viewer.planes["sagittal"].message.isVisibleTo(window)
+    assert "native oblique plane" in viewer.planes["axial"].heading.text()
+    # The physical brush works on the acquired slices and is refused on the
+    # sheared view.
+    viewer.brush_diameter = 2.0
+    viewer.paint_at("sagittal", 5.0, 9.0)
+    assert not viewer.editor.layers["blood"].any()
+    viewer.planes["axial"].slider.setValue(3)
+    viewer.paint_at("axial", 5.25, 5.25)
+    painted = np.argwhere(viewer.editor.layers["blood"])
+    assert len(painted) == 13  # 2 mm disc on a 0.5 mm in-plane grid
+    assert np.all(painted[:, 2] == 3)
+
+    # No view has orthogonal in-plane axes: fully read-only, as before.
+    skewed = np.eye(4)
+    skewed[:3, :3] = [[1, .2, .2], [0, 1, .2], [0, 0, 1]]
+    assert not DisplayGeometry(Volume(data, skewed)).editable
+    viewer.set_volumes(data, affine=skewed)
+    viewer.set_edit_mode(True)
+    assert not viewer.edit_mode
+    assert "Oblique/sheared geometry: editing disabled" in viewer.planes["axial"].message.text()
+    window.close()
+
+
 def test_multiclass_overlay_filters_blood_and_rejects_affine_mismatch(tmp_path):
     _application, MainWindow = _gui()
     from autohijdra.io import load_nifti
@@ -444,4 +495,159 @@ def test_apply_corrections_conflict_preserves_draft(tmp_path, monkeypatch):
         "warning",
         lambda *args: QtWidgets.QMessageBox.StandardButton.Discard,
     )
+    window.close()
+
+
+# --- Atlas setup is reachable and a missing atlas is explained in a dialog ---
+
+
+def _tiny_atlas(directory):
+    import nibabel as nib
+
+    directory.mkdir(parents=True, exist_ok=True)
+    regions = np.zeros((4, 4, 4), dtype=np.uint8)
+    regions.flat[:15] = np.arange(15)
+    nib.save(nib.Nifti1Image(np.zeros((4, 4, 4), dtype=np.float32), np.eye(4)),
+             directory / "template_2mm.nii.gz")
+    nib.save(nib.Nifti1Image(regions, np.eye(4)), directory / "hijdra_regions_2mm.nii.gz")
+    return directory
+
+
+def _no_user_atlas(monkeypatch, tmp_path):
+    from autohijdra.application import assets
+
+    monkeypatch.delenv(assets.ATLAS_ENVIRONMENT_VARIABLE, raising=False)
+    monkeypatch.setattr(assets, "default_atlas_directory", lambda: tmp_path / "no-user-atlas")
+    return assets
+
+
+def test_atlas_setup_is_in_the_toolbar_and_the_setup_menu(tmp_path, monkeypatch):
+    _application, MainWindow = _gui()
+    from PySide6 import QtWidgets
+
+    assets = _no_user_atlas(monkeypatch, tmp_path)
+    window = MainWindow()
+    menus = {action.text(): action.menu() for action in window.menuBar().actions()}
+    assert "Setup" in menus
+    assert [action.text() for action in menus["Setup"].actions()] == [
+        "Atlas setup", "Model setup"]
+    toolbar_actions = [action.text() for toolbar in window.findChildren(QtWidgets.QToolBar)
+                       for action in toolbar.actions()]
+    assert "Atlas setup" in toolbar_actions
+
+    # Triggering the action opens the folder chooser; an unusable folder is refused.
+    shown = []
+    monkeypatch.setattr(QtWidgets.QMessageBox, "critical",
+                        lambda parent, title, text: shown.append((title, text)))
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getExistingDirectory", lambda *args: str(empty))
+    next(action for action in menus["Setup"].actions() if action.text() == "Atlas setup").trigger()
+    assert window.atlas_directory is None
+    assert shown and shown[0][0] == "Not a usable atlas"
+    assert "missing template_2mm.nii.gz" in shown[0][1] and "autohijdra atlas build" in shown[0][1]
+
+    atlas = _tiny_atlas(tmp_path / "atlas")
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getExistingDirectory", lambda *args: str(atlas))
+    assert window.choose_atlas() == atlas
+    assert window.atlas_directory == atlas and len(shown) == 1
+    # Cancelling the chooser keeps the current choice.
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getExistingDirectory", lambda *args: "")
+    assert window.choose_atlas() is None and window.atlas_directory == atlas
+    assert assets.inspect_atlas(atlas)["valid"]
+    window.close()
+
+
+def test_missing_atlas_is_explained_in_a_dialog_not_only_the_status_bar(tmp_path, monkeypatch):
+    _application, MainWindow = _gui()
+    from PySide6 import QtWidgets
+
+    assets = _no_user_atlas(monkeypatch, tmp_path)
+    window = MainWindow()
+    asked = []
+    buttons = QtWidgets.QMessageBox.StandardButton
+
+    def question(parent, title, text, *args):
+        asked.append((title, text))
+        return answers.pop(0)
+
+    monkeypatch.setattr(QtWidgets.QMessageBox, "question", question)
+    answers = [buttons.Cancel]
+    assert window._require_atlas() is None
+    assert asked[0][0] == "Anatomy atlas needed"
+    assert "autohijdra atlas build" in asked[0][1] and "Manual CT-only review" in asked[0][1]
+    assert window.statusBar().currentMessage() == "No anatomy atlas configured"
+
+    # "Open" goes straight to the folder chooser.
+    atlas = _tiny_atlas(tmp_path / "atlas")
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getExistingDirectory", lambda *args: str(atlas))
+    answers = [buttons.Open]
+    assert window._require_atlas() == atlas and len(asked) == 2
+    # Once an atlas is usable nothing is asked again.
+    assert window._require_atlas() == atlas and len(asked) == 2
+
+    # The environment variable is honoured without any dialog.
+    other = MainWindow()
+    monkeypatch.setenv(assets.ATLAS_ENVIRONMENT_VARIABLE, str(atlas))
+    assert other._require_atlas() == atlas and len(asked) == 2
+
+    # A background failure that is about the atlas also raises a dialog.
+    warned = []
+    monkeypatch.setattr(QtWidgets.QMessageBox, "warning",
+                        lambda parent, title, text: warned.append((title, text)))
+    other._processing_failed("Atlas directory is incomplete: missing hijdra_regions_2mm.nii.gz")
+    assert warned and "autohijdra atlas build" in warned[0][1]
+    other._processing_failed("Mask grid does not match the image")
+    assert len(warned) == 1
+    window.close()
+    other.close()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the stand-in executable is a POSIX script")
+def test_model_profile_expands_the_home_directory_in_the_executable(tmp_path, monkeypatch):
+    _application, MainWindow = _gui()
+    import hashlib
+
+    from PySide6 import QtWidgets
+
+    _no_user_atlas(monkeypatch, tmp_path)
+    home = tmp_path / "home"
+    executable = home / "envs/nnunet/bin/nnUNetv2_predict"
+    executable.parent.mkdir(parents=True)
+    executable.write_text("#!/bin/sh\n")
+    executable.chmod(0o755)
+    monkeypatch.setenv("HOME", str(home))
+    fold = home / "models/Dataset001_SAH/nnUNetTrainer__nnUNetPlans__3d_fullres/fold_0"
+    fold.mkdir(parents=True)
+    (fold / "custom.pth").write_bytes(b"synthetic checkpoint")
+    (fold.parent / "plans.json").write_text("{}")
+    (fold.parent / "dataset.json").write_text("{}")
+    _tiny_atlas(home / "atlas")
+
+    def sha(path):
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+
+    profile = tmp_path / "profile.json"
+    profile.write_text(json.dumps({
+        "executable": "~/envs/nnunet/bin/nnUNetv2_predict",
+        "nnunet_results": "~/models", "checkpoint": "~/models/Dataset001_SAH/"
+        "nnUNetTrainer__nnUNetPlans__3d_fullres/fold_0/custom.pth",
+        "checkpoint_sha256": sha(fold / "custom.pth"),
+        "companion_sha256": {"plans.json": sha(fold.parent / "plans.json"),
+                             "dataset.json": sha(fold.parent / "dataset.json")},
+        "dataset": "001", "configuration": "3d_fullres", "fold": "0",
+        "checkpoint_name": "custom.pth", "atlas_directory": "~/atlas",
+        "extra_args": ["-device", "cpu"],
+    }))
+    errors = []
+    monkeypatch.setattr(QtWidgets.QMessageBox, "critical",
+                        lambda parent, title, text: errors.append(text))
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getOpenFileName",
+                        lambda *args: (str(profile), ""))
+    window = MainWindow()
+    window.choose_model_profile()
+    assert not errors, errors
+    assert window.model_backend.config.executable == str(executable)
+    assert window.model_backend.config.extra_args == ("-device", "cpu")
+    assert window.atlas_directory == (home / "atlas").resolve()
     window.close()

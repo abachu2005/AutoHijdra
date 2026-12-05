@@ -5,6 +5,10 @@ from .backends import (
     NnUNetBackend,
     NnUNetConfig,
     SegmentationResult,
+    ventricle_labels_from_names,
 )
 
-__all__ = ["ImportedMaskBackend", "NnUNetBackend", "NnUNetConfig", "SegmentationResult"]
+__all__ = [
+    "ImportedMaskBackend", "NnUNetBackend", "NnUNetConfig", "SegmentationResult",
+    "ventricle_labels_from_names",
+]

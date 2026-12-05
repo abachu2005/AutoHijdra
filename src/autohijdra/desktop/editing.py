@@ -12,6 +12,10 @@ from nibabel.orientations import apply_orientation, inv_ornt_aff, io_orientation
 from autohijdra.volume import Volume
 
 
+#: In-plane display voxel axes of each canonical view.
+DISPLAY_PLANE_AXES = {"axial": (0, 1), "coronal": (0, 2), "sagittal": (1, 2)}
+
+
 class DisplayGeometry:
     def __init__(self, volume: Volume) -> None:
         self.native_shape = volume.shape
@@ -19,9 +23,22 @@ class DisplayGeometry:
         self.orientation = io_orientation(volume.affine)
         self.affine = volume.affine @ inv_ornt_aff(self.orientation, volume.shape)
         self.spacing = np.linalg.norm(self.affine[:3, :3], axis=0)
-        self.editable = bool(
+        # Canonical anatomical headings are only true for axis-aligned grids.
+        self.axis_aligned = bool(
             np.allclose(self.affine[:3, :3], np.diag(self.spacing), atol=1e-5, rtol=0)
         )
+        # A brush disk on a display plane is a physical disk when that plane's
+        # two voxel axes are orthogonal. Gantry tilt shears only the stacking
+        # axis, so the acquired slice plane stays editable on a tilted scan.
+        # Rotated (oblique) orthogonal grids keep the existing read-only guard.
+        directions = self.affine[:3, :3] / self.spacing
+        gram = directions.T @ directions
+        sheared = not np.allclose(gram, np.eye(3), atol=1e-5, rtol=0)
+        self.plane_editable = {
+            plane: self.axis_aligned or (sheared and abs(float(gram[a, b])) <= 1e-5)
+            for plane, (a, b) in DISPLAY_PLANE_AXES.items()
+        }
+        self.editable = any(self.plane_editable.values())
 
     def display(self, data: np.ndarray) -> np.ndarray:
         if data.shape != self.native_shape:

@@ -15,6 +15,11 @@ from pydicom.uid import EnhancedCTImageStorage
 from autohijdra.volume import Volume
 
 
+#: Largest deviation (mm) of a slice origin, or of one slice-to-slice origin
+#: step, from the regular (straight or linearly tilted) stack model.
+ORIGIN_TOLERANCE_MM = 0.25
+
+
 class DicomSeriesError(ValueError):
     pass
 
@@ -146,6 +151,9 @@ def load_dicom_series(
 
     order = np.argsort(positions)
     ordered_positions = np.asarray(positions)[order]
+    # Per-slice origin step in LPS. Along the slice normal for a conventional
+    # series; with an added constant in-plane component for gantry tilt.
+    slice_step: np.ndarray | None = None
     if len(datasets) > 1:
         gaps = np.diff(ordered_positions)
         if np.any(gaps <= 1e-4) or not np.allclose(gaps, np.median(gaps), rtol=0.05, atol=0.1):
@@ -155,10 +163,25 @@ def load_dicom_series(
         expected = ordered_origins[0] + np.outer(
             ordered_positions - ordered_positions[0], normal
         )
-        if not np.allclose(ordered_origins, expected, rtol=0, atol=0.25):
-            raise DicomSeriesError(
-                "slice origins contain unsupported in-plane drift or gantry tilt"
+        if not np.allclose(ordered_origins, expected, rtol=0, atol=ORIGIN_TOLERANCE_MM):
+            # Gantry tilt: every slice origin moves by one constant vector, so
+            # the stacking axis is that vector, not the slice normal.
+            steps = np.diff(ordered_origins, axis=0)
+            mean_step = steps.mean(axis=0)
+            along_normal = float(np.dot(mean_step, normal))
+            linear = ordered_origins[0] + np.outer(
+                (ordered_positions - ordered_positions[0]) / along_normal, mean_step
             )
+            if (
+                along_normal <= 1e-4
+                or not np.allclose(steps, mean_step, rtol=0, atol=ORIGIN_TOLERANCE_MM)
+                or not np.allclose(ordered_origins, linear, rtol=0, atol=ORIGIN_TOLERANCE_MM)
+            ):
+                raise DicomSeriesError(
+                    "slice origins drift in-plane irregularly; only a constant "
+                    "per-slice shift (gantry tilt) is supported"
+                )
+            slice_step = mean_step
     else:
         try:
             slice_spacing = float(first.SpacingBetweenSlices)
@@ -181,7 +204,8 @@ def load_dicom_series(
     affine_lps = np.eye(4, dtype=np.float64)
     affine_lps[:3, 0] = column_direction * pixel_spacing[0]
     affine_lps[:3, 1] = row_direction * pixel_spacing[1]
-    affine_lps[:3, 2] = normal * slice_spacing
+    # A sheared third column records gantry tilt exactly; no pixel is resampled.
+    affine_lps[:3, 2] = normal * slice_spacing if slice_step is None else slice_step
     affine_lps[:3, 3] = origin
     lps_to_ras = np.diag([-1.0, -1.0, 1.0, 1.0])
     return Volume(data=data, affine=lps_to_ras @ affine_lps)

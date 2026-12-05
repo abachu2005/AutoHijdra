@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0",
+  "release": "v0.2.0",
+  "status": "completed",
+  "historical": false,
+  "operation": "v2 corrected rerun of the public cohorts on fixed denominators",
+  "attempted": 260,
+  "denominator": 260,
+  "completed": 259,
+  "failed": 1,
+  "abstained": 0,
+  "counts_are_case_accounting_not_accuracy": true,
+  "cohort_summaries_not_pooled": true,
+  "cohorts": {
+    "bhsd": {
+      "denominator": 109,
+      "completed": 108,
+      "failed": 1
+    },
+    "rio-hortega": {
+      "denominator": 100,
+      "completed": 100,
+      "failed": 0
+    },
+    "seg-cq500": {
+      "denominator": 51,
+      "completed": 51,
+      "failed": 0
+    }
+  },
+  "unaccepted_regressions": 0,
+  "independent_validation": false,
+  "clinical_validation": false,
+  "development_cohorts_not_an_untouched_test": true,
+  "protocol_sha256_frozen_with_run": "b4d086a11861ed76070bb8f8a5878177c6a7abaffa629d7e5b2c5182a0bc05a5",
+  "source_archive_sha256": "18ea2e37179eaf7fa9d231759f1546067733a1cfe29918439c6f1e568154bbc5",
+  "results_archive_sha256": "cb99caf29b7a54809c0998c91a0f69875f54a1ee72d9e8c020d7a67ded336da2",
+  "evidence_sha256": {
+    "public_ct_v2_records.zip": "4f3bd254d571147dfd98ebc700cd99cb023be2be55af4c0558a58647e1a13582",
+    "public_ct_v2_summary.json": "ed7eb3e93710e9a213255d244bb5f01082dfc58798ffea9e608851256522debe",
+    "public_ct_v2_transitions.json": "e256fd7a595115cef0bb41afadd2507a4388ef437780e6cf7d7e96421339f678"
+  }
+}

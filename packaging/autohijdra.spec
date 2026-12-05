@@ -11,12 +11,18 @@ APP_NAME = "AutoHijdra"
 
 sys.path.insert(0, SPECPATH)
 try:
+    from collect_licenses import license_datas
     from sync_version import read_version
     APP_VERSION = read_version(ROOT)
 finally:
     sys.path.remove(SPECPATH)
 
 datas = collect_data_files("autohijdra")
+# Licence texts of everything the bundle redistributes: AutoHijdra's LICENSE,
+# NOTICE and THIRD_PARTY_NOTICES.md, each bundled distribution's own licence
+# files, and the LGPL-3.0/GPL-3.0 texts for Qt for Python. They land in the
+# "licenses" folder of the application directory.
+datas += license_datas()
 binaries = []
 hiddenimports = ["PySide6.QtSvg", "PySide6.QtPrintSupport"]
 for package in ("nibabel", "pydicom", "pyqtgraph"):
@@ -27,6 +33,17 @@ for package in ("nibabel", "pydicom", "pyqtgraph"):
 # AutoHijdra imports only scipy.ndimage. Let PyInstaller's SciPy hooks collect
 # its compiled dependencies without recursively bundling SciPy's test suite.
 hiddenimports += ["scipy.ndimage"]
+
+# The same executable runs the command line when it is given arguments
+# (packaging/autohijdra_app.py), so the atlas builder and the synthetic demo
+# are reachable from an installer; they import these lazily.
+hiddenimports += [
+    "autohijdra.cli",
+    "autohijdra.application.assets",
+    "autohijdra.application.atlas_builder",
+    "autohijdra.application.demo",
+    "autohijdra.application.estimates",
+]
 
 # nnU-Net and the Charité research weights are deliberately external. The user
 # supplies a licensed local runtime, model file, and SHA-256 when needed.

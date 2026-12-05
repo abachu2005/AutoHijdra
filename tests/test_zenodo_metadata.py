@@ -17,7 +17,7 @@ def metadata():
 
 
 def test_prepared_software_metadata_is_unwrapped_and_valid():
-    assert publisher.validate_metadata(metadata())["version"] == "0.1.1"
+    assert publisher.validate_metadata(metadata())["version"] == "0.2.0"
 
 
 @pytest.mark.parametrize("key", ["title", "description", "version", "license", "creators"])

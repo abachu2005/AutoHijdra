@@ -63,7 +63,7 @@ or establish baseline clinical reliability.
 
 The decision and file digests were retrieved read-only from the Azure worker
 `autohijdra-worker` in `autohijdra-research`, with first-party source retained in
-the private `autohijdra51cac1f2` account. No weights are in the abstract evidence
+the private `[private-identifier]` account. No weights are in the abstract evidence
 package.
 
 - Complete record SHA-256:

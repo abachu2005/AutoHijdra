@@ -470,3 +470,477 @@ def test_partial_overlap_keeps_full_reference_including_uncovered_blood(tmp_path
     assert metrics["union"]["reference_voxels"] == 9
     assert metrics["union"]["dice"] == pytest.approx(16 / 17)
     assert metrics["union"]["recall"] == pytest.approx(8 / 9)
+
+
+# --- Geometry contract: header policy, physical grid matching, tilt ---------
+
+
+def spec(config):
+    return json.loads((Path(config["output"]) / "run_spec.json").read_text())
+
+
+def rewrite_case(path, config, cases, *, image=None, reference=None):
+    """Replace a case's files (nibabel images) and re-pin their checksums."""
+    import nibabel as nib
+
+    for key, value in (("image", image), ("reference", reference)):
+        if value is not None:
+            nib.save(value, cases[0][key])
+            cases[0][key + "_sha256"] = file_sha256(Path(cases[0][key]))
+    update_manifest(path, config, cases)
+
+
+def tilted_images(blood, *, reference_affine=None):
+    """A gantry-tilted CT as public datasets store it: sheared sform plus the
+    shear-stripped qform. The reference mask defaults to float32 rounding."""
+    import nibabel as nib
+
+    affine = np.eye(4)
+    affine[:3, :3] = np.array([[-0.4648, 0, 0], [0, 0.4603, 0.0647], [0, 0, 0.6312]]).T
+    affine[:3, 3] = (311.7137, -287.4409, -1012.3381)
+    rounded = affine.astype(np.float32).astype(np.float64)
+    images = []
+    for data, stored in ((np.full(blood.shape, 40, dtype=np.int16), affine),
+                         (blood, rounded if reference_affine is None else reference_affine)):
+        image = nib.Nifti1Image(data, stored)
+        image.set_sform(stored, code=1)
+        image.set_qform(stored, code=1, strip_shears=True)
+        images.append(image)
+    return affine, images[0], images[1]
+
+
+def test_geometry_contract_is_frozen_and_recorded(tmp_path):
+    path, config, _, blood = setup_run(tmp_path)
+    runner.run(path, backend=StubInference(blood))
+    assert "geometry" not in config  # the default is resolved, not required
+    assert spec(config)["geometry"] == {
+        "header_policy": "auto", "case_header_policies": {},
+        "header_agreement_voxel_fraction": 0.01,
+        "grid_match_voxel_fraction": 0.01, "affine_atol": 1e-5,
+    }
+    geometry = records(config)[0]["geometry"]
+    assert geometry["status"] == "matched" and geometry["reference_clipped"] is False
+    assert geometry["header_policy"] == "auto"
+    assert geometry["affine_atol"] == 1e-5 and geometry["grid_match_voxel_fraction"] == 0.01
+    assert geometry["shape"] == [4, 4, 4]
+    assert geometry["grid"]["grid_kind"] == "axis_aligned"
+    assert geometry["grid"]["shear_angle_degrees"] == 0
+    for key in ("reference_grid", "prediction_grid"):
+        assert geometry[key]["matched"] is True
+        assert geometry[key]["displacement_mm"] == 0
+        assert geometry[key]["tolerance_mm"] == pytest.approx(0.01)
+    for key in ("image_header", "reference_header"):
+        assert geometry[key]["conflict"] is False
+        assert geometry[key]["resolution"] == "sform"
+        assert geometry[key]["grid_kind"] == "axis_aligned"
+    assert geometry["geometry_normalization"] is None  # the stub reports none
+    saved = json.loads(Path(
+        records(config)[0]["artifacts"]["segmentation_result"]["path"]).read_text())
+    assert saved["geometry"] == geometry
+
+
+def test_tilted_ct_with_float_rounded_reference_is_evaluated_on_its_native_grid(tmp_path):
+    path, config, cases, blood = setup_run(tmp_path)
+    affine, image, reference = tilted_images(blood)
+    rewrite_case(path, config, cases, image=image, reference=reference)
+
+    class TiltAwareInference(StubInference):
+        def segment(self, image, *, artifact_directory):
+            result = super().segment(image, artifact_directory=artifact_directory)
+            return SegmentationResult(
+                result.labels, result.affine, result.backend,
+                {"geometry_normalization": {"mode": "resampled", "grid_kind": "sheared"}},
+            )
+
+    summary = runner.run(path, backend=TiltAwareInference(blood))
+    record = records(config)[0]
+    assert summary["completed"] == summary["ct_only_successes"] == 1, record
+    geometry = record["geometry"]
+    assert geometry["status"] == "matched"
+    assert geometry["grid"]["grid_kind"] == "sheared"
+    assert geometry["grid"]["shear_angle_degrees"] == pytest.approx(8.0, abs=0.05)
+    np.testing.assert_allclose(geometry["affine"], affine, atol=1e-4)
+    header = geometry["image_header"]
+    assert header["conflict"] is True and header["conflict_explained_by_shear"] is True
+    assert header["resolution"] == "sform" and header["qform_code"] == header["sform_code"] == 1
+    assert header["conflict_displacement_mm"] > header["conflict_tolerance_mm"]
+    assert geometry["reference_header"]["resolution"] == "sform"
+    # The reference affine was rounded to float32 by another tool: a measured,
+    # nonzero displacement far inside the tolerance of 1 percent of a voxel.
+    match = geometry["reference_grid"]
+    assert match["matched"] is True
+    assert 0 <= match["displacement_mm"] < match["tolerance_mm"]
+    assert match["tolerance_mm"] == pytest.approx(0.01 * 0.4648, rel=1e-3)
+    assert geometry["geometry_normalization"] == {"mode": "resampled", "grid_kind": "sheared"}
+    union = record["segmentation_metrics"]["union"]
+    assert union["dice"] == 1
+    # Volumes use the true voxel volume of the sheared grid.
+    voxel_ml = 0.4648 * 0.4603 * 0.6312 / 1000
+    assert union["reference_volume_ml"] == pytest.approx(8 * voxel_ml, rel=1e-4)
+
+
+def test_reference_saved_through_a_quaternion_is_evaluated_on_the_tilted_image_grid(tmp_path):
+    """Seg-CQ500 pattern: the reference header lost the shear of its image.
+
+    Both headers describe one voxel array, so the case is evaluated voxel for
+    voxel on the image grid and the rule that matched the grids is recorded.
+    """
+    import nibabel as nib
+
+    from autohijdra.geometry import quaternion_approximation
+
+    path, config, cases, blood = setup_run(tmp_path)
+    affine, image, _ = tilted_images(blood)
+    stored = quaternion_approximation(affine)
+    reference = nib.Nifti1Image(blood, stored)
+    reference.set_sform(stored, code=1)
+    reference.set_qform(stored, code=2)
+    rewrite_case(path, config, cases, image=image, reference=reference)
+    summary = runner.run(path, backend=StubInference(blood))
+    record = records(config)[0]
+    assert summary["completed"] == 1, record
+    match = record["geometry"]["reference_grid"]
+    assert match["matched"] is True
+    assert match["basis"] == "quaternion_storage_of_sheared_grid"
+    assert match["displacement_mm"] > match["tolerance_mm"]
+    assert record["geometry"]["grid"]["grid_kind"] == "sheared"
+    assert record["geometry"]["reference_header"]["grid_kind"] == "oblique"
+    assert record["segmentation_metrics"]["union"]["dice"] == 1
+
+
+def test_reference_off_the_image_grid_fails_with_its_measured_displacement(tmp_path):
+    path, config, cases, blood = setup_run(tmp_path)
+    shifted = np.eye(4)
+    shifted[1, 3] = 0.5
+    save_nifti(Volume(blood, shifted), Path(cases[0]["reference"]))
+    cases[0]["reference_sha256"] = file_sha256(Path(cases[0]["reference"]))
+    update_manifest(path, config, cases)
+    backend = StubInference(blood)
+    assert runner.run(path, backend=backend)["failed"] == 1
+    assert backend.calls == 0
+    record = records(config)[0]
+    assert record["segmentation_metrics"] is None
+    assert record["geometry"]["status"] == "reference_grid_mismatch"
+    assert record["geometry"]["reference_grid"] == {
+        "matched": False, "displacement_mm": 0.5, "tolerance_mm": 0.01,
+        "reason": "corner displacement 0.5 mm exceeds tolerance 0.01 mm",
+        "basis": None,
+    }
+    assert "corner displacement 0.5 mm exceeds tolerance 0.01 mm" in record["failure_detail"]
+    assert record["geometry"]["reference_clipped"] is False
+
+
+def test_prediction_off_the_image_grid_records_its_displacement(tmp_path):
+    path, config, _, blood = setup_run(tmp_path)
+    affine = np.eye(4)
+    affine[2, 3] = 3
+    assert runner.run(path, backend=StubInference(blood, affine))["failed"] == 1
+    geometry = records(config)[0]["geometry"]
+    assert geometry["status"] == "prediction_grid_mismatch"
+    assert geometry["reference_grid"]["matched"] is True
+    assert geometry["prediction_grid"]["matched"] is False
+    assert geometry["prediction_grid"]["displacement_mm"] == pytest.approx(3.0)
+
+
+def conflicting_image(blood):
+    """qform and sform that differ by a 5 mm translation: not shear."""
+    import nibabel as nib
+
+    sform = np.eye(4)
+    qform = np.eye(4)
+    qform[0, 3] = 5.0
+    image = nib.Nifti1Image(np.full(blood.shape, 40, dtype=np.int16), sform)
+    image.set_sform(sform, code=1)
+    image.set_qform(qform, code=1)
+    return image
+
+
+def test_unexplained_header_conflict_fails_and_records_the_conflict(tmp_path, monkeypatch):
+    path, config, cases, blood = setup_run(tmp_path)
+    rewrite_case(path, config, cases, image=conflicting_image(blood))
+    # The environment variable must not change the geometry of a frozen run.
+    monkeypatch.setenv("AUTOHIJDRA_NIFTI_HEADER_POLICY", "sform")
+    backend = StubInference(blood)
+    assert runner.run(path, backend=backend)["failed"] == 1
+    assert backend.calls == 0
+    record = records(config)[0]
+    assert record["failure_detail"].startswith("conflicting NIfTI qform and sform")
+    header = record["geometry"]["image_header"]
+    assert record["geometry"]["status"] == "not_established"
+    assert header["header_policy"] == "auto" and header["resolution"] == "unresolved"
+    assert header["conflict"] is True and header["conflict_explained_by_shear"] is False
+    assert header["conflict_displacement_mm"] == pytest.approx(5.0)
+    assert record["geometry"]["reference_header"]["conflict"] is False
+
+
+def test_configured_header_policy_is_frozen_and_used(tmp_path, monkeypatch):
+    path, config, cases, blood = setup_run(tmp_path)
+    rewrite_case(path, config, cases, image=conflicting_image(blood))
+    config["geometry"] = {"header_policy": "sform"}
+    write_json(path, config)
+    monkeypatch.setenv("AUTOHIJDRA_NIFTI_HEADER_POLICY", "strict")
+    summary = runner.run(path, backend=StubInference(blood))
+    assert summary["completed"] == 1
+    assert spec(config)["geometry"]["header_policy"] == "sform"
+    assert spec(config)["config"]["geometry"] == {"header_policy": "sform"}
+    geometry = records(config)[0]["geometry"]
+    assert geometry["header_policy"] == "sform"
+    assert geometry["image_header"]["resolution"] == "sform"
+    assert geometry["image_header"]["conflict"] is True
+    assert geometry["affine"] == np.eye(4).tolist()
+    # A different policy is a different frozen specification.
+    config["geometry"] = {"header_policy": "qform"}
+    write_json(path, config)
+    with pytest.raises(ValueError, match="specification changed"):
+        runner.run(path, backend=StubInference(blood))
+
+
+def test_one_case_can_declare_its_own_header_policy_with_a_rationale(tmp_path):
+    """Only the declared case is read under qform; the run stays on ``auto``."""
+    path, config, cases, blood = setup_run(tmp_path, count=2)
+    import nibabel as nib
+
+    nib.save(conflicting_image(blood), cases[0]["image"])
+    reference = nib.Nifti1Image(blood, conflicting_image(blood).get_qform())
+    nib.save(reference, cases[0]["reference"])
+    for key in ("image", "reference"):
+        cases[0][key + "_sha256"] = file_sha256(Path(cases[0][key]))
+    cases[0].update(header_policy="qform",
+                    header_policy_rationale="qform matches pixdim and the reference mask")
+    update_manifest(path, config, cases)
+    summary = runner.run(path, backend=StubInference(blood))
+    assert summary["completed"] == 2
+    first, second = (record["geometry"] for record in records(config))
+    assert (first["header_policy"], first["header_policy_declared_for"]) == ("qform", "case")
+    assert first["image_header"]["resolution"] == "qform" and first["affine"][0][3] == 5.0
+    assert (second["header_policy"], second["header_policy_declared_for"]) == ("auto", "run")
+    frozen = spec(config)["geometry"]
+    assert frozen["header_policy"] == "auto"
+    assert frozen["case_header_policies"] == {"case-0": {
+        "header_policy": "qform",
+        "rationale": "qform matches pixdim and the reference mask"}}
+
+
+@pytest.mark.parametrize("fields", [
+    {"header_policy": "qform"}, {"header_policy": "qform", "header_policy_rationale": " "},
+    {"header_policy": "nearest", "header_policy_rationale": "why"},
+    {"header_policy_rationale": "why"},
+])
+def test_case_header_policy_must_be_valid_and_explained(tmp_path, fields):
+    path, config, cases, blood = setup_run(tmp_path)
+    cases[0].update(fields)
+    update_manifest(path, config, cases)
+    with pytest.raises(ValueError, match="header_policy"):
+        runner.run(path, backend=StubInference(blood))
+    assert not Path(config["output"]).exists()
+
+
+def test_ct_outside_hounsfield_units_fails_before_inference_and_stays_counted(tmp_path):
+    path, config, cases, blood = setup_run(tmp_path, count=2)
+    save_nifti(Volume(np.full(blood.shape, 1064, dtype=np.int16), np.eye(4)),
+               Path(cases[0]["image"]))
+    cases[0]["image_sha256"] = file_sha256(Path(cases[0]["image"]))
+    update_manifest(path, config, cases)
+    backend = StubInference(blood)
+    summary = runner.run(path, backend=backend)
+    assert (summary["denominator"], summary["failed"], summary["completed"]) == (2, 1, 1)
+    assert backend.calls == 1
+    failed, passed = records(config)
+    assert failed["failure_code"] == "PipelineFailure"
+    assert "not in Hounsfield units" in failed["failure_detail"]
+    assert failed["input_qc"][0]["passed"] is False
+    assert failed["input_qc"][0]["details"]["central_third_median"] == 1064
+    assert failed["segmentation_metrics"] is None
+    assert passed["input_qc"][0]["passed"] is True
+
+
+@pytest.mark.parametrize("geometry", [
+    {"header_policy": "nearest"}, {"header_policy": None}, {"policy": "auto"}, "auto",
+])
+def test_invalid_geometry_configuration_is_rejected_before_any_output(tmp_path, geometry):
+    path, config, _, blood = setup_run(tmp_path)
+    config["geometry"] = geometry
+    write_json(path, config)
+    with pytest.raises(ValueError, match="geometry"):
+        runner.run(path, backend=StubInference(blood))
+    assert not Path(config["output"]).exists()
+
+
+def test_region_outside_the_scan_abstains_alone_in_downstream_estimates(tmp_path, monkeypatch):
+    """Per-region availability reaches the runner: one missing region leaves
+    13 scored regions and null ventricular/combined totals, not a failed case."""
+    import SimpleITK as sitk
+    from autohijdra.anatomy import HybridPatientAtlas
+
+    monkeypatch.setattr(HybridPatientAtlas, "_register", classmethod(
+        lambda cls, *args: (sitk.Transform(3, sitk.sitkIdentity), {"stages": ("test-identity",)})))
+    path, config, cases, _ = setup_run(tmp_path)
+    shape = (65, 24, 24)  # the atlas spans 70 voxels: region 14 is outside
+    save_nifti(Volume(np.full(shape, 40, dtype=np.int16), np.eye(4)), Path(cases[0]["image"]))
+    save_nifti(Volume(np.zeros(shape, dtype=np.uint8), np.eye(4)), Path(cases[0]["reference"]))
+    for key in ("image", "reference"):
+        cases[0][key + "_sha256"] = file_sha256(Path(cases[0][key]))
+    atlas = tmp_path / "atlas"
+    labels = np.zeros((70, 24, 24), dtype=np.uint8)
+    for region_id, indices in enumerate(np.array_split(np.arange(70), 14), start=1):
+        labels[indices] = region_id
+    save_nifti(Volume(np.zeros(labels.shape, dtype=np.float32), np.eye(4)),
+               atlas / "template_2mm.nii.gz")
+    save_nifti(Volume(labels, np.eye(4)), atlas / "hijdra_regions_2mm.nii.gz")
+    config["downstream"] = {
+        "enabled": True, "estimate": True, "atlas_directory": str(atlas),
+        "atlas_files": {str(p): file_sha256(p) for p in sorted(atlas.iterdir())},
+    }
+    update_manifest(path, config, cases)
+
+    summary = runner.run(path, backend=StubInference(np.zeros(shape, dtype=np.uint8)))
+    downstream = records(config)[0]["downstream"]
+    assert downstream["status"] == "completed", downstream
+    assert downstream["strict"]["available_region_count"] == 13
+    assert downstream["strict"]["totals"] == {"cistern": 0, "ventricle": None, "total": None}
+    assert downstream["region_qc"]["fourth_ventricle"]["valid"] is False
+    assert sum(row["valid"] for row in downstream["region_qc"].values()) == 13
+    assert downstream["region_availability"]["fourth_ventricle"]["reason"] == (
+        "outside the scan field of view")
+    estimates = downstream["estimates"]
+    assert estimates["available_region_count"] == 13 and estimates["complete"] is False
+    assert estimates["result"]["totals"] == {"cistern": 0, "ventricle": None, "total": None}
+    assert estimates["result"]["regions"]["fourth_ventricle"]["reason"] == (
+        "Region is absent from the localized anatomy (outside the scan field of view).")
+    assert estimates["result"]["version"] == "hybrid-estimated-hijdra-research-v2"
+    assert summary["strict_complete"] == summary["estimated_complete"] == 0
+    evidence = json.loads(Path(records(config)[0]["artifacts"]["evidence"]["path"]).read_text())
+    assert evidence["geometry"]["header_policy"] == "auto"
+    assert evidence["geometry"]["image_header"]["resolution"] == "sform"
+
+
+BHSD_NAMES = {"0": "background", "1": "EDH", "2": "IPH", "3": "IVH", "4": "SAH", "5": "SDH"}
+CHARITE_NAMES = {"0": "background", "1": "SAH", "2": "IVH", "3": "ventricle",
+                 "4": "ICH", "5": "aneurysm", "6": "SDH"}
+
+
+def setup_mixed_haemorrhage_run(tmp_path, *, name_reference=True, name_prediction=True):
+    """BHSD-style five-class reference scored against the seven-label model."""
+    path, config, cases, _ = setup_run(tmp_path)
+    reference = np.zeros((4, 4, 4), dtype=np.uint8)
+    reference[0, 0, :] = 4          # SAH, 4 voxels
+    reference[1, 0, :2] = 3         # IVH, 2 voxels
+    reference[2, 0, :] = 2          # IPH, 4 voxels
+    reference[3, 0, :2] = 1         # EDH, 2 voxels
+    prediction = np.zeros((4, 4, 4), dtype=np.uint8)
+    prediction[0, 0, :2] = 1        # SAH on SAH
+    prediction[0, 1, :2] = 1        # SAH on background
+    prediction[1, 0, :2] = 2        # IVH on IVH
+    prediction[2, 0, :3] = 4        # ICH on IPH
+    prediction[2, 0, 3] = 1         # SAH on IPH
+    prediction[3, 3, :] = 3         # ventricle on background
+    save_nifti(Volume(reference, np.eye(4)), Path(cases[0]["reference"]))
+    cases[0]["reference_sha256"] = file_sha256(Path(cases[0]["reference"]))
+    cases[0]["label_mapping"] = {
+        "kind": "subtype_union", "allowed_labels": list(range(6)), "foreground_labels": [3, 4],
+        "subtypes": {"SAH": [4], "IVH": [3]},
+        **({"class_names": BHSD_NAMES} if name_reference else {}),
+    }
+    config["prediction"]["label_mapping"] = {
+        "kind": "subtype_union", "allowed_labels": list(range(7)), "foreground_labels": [1, 2],
+        "subtypes": {"SAH": [1], "IVH": [2]},
+        **({"class_names": CHARITE_NAMES} if name_prediction else {}),
+    }
+    update_manifest(path, config, cases)
+    return path, config, prediction
+
+
+def test_class_confusion_reports_where_predicted_classes_fall(tmp_path):
+    path, config, prediction = setup_mixed_haemorrhage_run(tmp_path)
+    summary = runner.run(path, backend=StubInference(prediction))
+    record = records(config)[0]
+    # The prespecified target metric is unchanged by the descriptive block.
+    union = record["segmentation_metrics"]["union"]
+    assert union["reference_voxels"] == 6 and union["prediction_voxels"] == 7
+    assert union["dice"] == pytest.approx(2 * 4 / 13)
+    block = record["class_confusion"]
+    assert block["status"] == "available"
+    assert block["predicted_classes"] == list(CHARITE_NAMES.values())
+    assert block["reference_classes"] == list(BHSD_NAMES.values())
+    counts = np.array(block["voxel_counts_rows_predicted_columns_reference"])
+    assert counts.shape == (7, 6) and counts.sum() == 64
+    assert counts[1].tolist() == [2, 0, 1, 0, 2, 0]      # predicted SAH
+    assert counts[2].tolist() == [0, 0, 0, 2, 0, 0]      # predicted IVH
+    assert counts[3].tolist() == [4, 0, 0, 0, 0, 0]      # predicted ventricle
+    assert counts[4].tolist() == [0, 0, 3, 0, 0, 0]      # predicted ICH on reference IPH
+    assert counts[0, 1] == 2 and counts[0, 4] == 2       # missed EDH and SAH
+    matched = block["matched_classes"]
+    assert sorted(matched) == ["IPH", "IVH", "SAH", "SDH"]
+    assert matched["SAH"]["dice"] == pytest.approx(2 * 2 / (4 + 5))
+    assert matched["IVH"]["dice"] == 1 and matched["IPH"]["dice"] == pytest.approx(6 / 7)
+    assert matched["SDH"]["dice"] == 1 and matched["SDH"]["reference_empty"] is True
+    assert block["reference_only_classes"] == ["EDH"] and block["prediction_only_classes"] == []
+    blood = block["all_blood"]
+    assert blood["reference_voxels"] == 12 and blood["prediction_voxels"] == 10
+    assert blood["dice"] == pytest.approx(2 * 8 / 22)
+    saved = json.loads(Path(record["artifacts"]["segmentation_result"]["path"]).read_text())
+    assert saved["class_confusion"] == block
+    group = summary["class_confusion_by_dataset"]["synthetic"]
+    assert group["cases"] == 1
+    assert group["voxel_counts_rows_predicted_columns_reference"] == counts.tolist()
+    # Classes absent from the reference do not enter the per-case overlap summary.
+    assert sorted(group["dice_over_cases_with_reference_class"]) == [
+        "IPH", "IVH", "SAH", "all_blood"]
+    assert group["dice_over_cases_with_reference_class"]["SAH"] == {
+        "cases": 1, "mean": pytest.approx(4 / 9), "median": pytest.approx(4 / 9)}
+
+
+@pytest.mark.parametrize("named", [(True, False), (False, True), (False, False)])
+def test_class_confusion_needs_documented_names_on_both_label_sets(tmp_path, named):
+    path, config, prediction = setup_mixed_haemorrhage_run(
+        tmp_path, name_reference=named[0], name_prediction=named[1])
+    summary = runner.run(path, backend=StubInference(prediction))
+    assert records(config)[0]["class_confusion"] == {
+        "status": "unavailable", "reason": "class_names_not_documented"}
+    assert summary["class_confusion_by_dataset"] == {}
+    assert summary["completed"] == 1
+
+
+def test_class_names_must_name_every_allowed_label(tmp_path):
+    path, config, prediction = setup_mixed_haemorrhage_run(tmp_path)
+    del config["prediction"]["label_mapping"]["class_names"]["6"]
+    write_json(path, config)
+    with pytest.raises(ValueError, match="class_names must name every allowed label"):
+        runner.run(path, backend=StubInference(prediction))
+
+
+def test_ventricle_evidence_comes_from_documented_class_names_only():
+    model = {"allowed_labels": [0, 1, 2, 3, 4, 5, 6], "class_names": {
+        "0": "background", "1": "SAH", "2": "IVH", "3": "ventricle", "4": "ICH",
+        "5": "aneurysm", "6": "SDH"}}
+    reference = {"allowed_labels": [0, 1, 2, 3, 4, 5], "class_names": {
+        "0": "background", "1": "EDH", "2": "IPH", "3": "IVH", "4": "SAH", "5": "SDH"}}
+    assert runner._ventricle_labels(model) == (2, 3)
+    # In this convention 2 is intraparenchymal blood and must not be read as IVH.
+    assert runner._ventricle_labels(reference) == (3,)
+    assert runner._ventricle_labels({"allowed_labels": [0, 1, 2, 3]}) == ()
+
+
+def test_rejected_registration_keeps_its_measurements_in_the_record(tmp_path, monkeypatch):
+    from autohijdra.anatomy.localization import RegistrationRejected
+
+    def rejected(*args, **kwargs):
+        raise RegistrationRejected(
+            "registration rejected as anatomically implausible: scale",
+            {"transform": {"scale_singular_values": (1.0, 1.1, np.float64(1.79))},
+             "plausibility": {"passed": False, "reasons": ("scale",)}})
+
+    monkeypatch.setattr(runner, "run_segmented_case", rejected)
+    image = Volume(np.zeros((4, 4, 4), dtype=np.float32), np.eye(4))
+    segmentation = SegmentationResult(
+        np.zeros((4, 4, 4), dtype=np.uint8), np.eye(4), "test",
+        {"available_labels": (0, 1), "foreground_labels": (1,)})
+    config = {"route": "nnunet_inference", "_header_policy": "auto", "_spec_sha256": "s" * 64,
+              "downstream": {"enabled": True, "atlas_directory": str(tmp_path)},
+              "prediction": {"semantics": {"target": "SAH_IVH"}}}
+    result = runner._downstream(image, segmentation, config, {"case_id": "a"}, tmp_path, {})
+    assert result["status"] == "failed" and result["failure_code"] == "RegistrationRejected"
+    assert result["registration"] == {
+        "transform": {"scale_singular_values": [1.0, 1.1, 1.79]},
+        "plausibility": {"passed": False, "reasons": ["scale"]}}
+    json.dumps(result)

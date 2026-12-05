@@ -5,6 +5,7 @@ import argparse
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 
@@ -26,6 +27,11 @@ def main(argv: list[str] | None = None) -> int:
         "--launch",
         action="store_true",
         help="start the GUI briefly with Qt offscreen, then terminate it",
+    )
+    parser.add_argument(
+        "--command-line",
+        action="store_true",
+        help="run the synthetic demo through the application's command line and verify it",
     )
     args = parser.parse_args(argv)
 
@@ -51,6 +57,19 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     print("OK: no model weight files detected")
 
+    # The bundle redistributes Qt for Python (LGPL-3.0) and other packages;
+    # their licence texts must travel with it (packaging/collect_licenses.py).
+    required_notices = (
+        "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "LGPL-3.0.txt", "GPL-3.0.txt",
+    )
+    licence_folders = [path for path in args.app.rglob("licenses") if path.is_dir()]
+    found = {path.name for folder in licence_folders for path in folder.rglob("*") if path.is_file()}
+    absent = [name for name in required_notices if name not in found]
+    if absent:
+        print(f"FAIL: licence notices missing from the bundle: {', '.join(absent)}", file=sys.stderr)
+        return 1
+    print(f"OK: licence notices included ({len(found)} files)")
+
     if args.launch:
         env = {**os.environ, "QT_QPA_PLATFORM": "offscreen"}
         process = subprocess.Popen(
@@ -71,6 +90,33 @@ def main(argv: list[str] | None = None) -> int:
             print(stderr or stdout, file=sys.stderr)
             print(f"FAIL: GUI exited early with {process.returncode}", file=sys.stderr)
             return 1
+
+    if args.command_line:
+        # Started with arguments, the application is the ``autohijdra`` command
+        # line (packaging/autohijdra_app.py). The synthetic demo needs no model,
+        # atlas download, patient data or network access.
+        env = {**os.environ, "QT_QPA_PLATFORM": "offscreen"}
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "demo"
+            record = output / "synthetic_demo.json"
+            for arguments in (
+                ["demo", "synthetic", "--output", str(output)],
+                ["demo", "verify", str(record)],
+            ):
+                completed = subprocess.run(
+                    [str(executable), *arguments], env=env, capture_output=True,
+                    text=True, timeout=600, stdin=subprocess.DEVNULL,
+                )
+                if completed.returncode != 0:
+                    print(completed.stderr or completed.stdout, file=sys.stderr)
+                    print(
+                        f"FAIL: command line exited with {completed.returncode}: "
+                        f"{' '.join(arguments[:2])}", file=sys.stderr)
+                    return 1
+                if not record.is_file() or record.stat().st_size == 0:
+                    print("FAIL: the synthetic demo wrote no record", file=sys.stderr)
+                    return 1
+        print("OK: command line ran and verified the synthetic demo")
     return 0
 
 

@@ -56,7 +56,11 @@ blood masks to assess segmentation, processing, reproducibility, failure
 handling, and downstream sensitivity. Those masks are not fourteen-region
 Hijdra reference grades.
 
-Future institutional work may evaluate the assisted workflow on Loyola data
-and study associations with clinical outcomes under appropriate approvals.
+The public-data evaluation of release 0.1.1 is described in
+[PUBLIC_DATA_REPRODUCTION.md](PUBLIC_DATA_REPRODUCTION.md).
+
+Future institutional work may evaluate the assisted workflow on institutional
+data and study associations with clinical outcomes under appropriate approvals.
+No such study has been done.
 Risk-prediction development and clinical deployment are separate later
 projects.

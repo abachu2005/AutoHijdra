@@ -1,0 +1,6 @@
+{
+  "ID_0000cccc_ID_0000dddd": {
+    "header_policy": "qform",
+    "rationale": "The qform voxel spacing matches pixdim and the reference mask; the sform states a different slice spacing."
+  }
+}

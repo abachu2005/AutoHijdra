@@ -238,12 +238,21 @@ def inventory(root: Path) -> list[dict[str, Any]]:
 
 
 def _local_file(root: Path, name: str) -> Path:
+    """A regular file below ``root`` reached without following any symlink.
+
+    The root is resolved first, so a symlinked parent of the dataset (``/tmp``
+    and ``/var`` on macOS, a mounted home directory on a cluster) is accepted;
+    a symlink anywhere inside the case tree is still refused.
+    """
     relative = _safe_member(name)
-    path = root.joinpath(*relative.parts)
-    if any(part.is_symlink() for part in [path, *path.parents]):
-        raise ValueError("case paths must not contain symlinks")
-    if not path.is_file() or not path.resolve().is_relative_to(root.resolve()):
-        raise ValueError("case file missing or outside dataset root")
+    base = root.resolve()
+    path = base
+    for part in relative.parts:
+        path = path / part
+        if path.is_symlink():
+            raise ValueError(f"case paths must not contain symlinks: {name}")
+    if not path.is_file() or not path.resolve().is_relative_to(base):
+        raise ValueError(f"case file missing or outside dataset root: {name}")
     return path
 
 
@@ -315,6 +324,9 @@ def audit_cohort(
     Unknown patient IDs fail rather than silently substituting scan IDs.
     """
     check_access(dataset, noncommercial)
+    # Resolve first: only links inside the dataset tree are a hazard, not a
+    # symlinked parent directory or a symlink that names the dataset root.
+    root = root.resolve()
     inventory_rows = inventory(root)
     candidates = case_map["cases"]
     if not candidates:
@@ -449,4 +461,13 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    import os
+    import sys
+
+    try:
+        main()
+    except (OSError, ValueError, KeyError) as error:
+        if os.environ.get("AUTOHIJDRA_DEBUG", "").strip().lower() not in {"", "0", "false", "no"}:
+            raise
+        print(f"Error: {' '.join(str(error).split())}", file=sys.stderr)
+        raise SystemExit(1) from error

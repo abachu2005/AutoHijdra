@@ -1,9 +1,9 @@
 {
   "files": {
-    "linux": "v0.1.1/AutoHijdra-linux-x86_64.AppImage",
-    "macos": "v0.1.1/AutoHijdra-macos.dmg",
-    "windows": "v0.1.1/AutoHijdra-windows-setup.exe"
+    "linux": "v0.2.0/AutoHijdra-linux-x86_64.AppImage",
+    "macos": "v0.2.0/AutoHijdra-macos.dmg",
+    "windows": "v0.2.0/AutoHijdra-windows-setup.exe"
   },
   "status": "unpublished",
-  "version": "0.1.1"
+  "version": "0.2.0"
 }

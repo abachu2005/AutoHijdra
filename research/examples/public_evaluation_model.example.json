@@ -1,0 +1,11 @@
+{
+  "atlas_directory": "~/.autohijdra/atlas",
+  "model": {
+    "device": "cpu",
+    "executable": "nnUNetv2_predict",
+    "id": "charite-asah-multiclass-3d",
+    "nnunet_results": "~/.autohijdra/models",
+    "threads": 4,
+    "timeout_seconds": 1800
+  }
+}

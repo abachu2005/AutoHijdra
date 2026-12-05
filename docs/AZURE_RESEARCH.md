@@ -1,5 +1,14 @@
 # AutoHijdra Azure research environment
 
+**Maintainer record. You do not need Azure, or anything on this page, to use
+AutoHijdra or to repeat the public-data evaluation.** The page documents the
+cloud machine on which the 0.1.1 evaluation was run, so that the hardware and
+cost are on record. The `infra/azure/` scripts it mentions are not in the
+public repository, the resource names are examples of the maintainers' own
+deployment, and the commands were not re-run when the documentation was
+checked on 2026-12-03. To repeat the evaluation on any Linux machine, follow
+[PUBLIC_DATA_REPRODUCTION.md](PUBLIC_DATA_REPRODUCTION.md).
+
 This environment keeps public CT archives, model weights, extracted datasets,
 inference caches, and Linux benchmarks off the development laptop. It is
 separate from every other research project.
@@ -21,16 +30,17 @@ billable while the VM is deallocated.
 
 ## Isolation
 
-The resources in `p3b-idr-study` are explicitly out of scope. AutoHijdra uses:
+Resources of other projects in the same subscription are out of scope.
+AutoHijdra uses:
 
 - Resource group: `autohijdra-research`
-- Storage account: `autohijdra51cac1f2`
+- Storage account: one account with a deployment-specific name
 - VM: `autohijdra-worker`
 - Work disk: `autohijdra-workdisk`
 - VNet/NSG/NIC names prefixed with `autohijdra-`
 
 The Bicep template creates fresh resources and does not clone disks, snapshots,
-data, identities, or secrets from P3B.
+data, identities, or secrets from any other project.
 
 ## Storage layout
 
@@ -61,7 +71,7 @@ az bicep build --file infra/azure/main.bicep
 az deployment group what-if \
   --resource-group autohijdra-research \
   --template-file infra/azure/main.bicep \
-  --parameters storageAccountName=autohijdra51cac1f2 \
+  --parameters storageAccountName="$STORAGE_ACCOUNT_NAME" \
                sshPublicKey="$(cat "$HOME/.ssh/id_ed25519.pub")"
 ```
 

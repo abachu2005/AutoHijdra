@@ -250,12 +250,19 @@ def _case(
         # Use the EXACT saved prediction territory map, never a second registration.
         measurements = measure_regions(reference_mask, localization.data, image.affine)
         qc = localization_qc(localization.data)
+        # Same per-region rule as the prediction pipeline on the same anatomy:
+        # a case-scope failure withdraws every region, a region missing from
+        # the anatomy abstains by itself with its reason.
+        region_valid, region_reasons = pipeline.region_validity(
+            qc, evidence.get("localization", {}).get("region_availability"))
         scorer = ProvisionalHijdraScorer()
         proposals = {
             region: asdict(scorer.propose(
                 Region(region), territory_fraction=measurements.territory_fraction.get(label),
-                localization_valid=qc.passed, measurement_valid=measurements.conserved,
+                localization_valid=qc.case_passed and region_valid[region],
+                measurement_valid=measurements.conserved,
                 posterior_fraction=measurements.posterior_fraction.get(label),
+                unavailable_reason=region_reasons.get(region) if qc.case_passed else None,
             )) for label, region in HIJDRA_LABELS.items()
         }
         predicted_rows = _rows(evidence["measurements"], evidence["proposals"])

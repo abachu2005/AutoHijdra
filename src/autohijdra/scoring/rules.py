@@ -11,6 +11,10 @@ import math
 from autohijdra.domain import CISTERN_REGIONS, Region
 
 
+#: Prefix of an abstention caused by one region's own localization.
+REGION_UNAVAILABLE_PREFIX = "Region unavailable: "
+
+
 class ScoreStatus(StrEnum):
     UNVALIDATED = "unvalidated"
     ABSTAINED = "abstained"
@@ -107,7 +111,16 @@ class ProvisionalHijdraScorer:
         measurement_valid: bool = True,
         qualitative_category: int | None = None,
         posterior_fraction: float | None = None,
+        unavailable_reason: str | None = None,
     ) -> RegionalProposal:
+        """``unavailable_reason`` names why this one region's localization is
+        invalid (for example outside the field of view); the abstention then
+        states it instead of the generic sentence. The rules are unchanged."""
+        if not localization_valid and unavailable_reason:
+            return RegionalProposal(
+                region, None, ScoreStatus.ABSTAINED,
+                f"{REGION_UNAVAILABLE_PREFIX}{unavailable_reason}", self.version
+            )
         if not localization_valid or not measurement_valid:
             return RegionalProposal(
                 region, None, ScoreStatus.ABSTAINED,

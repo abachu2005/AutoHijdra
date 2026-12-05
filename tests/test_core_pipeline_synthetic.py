@@ -22,10 +22,28 @@ def test_imported_mask_requires_exact_grid() -> None:
     mask = Volume(np.ones((2, 2, 2)), np.eye(4))
     result = ImportedMaskBackend().segment(image, mask)
     assert result.mask.dtype == np.bool_
+    assert result.metadata["grid_displacement_mm"] == 0
+    assert result.metadata["grid_tolerance_mm"] == pytest.approx(0.01)
+    # A float-rounding difference (far below 1 percent of a voxel) is the same
+    # grid; a physical offset is not, and nothing is ever resampled.
+    rounded = np.eye(4)
+    rounded[0, 3] = 1e-12
+    same = ImportedMaskBackend().segment(image, Volume(mask.data, rounded))
+    assert same.metadata["grid_displacement_mm"] == pytest.approx(1e-12)
+    np.testing.assert_array_equal(same.affine, image.affine)
+    np.testing.assert_array_equal(same.labels, result.labels)
     moved = np.eye(4)
-    moved[0, 3] = 1e-12
-    with pytest.raises(PipelineFailure):
+    moved[0, 3] = 0.5
+    with pytest.raises(PipelineFailure) as error:
         ImportedMaskBackend().segment(image, Volume(mask.data, moved))
+    assert "corner displacement 0.5 mm exceeds tolerance 0.01 mm" in str(error.value)
+    assert error.value.details["grid_displacement_mm"] == pytest.approx(0.5)
+    just_outside = np.eye(4)
+    just_outside[0, 3] = 0.011
+    with pytest.raises(PipelineFailure):
+        ImportedMaskBackend().segment(image, Volume(mask.data, just_outside))
+    with pytest.raises(PipelineFailure, match="shape"):
+        ImportedMaskBackend().segment(image, Volume(np.ones((2, 2, 3)), np.eye(4)))
 
 
 def test_multiclass_mask_preserves_labels_and_declares_blood() -> None:

@@ -64,6 +64,17 @@ def runtime_command(python: Path) -> list[str]:
 
 
 SOURCE_FILES = ("pyproject.toml", "CITATION.cff", "README.md", "uv.lock")
+
+
+def source_version(root: Path | None = None) -> str:
+    """Version declared by the source tree; an installed wheel must report it."""
+    text = ((root or Path(__file__).resolve().parents[2]) / "pyproject.toml").read_text(
+        encoding="utf-8")
+    match = re.search(r'(?m)^version\s*=\s*"([^"]+)"\s*$', text)
+    if not match:
+        raise RuntimeError("pyproject.toml declares no version")
+    return match.group(1)
+
 SOURCE_DIRS = ("src", "tests", "packaging", ".github/workflows", "docs",
                "resources", "research/tools", "research/tests", "research/templates",
                "research/schema", "research/redcap", "research/aans/evidence")
@@ -240,7 +251,7 @@ def prepare_package_environment(root: Path, output: Path) -> tuple[Path, dict]:
             check=True, capture_output=True, text=True, cwd=output)
     package = json.loads(probe.stdout)
     if (not Path(package["origin"]).is_relative_to(environment)
-            or package["version"] != "0.1.1" or not package["models_resource"]):
+            or package["version"] != source_version() or not package["models_resource"]):
         raise RuntimeError(f"Invalid installed wheel contract: {package}")
     return python, {"commands": commands, "wheel_sha256": digest(wheel), **package}
 

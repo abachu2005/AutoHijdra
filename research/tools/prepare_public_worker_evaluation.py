@@ -1,38 +1,48 @@
-"""Prespecify BHSD subtype and Seg-CQ500 transfer cohorts before inference."""
+"""Prespecify the BHSD subtype cohort before inference.
+
+Screens every pixel-annotated BHSD volume, selects every scan with annotated
+SAH (label 4) and writes, into the run directory:
+
+    bhsd-eligibility.json   every screened scan and why it was or was not selected
+    bhsd-manifest.json      the selected cases with file hashes
+    bhsd-config.json        the frozen configuration for run_public_ct_evaluation
+
+Selection uses the reference labels only to decide SAH-positive or not; no
+prediction, score or outcome is consulted. Example:
+
+    python -m research.tools.prepare_public_worker_evaluation \\
+        --root "$ROOT" --model-config model.json --expect-bhsd-cases 192
+
+This is a technical transfer evaluation, not clinical validation.
+"""
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 from pathlib import Path
 
 import nibabel as nib
 import numpy as np
 
+from research.tools.public_evaluation_config import (  # noqa: F401 - sha/save re-exported
+    BHSD_CLASS_NAMES, CHARITE_CLASS_NAMES, CHARITE_SOURCE, add_common_arguments, apply_case_header_policies, apply_flags,
+    cli, geometry_block, model_and_atlas, run_directory, save, sha, source_files,
+)
 
-def sha(path: Path):
-    h = hashlib.sha256()
-    with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
-def save(path: Path, value):
-    path.write_text(json.dumps(value, indent=2, allow_nan=False) + "\n")
+BHSD_SOURCE = "https://github.com/White65534/BHSD"
+BHSD_LABEL_SOURCE = "https://github.com/White65534/BHSD/blob/main/dataset.json"
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", type=Path, default=Path("/mnt/autohijdra"))
-    parser.add_argument("--source", type=Path, required=True)
-    args = parser.parse_args()
-    root, source = args.root, args.source
-    output = root / "artifacts/public-ct-freeze-20261202"
-    output.mkdir(parents=True, exist_ok=True)
+def bhsd_cohort(data: Path) -> tuple[list[dict], list[dict]]:
+    """Return ``(selected manifest cases, eligibility row for every scan)``."""
+    images = sorted((data / "images").glob("*.nii.gz"))
+    if not images:
+        raise ValueError(
+            f"no BHSD images under {data / 'images'}; expected the extracted label_192 folder "
+            "with images/ and 'ground truths/'"
+        )
     cases, eligibility = [], []
-    data = root / "datasets/bhsd/extracted/label_192"
-    for image in sorted((data / "images").glob("*.nii.gz")):
+    for image in images:
         reference = data / "ground truths" / image.name
         row = {"case_id": image.name[:-7], "image": str(image), "reference": str(reference)}
         try:
@@ -49,84 +59,96 @@ def main():
                     "dataset_id": "bhsd", "image_sha256": sha(image),
                     "reference_sha256": sha(reference),
                     "input_domain": "CT_BHSD_released_NIfTI",
-                    "input_domain_source": "https://github.com/White65534/BHSD",
-                    "reference_semantics": {
-                        "target": "SAH_IVH", "source": "https://github.com/White65534/BHSD/blob/main/dataset.json",
-                    },
+                    "input_domain_source": BHSD_SOURCE,
+                    "reference_semantics": {"target": "SAH_IVH", "source": BHSD_LABEL_SOURCE},
                     "label_mapping": {
                         "kind": "subtype_union", "allowed_labels": [0, 1, 2, 3, 4, 5],
                         "foreground_labels": [3, 4], "subtypes": {"SAH": [4], "IVH": [3]},
+                        "class_names": dict(BHSD_CLASS_NAMES),
                     },
                 })
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 - an unreadable scan is recorded, not fatal
             row.update(eligible=False, reason=str(error))
         eligibility.append(row)
-    if len(eligibility) != 192:
-        raise ValueError(f"BHSD inventory expected 192 cases, got {len(eligibility)}")
+    return cases, eligibility
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    add_common_arguments(parser)
+    parser.add_argument(
+        "--bhsd-directory", type=Path,
+        help="extracted label_192 folder (default: ROOT/datasets/bhsd/extracted/label_192)",
+    )
+    parser.add_argument(
+        "--expect-bhsd-cases", type=int,
+        help="stop unless exactly this many scans are screened (the full release has 192)",
+    )
+    parser.add_argument(
+        "--benchmark-id", default="PUBLIC-BHSD-SAH",
+        help="identifier recorded in the configuration (default: PUBLIC-BHSD-SAH)",
+    )
+    parser.add_argument(
+        "--evaluation-name", default="bhsd-evaluation",
+        help="results directory name inside the run directory (default: bhsd-evaluation)",
+    )
+    parser.add_argument(
+        "--no-downstream", action="store_true",
+        help="segmentation metrics only; skip localization, strict rules and estimates",
+    )
+    args = parser.parse_args()
+    output = run_directory(args)
+    data = (args.bhsd_directory or args.root / "datasets/bhsd/extracted/label_192").resolve()
+    cases, eligibility = bhsd_cohort(data)
+    if args.expect_bhsd_cases is not None and len(eligibility) != args.expect_bhsd_cases:
+        raise ValueError(
+            f"BHSD inventory expected {args.expect_bhsd_cases} cases, got {len(eligibility)}")
+    if not cases:
+        raise ValueError("no SAH-positive BHSD scan was found; nothing to evaluate")
+    flagged = apply_flags(cases, args.flag_cases)
+    declared = apply_case_header_policies(cases, args.case_header_policies)
+    screened = len(eligibility)
     save(output / "bhsd-eligibility.json", {
-        "selection": "all 192 pixel-annotated scans audited; select every SAH-positive scan before inference",
-        "screened": len(eligibility), "selected": len(cases), "records": eligibility,
+        "selection": f"all {screened} pixel-annotated scans audited; "
+                     "select every SAH-positive scan before inference",
+        "screened": screened, "selected": len(cases), "records": eligibility,
     })
     manifest = output / "bhsd-manifest.json"
     save(manifest, {"cases": cases})
-    previous = json.loads((root / "artifacts/ct-only-recovery-v3/benchmark-config.json").read_text())
-    model = previous["model"]
-    checkpoint = Path(model["checkpoint"])
-    config_keys = ("executable", "dataset", "configuration", "fold", "checkpoint_name",
-                   "extra_args", "environment", "timeout_seconds")
-    model_config = {k: model[k] for k in config_keys}
-    model_config["timeout_seconds"] = 1800
-    model_config["extra_args"] = ["-device", "cpu", "--disable_tta", "-npp", "1", "-nps", "1"]
-    model_config["environment"].update(OMP_NUM_THREADS="4", MKL_NUM_THREADS="4")
-    companions = {
-        str(checkpoint): model["checkpoint_sha256"],
-        **{str(p): sha(p) for p in checkpoint.parents[1].glob("*.json")},
-    }
-    atlas = Path(previous["atlas_directory"])
+    model, atlas, atlas_files = model_and_atlas(args.model_config)
     config = {
-        "benchmark_id": "PUBLIC-BHSD-SAH-20261202-v1", "route": "nnunet_inference",
+        "benchmark_id": args.benchmark_id, "route": "nnunet_inference",
         "manifest": str(manifest), "manifest_sha256": sha(manifest),
-        "output": str(output / "bhsd-evaluation"),
-        "source_files": {str(source / "research/tools/run_public_ct_evaluation.py"): sha(source / "research/tools/run_public_ct_evaluation.py")},
-        "model": {"id": model["id"], "config": model_config, "files": companions},
+        "output": str(output / args.evaluation_name),
+        "source_files": source_files(args.source),
+        "geometry": geometry_block(args.header_policy),
+        "model": model,
         "prediction": {
-            "semantics": {"target": "SAH_IVH", "source": "https://github.com/claim-berlin/aSAH-multiclass-segmentation"},
+            "semantics": {"target": "SAH_IVH", "source": CHARITE_SOURCE},
             "label_mapping": {"kind": "subtype_union", "allowed_labels": [0, 1, 2, 3, 4, 5, 6],
-                              "foreground_labels": [1, 2], "subtypes": {"SAH": [1], "IVH": [2]}},
+                              "foreground_labels": [1, 2], "subtypes": {"SAH": [1], "IVH": [2]},
+                              "class_names": dict(CHARITE_CLASS_NAMES)},
         },
         "eligibility": {
-            "description": "Every SAH-positive case from all 192 pixel-annotated BHSD scans; no outcome or score selection",
+            "description": f"Every SAH-positive case from all {screened} pixel-annotated BHSD "
+                           "scans; no outcome or score selection",
             "dataset_ids": ["bhsd"], "input_domains": ["CT_BHSD_released_NIfTI"],
             "model_input_domain": "CT_Charite_native_NCCT",
             "domain_shift_experiment": {"enabled": True, "rationale": "Prespecified external transfer, not clinical validation; source preprocessing and training overlap unresolved"},
         },
-        "downstream": {
-            "enabled": True, "estimate": True, "atlas_directory": str(atlas),
-            "atlas_files": {str(p): sha(p) for p in atlas.rglob("*") if p.is_file()},
-        },
+        "downstream": (
+            {"enabled": False, "estimate": False} if args.no_downstream else
+            {"enabled": True, "estimate": True, "atlas_directory": str(atlas),
+             "atlas_files": atlas_files}
+        ),
     }
     save(output / "bhsd-config.json", config)
-    seg = root / "datasets/seg_cq500/extracted/Seg-CQ500"
-    rows = []
-    for directory in sorted((seg / "data/volumes").iterdir()):
-        image, reference = directory / "CT.nii", directory / "ICH_mask.nii.gz"
-        if image.is_file() and reference.is_file():
-            rows.append({"case_id": directory.name, "image_sha256": sha(image),
-                         "reference_sha256": sha(reference),
-                         "status": "model_target_incompatible", "dice": None,
-                         "reason": "Available Charite model predicts SAH/IVH, not all ICH; binary masks cannot establish SAH/IVH truth"})
-    if len(rows) != 51:
-        raise ValueError(f"Seg-CQ500 expected 51 pairs, got {len(rows)}")
-    save(output / "seg-cq500-access-audit.json", {
-        "screened": len(rows), "segmentation_completed": 0, "metrics_available": 0,
-        "status": "staged_target_incompatible_with_available_model", "records": rows,
-        "limitations": ["Do not report SAH/IVH-vs-all-ICH Dice as segmentation accuracy.",
-                       "An all-ICH model with documented licenses and geometry contract is required."],
-        "archive_license": (seg / "LICENSE").read_text() if (seg / "LICENSE").is_file() else None,
-        "archive_readme": (seg / "README.md").read_text(),
-    })
-    print(json.dumps({"bhsd_screened": len(eligibility), "bhsd_selected": len(cases), "seg_cq500_screened": len(rows)}))
+    print(json.dumps({
+        "bhsd_screened": screened, "bhsd_selected": len(cases), "flagged_cases": flagged, "case_header_policies": declared,
+        "config": str(output / "bhsd-config.json"),
+    }))
 
 
 if __name__ == "__main__":
-    main()
+    cli(main)

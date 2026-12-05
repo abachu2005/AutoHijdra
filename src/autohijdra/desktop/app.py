@@ -11,6 +11,7 @@ package remains usable when the optional desktop dependencies are absent.
 from __future__ import annotations
 
 import json
+import os
 import sys
 import threading
 from collections.abc import Mapping
@@ -22,7 +23,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from autohijdra.application import CREATE_ONLY, CaseConflictError, CaseStore
+from autohijdra.application import CREATE_ONLY, CaseConflictError, CaseStore, assets
 from autohijdra.desktop.editing import BrushEditor, DisplayGeometry
 from autohijdra.domain import CISTERN_REGIONS, VENTRICLE_REGIONS, Region
 from autohijdra.export import export_bundle
@@ -324,13 +325,17 @@ class TriPlanarViewer(QtWidgets.QWidget):
             }
             plane.heading.setText(
                 f"{name.title()} — {orientation[name]}"
-                if self.geometry.editable
+                if self.geometry.axis_aligned
                 else f"{name.title()}-like native oblique plane"
             )
+            # On a gantry-tilted scan the acquired slices stay editable; only
+            # a view whose own two axes are sheared is read-only.
             plane.message.setText(
-                "Oblique/sheared geometry: editing disabled; reorient/resample externally."
+                "Sheared view plane: editing disabled here; edit in a view that is not sheared."
+                if self.geometry.editable
+                else "Oblique/sheared geometry: editing disabled; reorient/resample externally."
             )
-            plane.message.setVisible(not self.geometry.editable)
+            plane.message.setVisible(not self.geometry.plane_editable[name])
             plane.set_slice_count(dimensions[name])
             self.render_plane(name)
 
@@ -413,12 +418,14 @@ class TriPlanarViewer(QtWidgets.QWidget):
 
     def set_edit_mode(self, enabled: bool) -> None:
         self.edit_mode = bool(enabled and self.geometry and self.geometry.editable)
-        for plane in self.planes.values():
-            plane.edit_mode = self.edit_mode
-            plane.plot.setMouseEnabled(x=not self.edit_mode, y=not self.edit_mode)
+        for name, plane in self.planes.items():
+            plane.edit_mode = self.edit_mode and self.geometry.plane_editable[name]
+            plane.plot.setMouseEnabled(x=not plane.edit_mode, y=not plane.edit_mode)
 
     def paint_at(self, name: str, x_mm: float, y_mm: float) -> None:
         if not self.edit_mode or self.editor is None:
+            return
+        if not self.geometry.plane_editable[name]:
             return
         a, b = {"axial": (0, 1), "coronal": (0, 2), "sagittal": (1, 2)}[name]
         if self.editor.paint(
@@ -480,6 +487,12 @@ class MainWindow(QtWidgets.QMainWindow):
         dicom_action.triggered.connect(self.choose_dicom)
         model_action = toolbar.addAction("Model setup")
         model_action.triggered.connect(self.choose_model_profile)
+        atlas_action = toolbar.addAction("Atlas setup")
+        atlas_action.setToolTip("Choose the folder that holds the anatomy atlas")
+        atlas_action.triggered.connect(self.choose_atlas)
+        setup_menu = self.menuBar().addMenu("Setup")
+        setup_menu.addAction(atlas_action)
+        setup_menu.addAction(model_action)
         self.save_action = toolbar.addAction("Save")
         self.save_action.setShortcut(QtGui.QKeySequence.StandardKey.Save)
         self.save_action.triggered.connect(self.save_case)
@@ -712,9 +725,13 @@ class MainWindow(QtWidgets.QMainWindow):
                     "Use Model setup, or choose manual CT-only review.",
                 )
                 return
-            self.start_processing(
-                Path(filename), self.atlas_directory, backend=self.model_backend
-            )
+            atlas = self._require_atlas()
+            if atlas is None:
+                return
+            self.start_processing(Path(filename), atlas, backend=self.model_backend)
+            return
+        atlas = self._require_atlas()
+        if atlas is None:
             return
         mask, _ = QtWidgets.QFileDialog.getOpenFileName(
             self,
@@ -752,7 +769,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 return
             self.start_processing(
                 Path(filename),
-                self.atlas_directory,
+                atlas,
                 mask_path=Path(mask),
                 blood_labels=blood_labels,
             )
@@ -795,16 +812,52 @@ class MainWindow(QtWidgets.QMainWindow):
             QtWidgets.QMessageBox.critical(self, "Unable to open CT", str(error))
             return False
 
-    def _choose_atlas(self) -> Path | None:
-        if self.atlas_directory is not None and self.atlas_directory.is_dir():
-            return self.atlas_directory
+    def _usable_atlas(self) -> Path | None:
+        """The chosen atlas, else the environment variable, else ~/.autohijdra/atlas."""
+        directory = self.atlas_directory or assets.resolve_atlas_directory()
+        return directory if assets.atlas_is_complete(directory) else None
+
+    def choose_atlas(self) -> Path | None:
+        """Let the user pick the atlas folder; keep it only if it is usable."""
+        current = self._usable_atlas()
         selected = QtWidgets.QFileDialog.getExistingDirectory(
-            self, "Select registered anatomy atlas"
+            self, "Select anatomy atlas folder", str(current) if current else ""
         )
         if not selected:
             return None
+        report = assets.inspect_atlas(Path(selected))
+        if not report["valid"]:
+            QtWidgets.QMessageBox.critical(
+                self,
+                "Not a usable atlas",
+                f"{selected} is not a usable atlas folder: {'; '.join(report['problems'])}.\n\n"
+                f"{assets.ATLAS_HELP}",
+            )
+            return None
         self.atlas_directory = Path(selected)
+        self.statusBar().showMessage(f"Atlas: {self.atlas_directory}")
         return self.atlas_directory
+
+    def _require_atlas(self) -> Path | None:
+        """Return a usable atlas, asking for one in a dialog when none is set."""
+        atlas = self._usable_atlas()
+        if atlas is not None:
+            self.atlas_directory = atlas
+            return atlas
+        answer = QtWidgets.QMessageBox.question(
+            self,
+            "Anatomy atlas needed",
+            "Measuring a blood mask needs the anatomy atlas, and none is configured.\n\n"
+            f"{assets.ATLAS_HELP}\n\n"
+            "Manual CT-only review needs no atlas.\n\nChoose an atlas folder now?",
+            QtWidgets.QMessageBox.StandardButton.Open
+            | QtWidgets.QMessageBox.StandardButton.Cancel,
+            QtWidgets.QMessageBox.StandardButton.Open,
+        )
+        if answer != QtWidgets.QMessageBox.StandardButton.Open:
+            self.statusBar().showMessage("No anatomy atlas configured")
+            return None
+        return self.choose_atlas()
 
     def choose_model_profile(self) -> None:
         filename, _ = QtWidgets.QFileDialog.getOpenFileName(
@@ -816,9 +869,13 @@ class MainWindow(QtWidgets.QMainWindow):
             profile = json.loads(Path(filename).read_text(encoding="utf-8"))
             checkpoint = Path(profile["checkpoint"]).expanduser().resolve()
             results = Path(profile["nnunet_results"]).expanduser().resolve()
-            atlas = Path(profile["atlas_directory"]).expanduser().resolve()
+            configured_atlas = profile.get("atlas_directory") or self._usable_atlas()
+            if not configured_atlas:
+                raise ValueError(f"the profile names no atlas_directory. {assets.ATLAS_HELP}")
+            atlas = Path(configured_atlas).expanduser().resolve()
             config = NnUNetConfig(
-                executable=str(profile["executable"]),
+                # "~" is expanded; a bare command name is still looked up on PATH.
+                executable=os.path.expanduser(str(profile["executable"])),
                 dataset=str(profile["dataset"]),
                 configuration=str(profile["configuration"]),
                 fold=str(profile["fold"]),
@@ -835,9 +892,13 @@ class MainWindow(QtWidgets.QMainWindow):
                 },
                 timeout_seconds=float(profile.get("timeout_seconds", 7200)),
             )
-            backend = NnUNetBackend(
-                config, {checkpoint: str(profile["checkpoint_sha256"])}
-            )
+            model_files = {checkpoint: str(profile["checkpoint_sha256"])}
+            # Only needed for a checkpoint that the model registry does not pin.
+            for name, digest in dict(profile.get("companion_sha256", {})).items():
+                if name not in {"plans.json", "dataset.json"}:
+                    raise ValueError("companion_sha256 may name only plans.json and dataset.json")
+                model_files[checkpoint.parent.parent / name] = str(digest)
+            backend = NnUNetBackend(config, model_files)
             backend.validate_local_model()
             if not (atlas / "template_2mm.nii.gz").is_file():
                 raise ValueError("atlas_directory has no template_2mm.nii.gz")
@@ -899,9 +960,12 @@ class MainWindow(QtWidgets.QMainWindow):
         if mode == "Manual CT-only review":
             self.open_manual_ct(staged, output_directory=root)
             return
+        atlas = self._require_atlas()
+        if atlas is None:
+            return
         self.start_processing(
             staged,
-            self.atlas_directory,
+            atlas,
             backend=self.model_backend,
             output_directory=root,
         )
@@ -1000,6 +1064,14 @@ class MainWindow(QtWidgets.QMainWindow):
     def _processing_failed(self, message: str) -> None:
         self.setProperty("last_processing_error", message)
         self.statusBar().showMessage(f"Processing failed: {message}")
+        lowered = message.lower()
+        if "atlas" in lowered and any(
+            word in lowered for word in ("configured", "incomplete", "missing", "does not exist")
+        ):
+            # A status-bar line is easy to miss; say how to get an atlas.
+            QtWidgets.QMessageBox.warning(
+                self, "Anatomy atlas needed", f"{message}\n\n{assets.ATLAS_HELP}"
+            )
 
     def _processing_finished(self) -> None:
         if self.processing_worker is not None:
@@ -1056,11 +1128,18 @@ class MainWindow(QtWidgets.QMainWindow):
     @staticmethod
     def _load_case_volumes(payload: Mapping[str, Any], path: Path) -> tuple:
         image_path = _path_from_payload(payload, path, _IMAGE_KEYS)
-        image = None if image_path is None else load_nifti(image_path)
+        # Resolve header geometry with the policy the case was created with.
+        geometry = payload.get("evidence", {}).get("geometry")
+        policy = geometry.get("header_policy") if isinstance(geometry, Mapping) else None
+        policy = policy if isinstance(policy, str) else None
+        image = None if image_path is None else load_nifti(image_path, header_policy=policy)
         overlays = []
         for keys in (_BLOOD_KEYS, _REGION_KEYS):
             overlay_path = _path_from_payload(payload, path, keys)
-            overlay = None if overlay_path is None else load_nifti(overlay_path)
+            overlay = (
+                None if overlay_path is None
+                else load_nifti(overlay_path, header_policy=policy)
+            )
             if overlay is not None and image is not None:
                 image.validate_mask(overlay)
             overlays.append(

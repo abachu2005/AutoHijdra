@@ -354,3 +354,39 @@ def test_selection_limit_is_id_sorted_and_no_reference_based(tmp_path):
     mapping["selection"] = {"case_ids": ["missing"]}
     with pytest.raises(ValueError, match="unknown"):
         ingest.audit_cohort(dataset(), tmp_path, mapping)
+
+
+def test_dataset_below_a_symlinked_parent_is_audited(tmp_path):
+    """/tmp and /var are symlinks on macOS; cluster home directories often are."""
+    real = tmp_path / "real"
+    (real / "data").mkdir(parents=True)
+    mapping = case_map(real / "data")
+    (tmp_path / "link").symlink_to(real, target_is_directory=True)
+    through_parent = ingest.audit_cohort(dataset(), tmp_path / "link" / "data", mapping)
+    direct = ingest.audit_cohort(dataset(), real / "data", mapping)
+    assert through_parent == direct
+    image = Path(through_parent["inference_manifest"]["cases"][0]["image"])
+    assert image == (real / "data" / "a.nii.gz").resolve()
+    # A symlink that names the dataset root itself is resolved the same way.
+    (tmp_path / "root-link").symlink_to(real / "data", target_is_directory=True)
+    assert ingest.audit_cohort(dataset(), tmp_path / "root-link", mapping) == direct
+
+
+def test_symlink_inside_the_case_tree_is_still_refused(tmp_path):
+    data = tmp_path / "data"
+    data.mkdir()
+    mapping = case_map(data)
+    outside = tmp_path / "outside.nii.gz"
+    (data / "a.nii.gz").rename(outside)
+    (data / "a.nii.gz").symlink_to(outside)
+    with pytest.raises(ValueError, match="links"):
+        ingest.audit_cohort(dataset(), data, mapping)
+    with pytest.raises(ValueError, match="symlinks"):
+        ingest._local_file(data, "a.nii.gz")
+    # A linked directory inside the tree is refused as well.
+    (data / "a.nii.gz").unlink()
+    (tmp_path / "elsewhere").mkdir()
+    outside.rename(tmp_path / "elsewhere" / "a.nii.gz")
+    (data / "nested").symlink_to(tmp_path / "elsewhere", target_is_directory=True)
+    with pytest.raises(ValueError, match="symlinks"):
+        ingest._local_file(data, "nested/a.nii.gz")

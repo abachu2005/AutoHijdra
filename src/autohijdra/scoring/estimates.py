@@ -7,6 +7,10 @@ thresholds. No expert labels or outcome data were used to choose them.
 
 The input masks must already be aligned to ``image``. Bare arrays cannot carry
 independent affines, so callers must verify their provenance/alignment upstream.
+Morphology is computed in voxel-index space with per-axis spacing, which is
+valid on any orthogonal grid: axis-aligned and oblique grids are used as they
+are, and a sheared (gantry-tilt) grid is first resampled by nearest neighbour
+onto its orthogonal working grid (:mod:`autohijdra.geometry`).
 Territories are localization support, NOT measured CSF compartments or filling
 denominators. This estimator deliberately does not grade occupancy fractions.
 """
@@ -18,16 +22,20 @@ import hashlib
 import json
 import math
 from numbers import Real
-from typing import Any
+from typing import Any, Mapping
 
 import numpy as np
 from scipy.ndimage import distance_transform_edt, find_objects
 
 from autohijdra.domain import CISTERN_REGIONS, VENTRICLE_REGIONS, Region
+from autohijdra.geometry import to_working, working_grid
 from autohijdra.volume import Volume
 
 
-ESTIMATE_VERSION = "hybrid-estimated-hijdra-research-v1"
+# v2: oblique and sheared grids are estimated on an orthogonal working grid and
+# regions can be individually unavailable. Axis-aligned results are unchanged.
+ESTIMATE_VERSION = "hybrid-estimated-hijdra-research-v2"
+REGION_QC_REASON = "Localization QC did not pass for this region."
 # Fail closed if the strict scorer's contract changes. Do not infer eligibility
 # from fuzzy reason substrings: missing measurements must never become estimates.
 _STRICT_VERSION = "source-linked-hijdra-v2"
@@ -115,9 +123,23 @@ def _unavailable(reason: str, features: dict[str, Any] | None = None) -> dict[st
     return {"grade": None, "method": "unavailable", "reason": reason, "features": features or {}}
 
 
+@dataclass(frozen=True, slots=True)
+class _Grid:
+    """Arrays and spacing of the orthogonal grid the morphology runs on."""
+
+    blood: np.ndarray
+    territories: np.ndarray
+    spacing: np.ndarray
+    slice_axis: int
+
+
 def _geometry(
     image: Volume, blood: np.ndarray, territories: np.ndarray, localization_valid: bool,
-) -> tuple[str | None, np.ndarray | None, int | None]:
+) -> tuple[str | None, _Grid | None, dict[str, Any] | None]:
+    """Validate inputs and place them on an orthogonal grid.
+
+    Returns (unavailable reason, grid, JSON geometry block).
+    """
     if not isinstance(localization_valid, (bool, np.bool_)) or not localization_valid:
         return "Localization QC did not pass.", None, None
     data = np.asarray(image.data)
@@ -144,13 +166,44 @@ def _geometry(
         voxel_mm3 = float(np.prod(spacing))
     if not np.isfinite(spacing).all() or np.any(spacing <= 0) or not 0 < voxel_mm3 < math.inf:
         return "Affine spacing is singular or non-finite.", None, None
-    direction = affine[:3, :3] / spacing
+    try:
+        grid = working_grid(data.shape, affine)
+    except ValueError:
+        return "Affine spacing is singular or non-finite.", None, None
+    if grid.mode != "identity":
+        # Orthogonalised axes: each spacing is the native step projected on
+        # its working direction, so their product is still the voxel volume.
+        with np.errstate(over="ignore", invalid="ignore", under="ignore"):
+            spacing = np.linalg.norm(grid.working_affine[:3, :3], axis=0)
+            voxel_mm3 = float(np.prod(spacing))
+        if not np.isfinite(spacing).all() or np.any(spacing <= 0) or not 0 < voxel_mm3 < math.inf:
+            return "Affine spacing is singular or non-finite.", None, None
+    direction = grid.working_affine[:3, :3] / spacing
     axes = np.argmax(np.abs(direction), axis=0)
-    aligned = np.zeros((3, 3))
-    aligned[axes, np.arange(3)] = np.sign(direction[axes, np.arange(3)])
-    if len(set(axes.tolist())) != 3 or not np.allclose(direction, aligned, atol=1e-6, rtol=0):
-        return "Unsupported oblique or sheared affine; axis-aligned geometry is required.", None, None
-    return None, spacing, int(np.flatnonzero(axes == 2)[0])
+    geometry: dict[str, Any] = {
+        "grid_kind": grid.kind,
+        "mode": grid.mode,
+        "shear_angle_degrees": round(grid.shear_angle_degrees, 6),
+        "slice_axis": None,
+        "working_shape": list(grid.working_shape),
+        "working_spacing_mm": [float(value) for value in spacing],
+        "label_interpolation_order": 0,
+    }
+    if len(set(axes.tolist())) != 3:
+        dominant = np.abs(direction[axes, np.arange(3)])
+        angle = float(np.degrees(np.arccos(np.clip(dominant.min(), 0.0, 1.0))))
+        return (
+            "Grid is too oblique to identify a slice axis: two voxel axes share the same "
+            f"dominant world axis (largest angle from a world axis: {angle:.1f} degrees).",
+            None, geometry,
+        )
+    # The slice axis is the voxel axis that runs most nearly superior-inferior.
+    slice_axis = int(np.argmax(np.abs(direction[2])))
+    geometry["slice_axis"] = slice_axis
+    if grid.resampled:
+        blood = to_working(blood, grid, order=0, cval=0)
+        territories = to_working(territories.astype(np.uint8, copy=False), grid, order=0, cval=0)
+    return None, _Grid(blood, territories, spacing, slice_axis), geometry
 
 
 def _morphology(
@@ -215,6 +268,8 @@ def estimate_case(
     strict_proposals: dict[str, dict[str, Any]],
     *,
     localization_valid: bool,
+    region_valid: Mapping[str, bool] | None = None,
+    region_reasons: Mapping[str, str] | None = None,
     config: EstimateConfig | None = None,
 ) -> dict[str, Any]:
     """Return 14 hybrid research slots, never silently replacing missingness.
@@ -225,9 +280,15 @@ def estimate_case(
     Valid strict grades win after global and regional input checks. Unknown,
     malformed, failed-QC or missing strict decisions remain unavailable.
 
+    ``localization_valid`` is the case-level gate: when false every region is
+    unavailable. ``region_valid`` (region name -> bool) withdraws individual
+    regions: a region mapped to ``False`` is unavailable with its entry in
+    ``region_reasons``, and the other regions proceed.
+
     Returned keys: version, config, config_hash, status, regions, totals,
-    estimated_region_count, limitations. Each region has grade/method/reason/
-    features. Totals are null unless every slot in that compartment is available.
+    estimated_region_count, geometry, limitations. Each region has grade/
+    method/reason/features. Totals are null unless every slot in that
+    compartment is available.
     ``estimated_region_count`` counts morphology fallbacks, not preserved grades.
     Sensitivity ranges are engineering perturbations, NOT confidence intervals.
     """
@@ -243,28 +304,38 @@ def estimate_case(
         "regions": regions,
         "totals": {"cistern": None, "ventricle": None, "total": None},
         "estimated_region_count": 0,
+        "geometry": None,
         "limitations": [
             "Research only; not clinically validated or suitable for clinical decisions.",
             "UNCALIBRATED engineering cutoffs, not source Hijdra thresholds; no expert labels or outcomes used.",
             "Territories are anatomy-localization proxies, not actual CSF or ventricular filling denominators.",
             "Thickness uses voxel-center EDT; spread uses a bounding box, including gaps. Both depend on resolution and segmentation.",
-            "Only axis-aligned (including permuted/flipped) affine geometry is supported; arrays must already share the image grid.",
+            "Axis-aligned and oblique grids are used as stored; sheared (gantry-tilt) grids are resampled by nearest neighbour onto an orthogonal working grid first. A grid too oblique to identify a slice axis is unavailable; arrays must already share the image grid.",
             "Array shape checks cannot verify independent mask affines or anatomical correctness; upstream alignment/QC is required.",
             "Small/missing structures and unsupported strict decisions remain unavailable; incomplete totals remain null.",
             "Sensitivity and strict-disagreement flags are diagnostics, not calibrated uncertainty or evidence of reviewer error.",
             "Blinded expert calibration and independent validation are required before clinical interpretation or outcome modeling.",
         ],
     }
-    error, spacing, slice_axis = _geometry(image, blood, territories, localization_valid)
+    error, grid, result["geometry"] = _geometry(image, blood, territories, localization_valid)
     if error:
         regions.update({region.value: _unavailable(error) for region in Region})
         return result
-    assert spacing is not None and slice_axis is not None
+    assert grid is not None
+    # From here on, arrays and spacing describe the orthogonal working grid.
+    blood, territories = grid.blood, grid.territories
+    spacing, slice_axis = grid.spacing, grid.slice_axis
     voxel_ml = float(np.prod(spacing) / 1000)
     # One label scan, no fourteen full-volume masks or CT copies.
     boxes = find_objects(territories, max_label=14)
     for label, region in enumerate(Region, start=1):
         name = region.value
+        if isinstance(region_valid, Mapping) and region_valid.get(name) is False:
+            specific = region_reasons.get(name) if isinstance(region_reasons, Mapping) else None
+            regions[name] = _unavailable(
+                specific if isinstance(specific, str) and specific else REGION_QC_REASON
+            )
+            continue
         box = boxes[label - 1]
         if box is None:
             regions[name] = _unavailable("Anatomy territory is absent.")

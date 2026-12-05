@@ -6,7 +6,12 @@ import numpy as np
 import pytest
 
 from autohijdra.domain import Region
-from autohijdra.scoring.estimates import ESTIMATE_VERSION, EstimateConfig, estimate_case
+from autohijdra.scoring.estimates import (
+    ESTIMATE_VERSION,
+    REGION_QC_REASON,
+    EstimateConfig,
+    estimate_case,
+)
 from autohijdra.scoring.rules import ProvisionalHijdraScorer
 from autohijdra.volume import Volume
 
@@ -170,7 +175,6 @@ def test_missing_small_anatomy_blocks_strict_and_leaves_totals_incomplete(remain
     "blood_shape", "territory_shape", "blood_float", "labels_float",
     "labels_nan", "labels_negative", "labels_unknown", "image_nan",
     "image_inf", "affine_nan", "affine_singular", "affine_projective",
-    "affine_shear", "affine_oblique",
 ])
 def test_invalid_input_geometry_is_globally_unavailable(invalid):
     image, blood, labels = _case()
@@ -197,16 +201,201 @@ def test_invalid_input_geometry_is_globally_unavailable(invalid):
         image.affine[0, 0] = 0
     elif invalid == "affine_projective":
         image.affine[3, 0] = 0.1
-    elif invalid == "affine_shear":
-        image.affine[0, 1] = 0.2
-    elif invalid == "affine_oblique":
-        angle = np.pi / 4
-        image.affine[:2, :2] = [[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]]
     result = _estimate(image, blood, labels, proposals)
     assert all(value["grade"] is None for value in result["regions"].values())
     assert result["estimated_region_count"] == 0
     assert result["totals"]["total"] is None
     json.dumps(result, allow_nan=False)
+
+
+def test_version_reflects_the_geometry_contract():
+    assert ESTIMATE_VERSION == "hybrid-estimated-hijdra-research-v2"
+
+
+def test_axis_aligned_geometry_block_and_limitation_text():
+    image, blood, labels = _case()
+    result = _estimate(image, blood, labels)
+    assert result["geometry"] == {
+        "grid_kind": "axis_aligned", "mode": "identity", "shear_angle_degrees": 0.0,
+        "slice_axis": 2, "working_shape": [168, 12, 24],
+        "working_spacing_mm": [1.0, 1.0, 1.0], "label_interpolation_order": 0,
+    }
+    limitations = " ".join(result["limitations"])
+    assert "axis-aligned geometry is required" not in limitations
+    assert "resampled by nearest neighbour onto an orthogonal working grid" in limitations
+
+
+@pytest.mark.parametrize("degrees", [30.0, 40.0])
+def test_oblique_orthogonal_grid_is_estimated_like_its_axis_aligned_twin(degrees):
+    """Rotating an orthogonal grid changes no voxel-space morphology."""
+    image, blood, labels = _case()
+    expected = _estimate(image, blood, labels)
+    angle = np.radians(degrees)
+    affine = np.eye(4)
+    affine[:2, :2] = [[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]]
+    result = _estimate(Volume(image.data, affine), blood, labels)
+    assert result["geometry"]["grid_kind"] == "oblique"
+    assert result["geometry"]["mode"] == "identity"
+    assert result["geometry"]["slice_axis"] == 2
+    assert result["totals"] == expected["totals"] == {"cistern": 10, "ventricle": 8, "total": 18}
+    for name, slot in expected["regions"].items():
+        assert result["regions"][name]["grade"] == slot["grade"]
+        assert result["regions"][name]["method"] == slot["method"]
+        for key, value in slot["features"].items():
+            if isinstance(value, float):
+                assert result["regions"][name]["features"][key] == pytest.approx(value)
+            elif key != "blood_bbox_spans_mm":
+                assert result["regions"][name]["features"][key] == value
+    json.dumps(result, allow_nan=False)
+
+
+def test_in_plane_rotation_of_exactly_45_degrees_estimates_or_abstains_never_misgrades():
+    """A tie: both in-plane voxel axes are equally close to world x and y.
+
+    Whether the two cosines compare equal depends on the platform's rounding,
+    so the estimator either assigns the axes (and must then agree with the
+    axis-aligned twin) or abstains with its stated reason. It may not grade
+    differently.
+    """
+    image, blood, labels = _case()
+    expected = _estimate(image, blood, labels)
+    angle = np.radians(45.0)
+    affine = np.eye(4)
+    affine[:2, :2] = [[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]]
+    result = _estimate(Volume(image.data, affine), blood, labels)
+    assert result["geometry"]["grid_kind"] == "oblique"
+    if result["geometry"]["slice_axis"] is None:
+        reasons = {slot["reason"] for slot in result["regions"].values()}
+        assert len(reasons) == 1
+        assert reasons.pop().startswith("Grid is too oblique to identify a slice axis")
+        assert all(slot["grade"] is None for slot in result["regions"].values())
+        assert result["totals"] == {"cistern": None, "ventricle": None, "total": None}
+    else:
+        assert result["geometry"]["slice_axis"] == 2
+        assert result["totals"] == expected["totals"]
+        for name, slot in expected["regions"].items():
+            assert result["regions"][name]["grade"] == slot["grade"]
+    json.dumps(result, allow_nan=False)
+
+
+def test_sheared_grid_is_estimated_on_an_orthogonal_working_grid():
+    """The affine that used to make all 14 regions unavailable."""
+    image, blood, labels = _case()
+    expected = _estimate(image, blood, labels)
+    image.affine[0, 1] = 0.2
+    result = _estimate(image, blood, labels)
+    assert result["geometry"]["grid_kind"] == "sheared"
+    assert result["geometry"]["mode"] == "resampled"
+    assert result["geometry"]["shear_angle_degrees"] == pytest.approx(
+        np.degrees(np.arctan(0.2)), abs=1e-6)
+    assert result["geometry"]["working_spacing_mm"] == pytest.approx([1.0, 1.0, 1.0])
+    assert all(slot["grade"] is not None for slot in result["regions"].values())
+    assert result["totals"] == expected["totals"]
+    assert result["estimated_region_count"] == 14
+    assert result == _estimate(image, blood, labels)
+    json.dumps(result, allow_nan=False)
+
+
+def test_gantry_tilt_storage_gives_the_estimate_of_the_untilted_object():
+    """The same physical blood and territories, stored either on an orthogonal
+    grid or as tilted (sheared) slices, yield identical features and grades."""
+    shape, shift = (56, 40, 24), 1  # each slice is displaced one voxel along y
+    labels = np.zeros(shape, dtype=np.int16)
+    blood = np.zeros(shape, dtype=bool)
+    for index in range(14):
+        labels[index * 4:(index + 1) * 4, 2:14] = index + 1
+        blood[index * 4 + 1:index * 4 + 3, 5:9, 6:14] = True
+    orthogonal = np.diag([0.6, 0.5, 2.0, 1.0])
+
+    # Tilted storage: slice k holds the object displaced by shift * k voxels.
+    tilted_shape = (shape[0], shape[1] - shift * (shape[2] - 1), shape[2])
+    tilted_labels = np.zeros(tilted_shape, dtype=np.int16)
+    tilted_blood = np.zeros(tilted_shape, dtype=bool)
+    for index in range(shape[2]):
+        window = slice(shift * index, shift * index + tilted_shape[1])
+        tilted_labels[:, :, index] = labels[:, window, index]
+        tilted_blood[:, :, index] = blood[:, window, index]
+    sheared = orthogonal.copy()
+    sheared[:3, 2] = (0.0, shift * 0.5, 2.0)
+    # Only the part of the object inside the tilted field of view is compared.
+    visible = np.zeros(shape, dtype=bool)
+    for index in range(shape[2]):
+        visible[:, shift * index:shift * index + tilted_shape[1], index] = True
+    cropped_labels = np.where(visible, labels, 0).astype(np.int16)
+    cropped_blood = blood & visible
+    proposals = _proposals(cropped_blood, cropped_labels)
+    expected = _estimate(
+        Volume(np.zeros(shape, dtype=np.float32), orthogonal), cropped_blood, cropped_labels,
+        proposals,
+    )
+    result = _estimate(
+        Volume(np.zeros(tilted_shape, dtype=np.float32), sheared), tilted_blood, tilted_labels,
+        proposals,
+    )
+    assert result["geometry"]["mode"] == "resampled"
+    assert result["geometry"]["grid_kind"] == "sheared"
+    assert result["geometry"]["working_shape"] == list(shape)
+    assert result["geometry"]["working_spacing_mm"] == pytest.approx([0.6, 0.5, 2.0])
+    assert result["totals"] == expected["totals"]
+    assert result["totals"]["total"] is not None
+    assert expected["estimated_region_count"] == result["estimated_region_count"] == 14
+    assert result["regions"] == expected["regions"]
+
+
+def test_grid_too_oblique_for_a_slice_axis_is_unavailable_with_the_angle():
+    from scipy.spatial.transform import Rotation
+
+    image, blood, labels = _case()
+    # 60 degrees about the x+z diagonal: voxel axes 0 and 1 both point mostly
+    # along world x, so no voxel axis can be named the slice axis.
+    affine = np.eye(4)
+    affine[:3, :3] = Rotation.from_rotvec(
+        np.radians(60) * np.array([1.0, 0.0, 1.0]) / np.sqrt(2)).as_matrix()
+    result = _estimate(Volume(image.data, affine), blood, labels)
+    reasons = {slot["reason"] for slot in result["regions"].values()}
+    assert len(reasons) == 1
+    reason = reasons.pop()
+    assert reason.startswith("Grid is too oblique to identify a slice axis")
+    assert "52.2 degrees" in reason
+    assert all(slot["grade"] is None for slot in result["regions"].values())
+    assert result["totals"] == {"cistern": None, "ventricle": None, "total": None}
+    assert result["geometry"]["grid_kind"] == "oblique"
+    assert result["geometry"]["slice_axis"] is None
+    json.dumps(result, allow_nan=False)
+
+
+def test_region_validity_withdraws_single_regions_with_their_reason():
+    image, blood, labels = _case()
+    proposals = _proposals(blood, labels)
+    complete = _estimate(image, blood, labels, proposals)
+    fourth = Region.FOURTH_VENTRICLE.value
+    reason = "Region unavailable: outside the scan field of view (coverage 0.00)."
+    result = _estimate(
+        image, blood, labels, proposals,
+        region_valid={region.value: region.value != fourth for region in Region},
+        region_reasons={fourth: reason},
+    )
+    assert result["regions"][fourth] == {
+        "grade": None, "method": "unavailable", "reason": reason, "features": {},
+    }
+    for name, slot in complete["regions"].items():
+        if name != fourth:
+            assert result["regions"][name] == slot
+    assert result["totals"] == {"cistern": 10, "ventricle": None, "total": None}
+    assert result["estimated_region_count"] == 13
+    # Without a specific reason the generic regional one is used; a missing or
+    # true entry leaves the region available.
+    generic = _estimate(image, blood, labels, proposals, region_valid={fourth: False})
+    assert generic["regions"][fourth]["reason"] == REGION_QC_REASON
+    assert REGION_QC_REASON == "Localization QC did not pass for this region."
+    assert _estimate(image, blood, labels, proposals, region_valid={fourth: True}) == complete
+    assert _estimate(image, blood, labels, proposals, region_valid={}) == complete
+    # The case-level gate still overrides every region.
+    failed = estimate_case(
+        image, blood, labels, proposals, localization_valid=False,
+        region_valid={region.value: True for region in Region},
+    )
+    assert all(slot["grade"] is None for slot in failed["regions"].values())
 
 
 def test_permuted_flipped_anisotropic_geometry_uses_physical_slice_axis():

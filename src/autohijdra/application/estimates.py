@@ -16,8 +16,12 @@ import numpy as np
 
 from autohijdra.domain import Region
 from autohijdra.io import load_nifti
-from autohijdra.pipeline import verify_evidence_artifacts
-from autohijdra.qc import localization_qc
+from autohijdra.pipeline import (
+    evidence_header_policy,
+    region_validity,
+    verify_evidence_artifacts,
+)
+from autohijdra.qc import case_checks_passed, localization_qc
 from autohijdra.review import ReviewSession, ReviewStatus
 
 if TYPE_CHECKING:
@@ -73,9 +77,11 @@ def apply_estimates(
     blood_key = "mask" if "mask" in artifacts else "segmentation"
     if any(name not in artifacts for name in ("image", blood_key, "localization")):
         raise ValueError("research estimates require image, blood mask and localization artifacts")
-    image = load_nifti(Path(artifacts["image"]["path"]))
-    mask = load_nifti(Path(artifacts[blood_key]["path"]))
-    territories = load_nifti(Path(artifacts["localization"]["path"]))
+    # Resolve header geometry exactly as when the case was created.
+    policy = evidence_header_policy(evidence)
+    image = load_nifti(Path(artifacts["image"]["path"]), header_policy=policy)
+    mask = load_nifti(Path(artifacts[blood_key]["path"]), header_policy=policy)
+    territories = load_nifti(Path(artifacts["localization"]["path"]), header_policy=policy)
     image.validate_mask(mask)
     image.validate_mask(territories)
     if not np.isfinite(mask.data).all() or not np.equal(mask.data, np.floor(mask.data)).all():
@@ -95,16 +101,21 @@ def apply_estimates(
     strict = deepcopy(evidence.get("strict_proposals", evidence.get("proposals", {})))
     if set(strict) != {region.value for region in Region}:
         raise ValueError("research estimates require strict proposals for all 14 regions")
-    checks = evidence.get("localization", {}).get("qc", [])
-    localization_valid = localization_qc(territories.data).passed and all(
-        check.get("passed") is True for check in checks
-    )
+    localization = evidence.get("localization", {})
+    checks = localization.get("qc", [])
+    qc = localization_qc(territories.data)
+    # Case-scope failures withdraw every region. Checks saved before scopes
+    # existed have no ``scope`` and keep gating the whole case.
+    localization_valid = qc.case_passed and case_checks_passed(checks)
+    region_valid, region_reasons = region_validity(
+        qc, localization.get("region_availability"))
 
     from autohijdra.scoring.estimates import estimate_case
 
     estimates = estimate_case(
         image, np.isin(mask.data, blood_labels), territories.data.astype(np.uint8), strict,
-        localization_valid=localization_valid, config=config,
+        localization_valid=localization_valid, region_valid=region_valid,
+        region_reasons=region_reasons, config=config,
     )
     if estimates.get("status") != "research_unvalidated":
         raise ValueError("estimate scorer must declare research_unvalidated status")

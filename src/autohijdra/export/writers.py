@@ -7,6 +7,7 @@ import hashlib
 import html
 import json
 import platform
+import re
 import shutil
 import sys
 import tempfile
@@ -27,22 +28,143 @@ _SENSITIVE_KEYS = {
 }
 
 
+_REDACTED_PATH = "[redacted-path]"
+_HOME_SENTINEL = "\x00autohijdra-home\x00"
+_PATH_BODY = r"""[^\s"'`<>|,;()\[\]{}]"""
+# An absolute path inside longer text. The lookbehind keeps URLs, relative
+# paths, dates and "SAH/IVH"-style text intact: a path must not continue a
+# word, a number, a URL scheme or an earlier redaction marker.
+_EMBEDDED_PATH = re.compile(
+    r"(?<![A-Za-z0-9:/\\\].\-_~])(?:"
+    + re.escape(_HOME_SENTINEL) + rf"{_PATH_BODY}*"
+    + rf"|~?/(?=[A-Za-z_.~]){_PATH_BODY}+(?:/{_PATH_BODY}*)+"
+    + rf"|~/{_PATH_BODY}*"
+    + rf"|[A-Za-z]:[\\/]{_PATH_BODY}*"
+    + rf"|\\\\{_PATH_BODY}+"
+    # A directory name with a space splits a path; take the rest with it.
+    + r")(?:(?: [^\s/\\\"'<>|,;()]+){1,2}[/\\]" + rf"{_PATH_BODY}*)*"
+)
+_WHOLE_PATH = re.compile(
+    r"(?:" + re.escape(_HOME_SENTINEL) + r"|~?/(?=[A-Za-z_.~])|~[\\/]|~$|[A-Za-z]:[\\/]|\\\\)"
+)
+
+
+def _home_strings() -> tuple[str, ...]:
+    """Spellings of the home directory to treat as a path wherever they occur."""
+    try:
+        home = str(Path.home())
+    except (RuntimeError, OSError):
+        return ()
+    if len(home) < 4:  # "/" or "C:\\" would match almost anything
+        return ()
+    return tuple(dict.fromkeys((home, home.replace("\\", "/"), home.replace("/", "\\"))))
+
+
+def redact_paths(text: str) -> str:
+    """Remove absolute filesystem paths and the home directory from one string.
+
+    A value that is a path keeps only its final component, so a reader can
+    still tell ``template_2mm.nii.gz`` from ``3d_checkpoint_best.pth`` without
+    learning the directory layout or account name. A path inside longer text
+    is replaced outright. Applying the function twice changes nothing.
+    """
+    if not text or not any(mark in text for mark in ("/", "\\", "~")):
+        return text
+    homes = _home_strings()
+    account = re.split(r"[\\/]", homes[0])[-1] if homes else ""
+    marked = re.sub(r"(?<![A-Za-z0-9])file:/+", "/", text)  # file URLs are local paths
+    for home in homes:
+        marked = marked.replace(home, _HOME_SENTINEL)
+    if "\n" not in marked and _WHOLE_PATH.match(marked):
+        if marked.startswith(_HOME_SENTINEL):
+            remainder = marked[len(_HOME_SENTINEL):]
+            parts = [part for part in re.split(r"[\\/]", remainder) if part]
+            keep = bool(parts)
+        else:
+            parts = [part for part in re.split(r"[\\/]", marked) if part and part != "~"]
+            if re.match(r"[A-Za-z]:", marked):
+                parts = parts[1:]
+            # "/home/name" and "/data" say nothing but where; "~/file" names a file.
+            keep = len(parts) > (0 if marked.startswith("~") else 2)
+        name = parts[-1] if parts else ""
+        if keep and name and name != account and _HOME_SENTINEL not in name:
+            return f"{_REDACTED_PATH}/{name}"
+        return _REDACTED_PATH
+    def embedded(match: re.Match[str]) -> str:
+        # A full stop that ends the sentence belongs to the prose, not to the path.
+        found = match.group(0)
+        return _REDACTED_PATH + found[len(found.rstrip(".")):]
+
+    return _EMBEDDED_PATH.sub(embedded, marked).replace(_HOME_SENTINEL, _REDACTED_PATH)
+
+
 def _redact(value: Any, *, include_sensitive: bool) -> Any:
     plain = to_plain_data(value)
     if include_sensitive:
         return plain
     if isinstance(plain, Mapping):
-        return {
-            ("artifact_metadata" if key == "artifact_metadata_json" else key): _redact(
+        redacted: dict[str, Any] = {}
+        for key, item in plain.items():
+            if key.lower() in _SENSITIVE_KEYS or key.lower().endswith("_path"):
+                continue
+            name = "artifact_metadata" if key == "artifact_metadata_json" else redact_paths(key)
+            base, suffix = name, 2
+            while name in redacted:  # two paths that share a file name stay distinct
+                name, suffix = f"{base} ({suffix})", suffix + 1
+            redacted[name] = _redact(
                 json.loads(item) if key == "artifact_metadata_json" else item,
                 include_sensitive=False,
             )
-            for key, item in plain.items()
-            if key.lower() not in _SENSITIVE_KEYS and not key.lower().endswith("_path")
-        }
+        return redacted
     if isinstance(plain, list):
         return [_redact(item, include_sensitive=False) for item in plain]
+    if isinstance(plain, str):
+        return redact_paths(plain)
     return plain
+
+
+def _snapshot_provenance(metadata: Any) -> tuple[dict[str, Any], list[Any]]:
+    """Input hashes and model provenance recorded in one evidence snapshot.
+
+    Explicit ``input_hashes`` and ``models`` entries win. Otherwise they are
+    read from where the pipeline records them: ``dependencies`` (``*_sha256``
+    and the model backend's provenance), ``artifacts`` (per-file SHA-256) and
+    ``segmentation``. ``metadata`` must already be redacted so that the
+    manifest and the exported review agree exactly.
+    """
+    if not isinstance(metadata, Mapping):
+        return {}, []
+    dependencies = metadata.get("dependencies")
+    dependencies = dependencies if isinstance(dependencies, Mapping) else {}
+    explicit_inputs = metadata.get("input_hashes")
+    if isinstance(explicit_inputs, Mapping):
+        inputs = dict(explicit_inputs)
+    else:
+        inputs = {
+            key: value for key, value in dependencies.items()
+            if key.endswith("_sha256") and isinstance(value, str)
+        }
+        artifacts = metadata.get("artifacts")
+        for name, artifact in (artifacts.items() if isinstance(artifacts, Mapping) else ()):
+            if (
+                isinstance(artifact, Mapping) and isinstance(artifact.get("sha256"), str)
+                # The pipeline already lists unchanged inputs under dependencies.
+                and inputs.get(f"{name}_sha256") != artifact["sha256"]
+            ):
+                inputs[f"{name}_artifact_sha256"] = artifact["sha256"]
+        inputs = dict(sorted(inputs.items()))
+    explicit_models = metadata.get("models")
+    if isinstance(explicit_models, list):
+        models = list(explicit_models)
+    else:
+        segmentation = metadata.get("segmentation")
+        models = []
+        if isinstance(segmentation, Mapping):
+            entry = dict(segmentation)
+            if dependencies.get("model") is not None:
+                entry["model"] = dependencies["model"]
+            models.append(entry)
+    return inputs, models
 
 
 def _export_view(data: Any, revision_id: str | None = None) -> tuple[Any, str]:
@@ -338,16 +460,32 @@ def export_bundle(
     if declared_dependency is not None and declared_dependency != dependency_fingerprint:
         raise ValueError("export dependency must match the selected review snapshot")
     revision = plain.get("revision") if isinstance(plain, Mapping) else None
+    requested_models = _redact([to_plain_data(model) for model in models], include_sensitive=False)
     if revision is not None:
-        snapshot_metadata = json.loads(revision.get("artifact_metadata_json", "{}"))
-        snapshot_inputs = snapshot_metadata.get("input_hashes", {})
-        snapshot_models = snapshot_metadata.get("models", [])
-        if input_hashes is not None and dict(input_hashes) != snapshot_inputs:
+        # A finalized export states the provenance frozen in its own snapshot;
+        # anything the caller supplies may only confirm it.
+        snapshot_inputs, snapshot_models = _snapshot_provenance(_redact(
+            json.loads(revision.get("artifact_metadata_json", "{}")), include_sensitive=False,
+        ))
+        if input_hashes is not None and _redact(
+            dict(input_hashes), include_sensitive=False
+        ) != snapshot_inputs:
             raise ValueError("input hashes do not match the finalized metadata snapshot")
-        requested_models = [to_plain_data(model) for model in models]
         if requested_models and requested_models != snapshot_models:
             raise ValueError("models do not match the finalized metadata snapshot")
         input_hashes, models = snapshot_inputs, snapshot_models
+    elif isinstance(plain, Mapping) and (input_hashes is None or not requested_models):
+        # A draft carries the provenance of its working evidence unless the
+        # caller states it.
+        draft_metadata = plain.get("artifact_metadata_json", "{}")
+        draft_inputs, draft_models = _snapshot_provenance(_redact(
+            json.loads(draft_metadata) if isinstance(draft_metadata, str) else draft_metadata,
+            include_sensitive=False,
+        ))
+        if input_hashes is None:
+            input_hashes = draft_inputs
+        if not requested_models:
+            models = draft_models
     target = Path(directory)
     target.parent.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix=f".{target.name}.", dir=target.parent))
@@ -411,10 +549,12 @@ def verify_bundle(directory: str | Path) -> None:
             raise ValueError("manifest revision does not match exported snapshot")
         if snapshot["dependency_fingerprint"] != manifest["dependency_fingerprint"]:
             raise ValueError("manifest dependency does not match exported snapshot")
-        snapshot_metadata = snapshot.get("artifact_metadata", {})
+        snapshot_inputs, snapshot_models = _snapshot_provenance(
+            snapshot.get("artifact_metadata", {})
+        )
         if (
-            manifest.get("input_hashes") != snapshot_metadata.get("input_hashes", {})
-            or manifest.get("models") != snapshot_metadata.get("models", [])
+            manifest.get("input_hashes") != snapshot_inputs
+            or manifest.get("models") != snapshot_models
             or review_data.get("regions") != snapshot.get("regions")
         ):
             raise ValueError("export metadata or grades do not match finalized snapshot")

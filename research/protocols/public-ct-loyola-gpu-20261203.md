@@ -131,3 +131,23 @@ are hash-verified before being skipped; missing wheels stream over multiplexed
 SSH without local wheel, pixel, or checkpoint files. Offline pip installation,
 preflight, runtime locking, and Slurm submission remain required before any
 claim of an executing or completed evaluation.
+
+## Submitted at 22:41 UTC
+
+All 101 recovery-report wheels passed their published full-file SHA-256 checks.
+Offline installation passed, both frozen runner/backend preflights passed, and
+`pip check` reported no broken requirements. The runtime lock contains 26,419
+files; its SHA-256 is
+`39c5e709a33a18f227525c20bbad1a2cfc79fb50dd985ab0f7a235f7d534d495`.
+Seg-CQ500 run-spec SHA-256 is
+`b24a8bc4d74f02b56b90e330f25dd5c8360c4b2f5189e31c3e50f115ed025298`;
+BHSD run-spec SHA-256 is
+`410ed9cfc00b01054fec28716d0fe47303631cddf19be02d568d3d9901af6702`.
+
+Slurm job `11625` was submitted once with the specified resources. Its observed
+state is `PENDING (MaxGRESPerAccount)` on remapped partition `compute`.
+Existing job `11544` holds the account's single GPU; it and every other job
+remain untouched. Slurm supplies no estimated start time. No inference metrics
+or H200 execution verification exist while this job is pending.
+`monitor-public-gpu.py` records queue/accounting changes and eventual summary
+JSONs under the isolated root; it never submits, cancels, or retries a case.

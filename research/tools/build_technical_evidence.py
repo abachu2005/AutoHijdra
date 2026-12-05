@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import math
 from pathlib import Path, PurePosixPath
@@ -18,9 +19,78 @@ from typing import Any, Mapping, Sequence
 from urllib.parse import urlsplit
 import zipfile
 
-RELEASE = "v0.1.1"
+RELEASE = "v0.2.0"
+#: Release in which the public Rio demo configuration was pinned. The file
+#: is part of the frozen v0.1.1 record and is not rewritten for later
+#: releases, so its own label is checked against this constant.
+RIO_DEMO_CONFIGURATION_RELEASE = "v0.1.1"
 ROOT = Path(__file__).resolve().parents[2]
 PUBLIC_HOSTS = frozenset({"doi.org", "zenodo.org", "github.com", "raw.githubusercontent.com"})
+# Hosts that published documentation and configuration may link to. A link to
+# a host that is not listed here is replaced on publication, so a new public
+# reference must be added to this list; research/tests/test_technical_evidence.py
+# fails when a published file links to a host that is neither listed here nor
+# recognised as private, which keeps a link from being dropped unnoticed.
+PUBLIC_DOCUMENT_HOSTS = PUBLIC_HOSTS | frozenset({
+    # Literature and identifiers
+    "arxiv.org", "journals.lww.com", "pmc.ncbi.nlm.nih.gov", "pubmed.ncbi.nlm.nih.gov",
+    "www.ncbi.nlm.nih.gov", "www.frontiersin.org", "www.ahajournals.org", "link.springer.com",
+    "www.thelancet.com", "www.nature.com", "www.sciencedirect.com", "physionet.org",
+    # Datasets, models and their terms
+    "huggingface.co", "instance.grand-challenge.org", "www.qure.ai", "headctstudy.qure.ai",
+    "www.kaggle.com", "creativecommons.org",
+    # Software, licences and community documents
+    "www.apache.org", "www.gnu.org", "fsf.org", "www.fsf.org", "opensource.org", "spdx.org", "semver.org",
+    "keepachangelog.com", "citation-file-format.github.io", "www.contributor-covenant.org",
+    "docs.github.com", "www.python.org", "docs.python.org", "pypi.org", "packaging.python.org",
+    "docs.astral.sh", "numpy.org", "scipy.org", "simpleitk.org", "nipy.org",
+    "pydicom.github.io", "docs.pydantic.dev", "typer.tiangolo.com", "pygments.org",
+    "pyinstaller.org", "pytorch.org", "download.pytorch.org", "www.pyqtgraph.org",
+    "doc.qt.io", "download.qt.io", "www.qt.io", "jrsoftware.org", "appimage.org",
+    "nifti.nimh.nih.gov", "www.dicomstandard.org", "dicom.nema.org", "www.slicer.org",
+    "www.itksnap.org",
+})
+# Never public, whatever else is true of the link: cloud object stores (the
+# first label is an account or bucket name), secret stores, private zones.
+PRIVATE_HOST_SUFFIXES = (
+    ".core.windows.net", ".vault.azure.net", ".azurewebsites.net", ".azurecr.io",
+    ".azure-api.net", ".amazonaws.com", ".cloudflarestorage.com", ".digitaloceanspaces.com",
+    ".sharepoint.com", ".local", ".internal", ".lan", ".corp", ".intranet", ".localdomain",
+)
+PRIVATE_HOSTS = frozenset({"localhost", "storage.googleapis.com", "storage.cloud.google.com"})
+# The Internet Archive is cited for licence pages whose original host is gone.
+# A snapshot link carries the original address in its path, so it is public
+# only when that address would itself be publishable.
+ARCHIVE_HOST = "web.archive.org"
+_ARCHIVE_SNAPSHOT = re.compile(r"/web/\d{4,14}(?:[a-z]{2}_)?/(https?://.+)", re.I)
+# Query parameters that carry a credential: Azure SAS (sig, se, sp, sv, sr, st,
+# skoid, ...), AWS/GCS presigned URLs, OAuth and API tokens.
+CREDENTIAL_PARAMETER = re.compile(
+    r"(?i)^(sig|se|sp|sv|sr|st|spr|sip|ss|srt|skoid|sktid|skt|ske|sks|skv|"
+    r"x-(amz|goog)-.*|awsaccesskeyid|expires|signature|googleaccessid|"
+    r".*(token|secret|password|passwd|credential|signature|api[_-]?key|auth).*|key|code|sas)$"
+)
+_URL = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://[^\s<>`\"']+")
+_LOCAL_PATH = re.compile(
+    r"(?<![A-Za-z0-9_.~/\\-])(?:"
+    r"[A-Za-z]:[\\/]"                      # Windows drive path
+    r"|\\\\[A-Za-z0-9._$-]+\\"            # UNC share
+    r"|/(?:Users|home|mnt|private|tmp|var|opt|root|Volumes|scratch)/"
+    r")[^\s`\"<>|*]*"
+)
+_BARE_PRIVATE_HOST = re.compile(
+    r"(?i)(?<![A-Za-z0-9.-])(?:[A-Za-z0-9-]+\.)+(?:core\.windows\.net|vault\.azure\.net|"
+    r"azurewebsites\.net|azurecr\.io|amazonaws\.com|cloudflarestorage\.com|"
+    r"digitaloceanspaces\.com|sharepoint\.com)(?::\d+)?(?:/[^\s`\"<>)]*)?"
+)
+_PRIVATE_IPV4 = re.compile(
+    r"(?<![\d.])(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01])|169\.254|127\.\d{1,3})"
+    r"\.\d{1,3}\.\d{1,3}(?![\d.]*\d)(?::\d+)?"
+)
+_CONNECTION_STRING = re.compile(
+    r"(?i)\b(?:AccountName|AccountKey|SharedAccessSignature|SharedAccessKey|"
+    r"DefaultEndpointsProtocol|EndpointSuffix)=[^;\s`\"']+;?"
+)
 FORBIDDEN_COMPONENTS = frozenset({
     "epilepsy_prognosis", "scims_data", "loyola", ".git", ".env",
     "__pycache__", "node_modules",
@@ -50,7 +120,10 @@ HISTORICAL_FILES = (
 ) + tuple(f".research-cache/estimated-hijdra-20261005/sah_rhuh_{index:03d}.json"
           for index in range(1, 101))
 SOURCE_EXACT = (
-    "LICENSE", "README.md", "pyproject.toml", "uv.lock", "CITATION.cff",
+    ".gitattributes", ".gitignore",
+    "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "README.md", "pyproject.toml", "uv.lock",
+    "CITATION.cff", "CHANGELOG.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md",
+    ".github/PULL_REQUEST_TEMPLATE.md",
     "docs/TECHNICAL_REPRODUCIBILITY.md", "docs/THIRD_PARTY_ASSETS.md",
     "research/__init__.py", "research/tools/__init__.py",
     "research/tools/build_technical_evidence.py",
@@ -60,17 +133,57 @@ SOURCE_EXACT = (
     "research/tools/public_dataset_ingest.py",
     "research/tools/stage_public_archives.py",
     "research/tools/benchmark_contracts.py",
+    "research/reproducibility/v2/public_ct_v2_records.zip",
 )
+#: The published ignore file is written by the builder, not copied: a
+#: maintainer's own file may name private directories. It keeps build
+#: products, caches and medical images out of a public checkout's commits.
+PUBLIC_GITIGNORE = b"""\
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.venv/
+dist/
+build/
+.research-cache/
+.DS_Store
+.env
+# Medical images and model weights are never committed.
+*.nii
+*.nii.gz
+*.dcm
+*.pth
+*.pt
+*.ckpt
+"""
+#: Zip files of case records of public dataset scans. Each is published byte
+#: for byte after every member has been parsed and checked for machine-specific
+#: text; nothing else may be inside.
+PUBLIC_RECORD_ARCHIVES = frozenset({
+    "research/reproducibility/v2/public_ct_v2_records.zip",
+})
 SOURCE_TREES = (
     ("src/autohijdra", ".py"), ("src/autohijdra/resources", ".json"),
     ("tests", ".py"), ("research/tools", ".py"), ("research/tests", ".py"),
     ("packaging", ".py"), ("packaging", ".spec"), ("packaging", ".iss"),
     ("packaging", ".json"), ("packaging", ".sh"), ("packaging", ".md"),
     ("packaging/download", ".html"),
+    ("packaging/licenses", ".txt"), ("src/autohijdra/resources", ".md"),
     (".github/workflows", ".yml"), (".github/workflows", ".yaml"),
+    (".github/ISSUE_TEMPLATE", ".yml"), (".github/ISSUE_TEMPLATE", ".md"),
     ("docs", ".md"), ("resources", ".json"),
+    ("research/examples", ".json"), ("research/examples", ".md"),
     ("research/reproducibility", ".json"), ("research/golden", ".json"),
     ("research/schema", ".json"), ("research/protocols", ".md"),
+    ("research/protocols/public_ct_v2", ".json"),
+)
+#: Files published byte for byte. They hold identifiers of public dataset
+#: cases and written reasons, which the general JSON redaction would remove;
+#: each is refused if it contains machine-specific text.
+VERBATIM_PUBLIC_JSON_PREFIXES = (
+    "research/protocols/public_ct_v2/", "research/reproducibility/v2/",
 )
 # These tests need private manuscript builders or prebuilt spreadsheet binaries.
 # Runtime and research-tool tests remain runnable without publishing those inputs.
@@ -79,6 +192,9 @@ SOURCE_EXCLUDED = frozenset({
     "research/tests/test_swin_abstract.py",
     "research/tests/test_research_package.py",
     "research/tests/test_rio_freeze_audit.py",  # requires private historical cache
+    # Uploads to a private storage location named in its source; kept unchanged
+    # locally because a historical record pins its hash.
+    "research/tools/run_swin_replication.py",
     "research/protocols/aans_internal_evaluation.md",
 })
 REQUIRED_SOURCE_MEMBERS = frozenset({
@@ -98,7 +214,58 @@ REQUIRED_SOURCE_MEMBERS = frozenset({
 })
 EVIDENCE_DOCUMENT_TREES = (
     ("research/protocols", ".md"), ("research/golden", ".json"),
+    ("research/protocols/public_ct_v2", ".json"), ("research/reproducibility/v2", ".json"),
 )
+
+
+#: Optional local list of names (one per line, "#" for comments) that must not
+#: be published: storage accounts, internal hosts and the like. The list lives
+#: outside the publication allowlist, so a checkout of the public repository
+#: has none and checks nothing.
+PRIVATE_IDENTIFIER_FILE = "infra/private-identifiers.txt"
+PRIVATE_IDENTIFIER_MARK = "[private-identifier]"
+
+
+def private_identifiers(root: Path) -> tuple[str, ...]:
+    path = root / PRIVATE_IDENTIFIER_FILE
+    if not path.is_file():
+        return ()
+    names = [line.strip() for line in path.read_text(encoding="utf-8").splitlines()]
+    names = [name for name in names if name and not name.startswith("#")]
+    if any(len(name) < 6 for name in names):
+        raise ValueError("private identifiers shorter than six characters match too much")
+    return tuple(names)
+
+
+def _without_private_identifiers(data: bytes, identifiers: Sequence[str]) -> bytes:
+    """Replace listed names in prose; used for Markdown only."""
+    if not identifiers:
+        return data
+    text = data.decode("utf-8")
+    for name in identifiers:
+        text = re.sub(re.escape(name), PRIVATE_IDENTIFIER_MARK, text, flags=re.I)
+    return text.encode()
+
+
+def refuse_private_identifiers(members: Mapping[str, bytes], identifiers: Sequence[str]) -> None:
+    """Fail before an archive is written if any member carries a listed name."""
+    needles = [name.lower().encode() for name in identifiers]
+    if not needles:
+        return
+
+    def carries(data: bytes) -> bool:
+        lowered = data.lower()
+        return any(needle in lowered for needle in needles)
+
+    for name, data in members.items():
+        found = carries(data)
+        if not found and name.endswith(".zip"):
+            with zipfile.ZipFile(io.BytesIO(data)) as nested:
+                found = any(carries(nested.read(info)) for info in nested.infolist())
+        if found:
+            raise ValueError(
+                f"{name} contains a name listed in {PRIVATE_IDENTIFIER_FILE}; "
+                "remove it from the file or exclude the file from publication")
 
 
 def sha256(path: Path) -> str:
@@ -219,24 +386,113 @@ def public_source_manifest(value: Any, root: Path) -> dict[str, str]:
     return dict(sorted(result.items()))
 
 
+def host_is_private(host: str | None) -> bool:
+    """True for hosts that must never be published: object stores, private zones, addresses."""
+    host = (host or "").lower().rstrip(".")
+    return (not host or "." not in host or host in PRIVATE_HOSTS
+            or host.endswith(PRIVATE_HOST_SUFFIXES)
+            or re.fullmatch(r"[0-9.]+", host) is not None or ":" in host)
+
+
+def url_is_public(value: str) -> bool:
+    """A link that may be published unchanged.
+
+    It must be https, name a host on ``PUBLIC_DOCUMENT_HOSTS``, carry no user
+    name, password or explicit port, and no query parameter that looks like a
+    credential (a SAS or presigned-URL signature, a token, a long opaque
+    value). An ordinary query such as ``?download=1`` and a fragment are fine.
+    """
+    try:
+        parsed = urlsplit(value)
+        port = parsed.port
+    except ValueError:
+        return False
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme != "https" or parsed.username or parsed.password or port not in (None, 443):
+        return False
+    if host == ARCHIVE_HOST:
+        snapshot = _ARCHIVE_SNAPSHOT.fullmatch(parsed.path)
+        if snapshot is None or parsed.query:
+            return False
+        original = snapshot.group(1)
+        # Archived pages are often plain http; the snapshot itself is served over https.
+        return url_is_public("https://" + original.split("://", 1)[1])
+    if host_is_private(host) or host not in PUBLIC_DOCUMENT_HOSTS:
+        return False
+    for item in filter(None, re.split(r"[&;]", parsed.query)):
+        key, _, parameter = item.partition("=")
+        if CREDENTIAL_PARAMETER.fullmatch(key) or len(parameter) > 40 or "%2F" in parameter.upper():
+            return False
+    return True
+
+
+def document_urls(text: str) -> list[str]:
+    """Every ``scheme://`` link in prose, without trailing sentence punctuation."""
+    return [_trim_url(match.group(0)) for match in _URL.finditer(text)]
+
+
+def _trim_url(value: str) -> str:
+    while value:
+        last = value[-1]
+        if last in ".,;:!?*_|\\" or (last in ")]}" and value.count(last) > value.count(
+                {")": "(", "]": "[", "}": "{"}[last])):
+            value = value[:-1]
+        else:
+            break
+    return value
+
+
+def _redact_local(text: str) -> str:
+    """Local paths, object-store hosts, private addresses and connection strings."""
+    home = str(Path.home())
+    if len(home) > 1:
+        text = text.replace(home, "[local-path]")
+    text = _CONNECTION_STRING.sub("[endpoint-redacted]", text)
+    # Sentence punctuation after a path belongs to the prose, not to the path.
+    text = _LOCAL_PATH.sub(
+        lambda match: "[local-path]" + match.group(0)[len(match.group(0).rstrip(".,;:)]")):],
+        text)
+    text = _BARE_PRIVATE_HOST.sub("[endpoint-redacted]", text)
+    return _PRIVATE_IPV4.sub("[endpoint-redacted]", text)
+
+
+def redact_document_text(text: str) -> str:
+    """Publishable prose: public links survive; private details do not.
+
+    Links are classified one by one (see ``url_is_public``); anything else with
+    a scheme (http, s3, az, abfss, ssh, file, ...) or an unlisted or private
+    host becomes ``[endpoint-redacted]``. Outside links, absolute local paths
+    (Windows drive and UNC paths, POSIX home, mount and temporary directories,
+    this machine's home directory) become ``[local-path]``; bare object-store
+    host names, private-range addresses and storage connection strings become
+    ``[endpoint-redacted]``. Relative repository paths, ``~/`` examples, DOIs,
+    dates and version numbers are left alone.
+    """
+    pieces: list[str] = []
+    position = 0
+    for match in _URL.finditer(text):
+        url = _trim_url(match.group(0))
+        pieces.append(_redact_local(text[position:match.start()]))
+        pieces.append(url if url_is_public(url) else "[endpoint-redacted]")
+        position = match.start() + len(url)
+    pieces.append(_redact_local(text[position:]))
+    return "".join(pieces)
+
+
 def public_document(data: bytes) -> bytes:
     """Retain technical prose while stripping host paths/internal endpoints."""
-    text = data.decode("utf-8")
-    text = re.sub(r"(?:[A-Za-z]:[\\/]|/(?:Users|home|mnt|private|tmp|var|opt)/)[^\s`\"<>]*",
-                  "[local-path]", text)
-    def url(match: re.Match[str]) -> str:
-        value = match.group(0)
-        parsed = urlsplit(value)
-        return value if (parsed.scheme == "https" and parsed.hostname in PUBLIC_HOSTS
-                         and not parsed.query and not parsed.username) else "[endpoint-redacted]"
-    return re.sub(r"https?://[^\s)<>`]+", url, text).encode()
+    return redact_document_text(data.decode("utf-8")).encode()
 
 
 def _public_json_member(root: Path, name: str) -> bytes:
     path = checked_file(root, name)
-    payload = json.loads(path.read_text())
+    payload = json.loads(path.read_text(encoding="utf-8"))
     if name.endswith("/source_manifest.json"):
         return json_bytes(public_source_manifest(payload, root))
+    if name.startswith(VERBATIM_PUBLIC_JSON_PREFIXES):
+        from research.tools.build_v2_evidence import require_public_text
+        require_public_text(payload)
+        return path.read_bytes()
     if name == "research/reproducibility/rio_demo.json":
         # Public upstream archive names are configuration, not local patient
         # paths. Exempt only this pinned record's two known members.
@@ -245,7 +501,8 @@ def _public_json_member(root: Path, name: str) -> bytes:
             "reference_member": "subarachnoid_hemorrhage_rhuh/sah_rhuh_001/sah_rhuh_001_seg.nii.gz",
         }
         contract = {
-            "schema_version": "1.0", "release": RELEASE, "record_id": "8228847",
+            "schema_version": "1.0", "release": RIO_DEMO_CONFIGURATION_RELEASE,
+            "record_id": "8228847",
             "record_url": "https://zenodo.org/records/8228847",
             "metadata_url": "https://zenodo.org/api/records/8228847",
             "archive_name": "subarachnoid_hemorrhage_rhuh.rar",
@@ -276,30 +533,51 @@ def _public_json_member(root: Path, name: str) -> bytes:
                        or len(fields) != len(set(fields))
                        for fields in schema_keys.values())):
             raise ValueError("study schema keys must contain structural identifier declarations")
-    if name.startswith(("resources/", "src/autohijdra/resources/", "packaging/", "research/schema/")):
+    if name.startswith(("resources/", "src/autohijdra/resources/", "packaging/", "research/schema/",
+                        "research/examples/")):
         def configuration(value: Any) -> Any:
+            # Configuration keeps its prose and its public links (a download
+            # link may carry an ordinary query such as ?download=1); local
+            # paths, private endpoints and credentials are replaced by value.
             if isinstance(value, dict):
                 return {key: configuration(item) for key, item in value.items()
                         if not SENSITIVE_KEY.search(key)}
             if isinstance(value, list):
                 return [configuration(item) for item in value]
             if isinstance(value, str):
-                if re.search(r"(?:/(?:Users|home|mnt|private)/|[A-Za-z]:\\)", value):
-                    return "[local-path]"
-                parsed = urlsplit(value)
-                if parsed.scheme in ("http", "https"):
-                    host = parsed.hostname or ""
-                    if (parsed.username or parsed.password or parsed.query
-                            or host == "localhost" or host.endswith((".local", ".internal", ".blob.core.windows.net"))
-                            or re.fullmatch(r"[0-9.]+", host)):
-                        return "[endpoint-redacted]"
-                return value
+                return redact_document_text(value)
             return value
         public = configuration(payload)
         if schema_keys is not None:
             public["keys"] = schema_keys
         return json_bytes(public)
     return json_bytes(redact_public(payload))
+
+
+def check_record_archive(data: bytes) -> None:
+    """Refuse a case-record zip unless every member is publishable JSON."""
+    from research.tools.build_v2_evidence import require_public_text
+
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        infos = archive.infolist()
+        if not infos or len({info.filename for info in infos}) != len(infos):
+            raise ValueError("record archive is empty or has duplicate members")
+        for info in infos:
+            mode = info.external_attr >> 16
+            if (info.is_dir() or info.flag_bits & 1 or stat.S_ISLNK(mode)
+                    or "/" in info.filename or not info.filename.endswith("-records.json")):
+                raise ValueError("record archive may hold only top-level record JSON files")
+            safe_relative_name(info.filename)
+            require_public_text(json.loads(archive.read(info)))
+
+
+def public_record_archive(root: Path, name: str) -> bytes:
+    """Bytes of an allowlisted case-record zip, after checking its members."""
+    if name not in PUBLIC_RECORD_ARCHIVES:
+        raise ValueError("record archive outside positive allowlist")
+    data = checked_file(root, name).read_bytes()
+    check_record_archive(data)
+    return data
 
 
 def _archive(destination: Path, members: Mapping[str, bytes], *, kind: str,
@@ -362,6 +640,7 @@ def validate_archive(path: Path, *, max_bytes: int = 128 * 1024 * 1024) -> dict[
                 name in {"current/verification.json", "current/public_evaluation.json",
                          "current/synthetic_demo.json", "current/source_manifest.json"}
                 or (name.startswith("historical/") and name.endswith(".json"))
+                or name in PUBLIC_RECORD_ARCHIVES
                 or (name not in SOURCE_EXCLUDED and any(
                     name.startswith(prefix + "/") and name.endswith(suffix)
                     for prefix, suffix in EVIDENCE_DOCUMENT_TREES))
@@ -372,6 +651,10 @@ def validate_archive(path: Path, *, max_bytes: int = 128 * 1024 * 1024) -> dict[
             data = archive.read(name)
             if len(data) != entry["bytes"] or hashlib.sha256(data).hexdigest() != entry["sha256"]:
                 raise ValueError("member checksum mismatch")
+            if name.endswith(".zip"):
+                if name not in PUBLIC_RECORD_ARCHIVES:
+                    raise ValueError("nested archive outside positive allowlist")
+                check_record_archive(data)
         if kind == "technical_evidence":
             required = {"current/verification.json", "current/public_evaluation.json", "current/synthetic_demo.json"}
             if not required.issubset(inventory) or manifest.get("completion") not in ("complete", "partial"):
@@ -446,18 +729,24 @@ def build_public_source_archive(root: Path, destination: Path, *,
     if not REQUIRED_SOURCE_MEMBERS.issubset(names):
         raise ValueError("required source files missing")
     members = {}
+    identifiers = private_identifiers(root)
     for name in sorted(names):
         path = checked_file(root, name)
         if name.endswith(".json"):
             members[name] = _public_json_member(root, name)
         elif name.endswith(".md"):
-            members[name] = public_document(path.read_bytes())
+            members[name] = _without_private_identifiers(
+                public_document(path.read_bytes()), identifiers)
+        elif name.endswith(".zip"):
+            members[name] = public_record_archive(root, name)
         else:
             members[name] = path.read_bytes()
+    members[".gitignore"] = PUBLIC_GITIGNORE
     # Dataset metadata is derived, never copy internal storage endpoints.
     dataset = checked_file(root, "resources/datasets.json")
     members["research/reproducibility/datasets.public.json"] = json_bytes(
-        redact_public(json.loads(dataset.read_text())))
+        redact_public(json.loads(dataset.read_text(encoding="utf-8"))))
+    refuse_private_identifiers(members, identifiers)
     members["source_inventory.json"] = json_bytes({
         name: hashlib.sha256(data).hexdigest() for name, data in sorted(members.items())
     })
@@ -517,12 +806,13 @@ def build_technical_evidence(root: Path, destination: Path, *, verification: Pat
     name and exact original-byte SHA-256. No git command is run.
     """
     members: dict[str, bytes] = {}
+    identifiers = private_identifiers(root)
     completion = "complete"
     for role, path in (("verification", verification), ("public_evaluation", public_evaluation),
                        ("synthetic_demo", synthetic_demo)):
         if path.is_symlink() or not path.is_file():
             raise ValueError("current evidence must be a regular JSON file")
-        payload = json.loads(path.read_text())
+        payload = json.loads(path.read_text(encoding="utf-8"))
         if role == "synthetic_demo":
             from research.tools.technical_demo import verify_synthetic_result
             verify_synthetic_result(payload)
@@ -541,7 +831,7 @@ def build_technical_evidence(root: Path, destination: Path, *, verification: Pat
             raise ValueError("source manifest must be a regular JSON file")
         members["current/source_manifest.json"] = json_bytes({
             "canonical_sha256": sha256(source_manifest),
-            "files": public_source_manifest(json.loads(source_manifest.read_text()), root),
+            "files": public_source_manifest(json.loads(source_manifest.read_text(encoding="utf-8")), root),
         })
     for prefix, suffix in EVIDENCE_DOCUMENT_TREES:
         for path in sorted((root / prefix).rglob("*" + suffix)):
@@ -550,7 +840,11 @@ def build_technical_evidence(root: Path, destination: Path, *, verification: Pat
                 continue
             path = checked_file(root, name)
             members[name] = (_public_json_member(root, name) if suffix == ".json"
-                             else public_document(path.read_bytes()))
+                             else _without_private_identifiers(
+                                 public_document(path.read_bytes()), identifiers))
+    for name in sorted(PUBLIC_RECORD_ARCHIVES):
+        if (root / name).is_file():
+            members[name] = public_record_archive(root, name)
     provenance = []
     for index, name in enumerate(historical_files):
         if name not in HISTORICAL_FILES:
@@ -564,11 +858,12 @@ def build_technical_evidence(root: Path, destination: Path, *, verification: Pat
         members[derivative] = json_bytes({
             "historical": True, "new_rerun": False,
             "origin": origin, "derivation": "public redaction; canonical original retained separately",
-            "data": (public_source_manifest(json.loads(path.read_text()), root)
+            "data": (public_source_manifest(json.loads(path.read_text(encoding="utf-8")), root)
                      if path.name == "source_inventory.json"
-                     else redact_public(json.loads(path.read_text()))),
+                     else redact_public(json.loads(path.read_text(encoding="utf-8")))),
         })
         provenance.append({**origin, "derived_member": derivative, "historical": True})
+    refuse_private_identifiers(members, identifiers)
     return _archive(destination, members, kind="technical_evidence", metadata={
         "completion": completion, "historical_origins": provenance,
         "scope": "Technical reproducibility, not clinical or independent Hijdra validation",

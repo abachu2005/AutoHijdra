@@ -8,9 +8,9 @@ September 30, 2026. This is a separate research evaluation, not an Apache-licens
 product dependency. Do not redistribute the checkpoint or upstream source with
 AutoHijdra, its installers, or its public release.
 
-- Upstream: http[local-path]
+- Upstream: https://github.com/smcch/Subarachnoid_Hemorrhage_segmentation_and_mortality_prediction
 - Inspected revision: `3fbd7a9282287a719aff5f603e9539b7a886b373`
-- License: http[local-path]
+- License: https://github.com/smcch/Subarachnoid_Hemorrhage_segmentation_and_mortality_prediction/blob/3fbd7a9282287a719aff5f603e9539b7a886b373/LICENSE
 - Inference specification: `inference_2.py` at that revision.
 - Checkpoint: `SWIN_UNETR_48_100_best_metric_model.pth`
 - Author-linked Drive file ID: `1ChgWWranUdj6w3NXXy_RDP2gRQTMNc35`.

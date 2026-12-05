@@ -26,12 +26,12 @@ def build_manifest(*, root: Path, source: Path, synthetic: Path,
     archive = validate_archive(source)
     if archive["kind"] != "public_source":
         raise ValueError("source input must be a validated public source archive")
-    demo = json.loads(synthetic.read_text())
+    demo = json.loads(synthetic.read_text(encoding="utf-8"))
     verify_synthetic_result(demo)
-    verified = json.loads(verification.read_text())
+    verified = json.loads(verification.read_text(encoding="utf-8"))
     if verified.get("status") != "passed" or verified.get("source_unchanged") is not True:
         raise ValueError("referenced verification must have passed with unchanged inputs")
-    original_sources = json.loads(source_manifest.read_text())
+    original_sources = json.loads(source_manifest.read_text(encoding="utf-8"))
     normalized_sources = public_source_manifest(original_sources, root)
     if verified.get("source_manifest_sha256") != sha256(source_manifest):
         raise ValueError("verification/source manifest hash mismatch")

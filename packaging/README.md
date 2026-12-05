@@ -45,9 +45,49 @@ python packaging/verify_build.py --app packaging/dist/AutoHijdra --launch
 ```
 
 On macOS, pass `packaging/dist/AutoHijdra.app`. Verification checks the desktop
-executable and resource registry, rejects common model-weight file extensions,
-and can perform a short offscreen GUI launch. It does not validate clinical
-behavior, signing, notarization, or installation on a clean machine.
+executable, the resource registry and the licence notices, rejects common
+model-weight file extensions, and can perform a short offscreen GUI launch. It
+does not validate clinical behavior, signing, notarization, or installation on
+a clean machine.
+
+## Licence notices in the bundle
+
+`autohijdra.spec` calls `license_datas()` in `packaging/collect_licenses.py`
+and places the result in a `licenses` folder of the bundle:
+
+- `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES.md` of AutoHijdra;
+- `Qt-PySide6/LGPL-3.0.txt` and `Qt-PySide6/GPL-3.0.txt`, copied from
+  `packaging/licenses/` (Qt for Python is used under the LGPL; PyInstaller
+  keeps the Qt libraries as separate, replaceable files);
+- one folder per bundled Python distribution with the licence and notice
+  files found in its installed metadata.
+
+Distributions that are never bundled (nnU-Net, PyTorch, the build tools) are
+left out. `verify_build.py` fails when `LICENSE`, `NOTICE`,
+`THIRD_PARTY_NOTICES.md` or either Qt licence text is missing. The collection
+is covered by `tests/test_distribution.py`. As of 2026-12-04 no installer has
+been built with it, because PyInstaller is not available in the development
+environment; open the `licenses` folder of the first build and check it.
+
+## Command line inside the installed application
+
+The bundle's entry point (`packaging/autohijdra_app.py`) opens the desktop
+reviewer when started without arguments and otherwise passes its arguments to
+the `autohijdra` command-line interface. Installer users can therefore run,
+for example:
+
+```bash
+AutoHijdra --version
+AutoHijdra demo synthetic --output demo
+AutoHijdra atlas build --accept-noncommercial-license
+AutoHijdra models verify
+```
+
+The executable is `AutoHijdra.app/Contents/MacOS/AutoHijdra` on macOS and
+`AutoHijdra.exe` on Windows. The Windows build is a windowed application, so
+its console output may not appear in the terminal that started it. The
+dispatch is tested from source (`tests/test_distribution.py`), not from a
+built bundle.
 
 ## Research model setup
 
@@ -57,11 +97,17 @@ bundles them.
 
 Authorized researchers must separately:
 
-1. obtain weights through the official model source and accept its terms;
-2. install a compatible nnU-Net v2 runtime locally;
-3. calculate the exact weight file's SHA-256 digest; and
-4. provide `--model-file`, `--model-sha256`, and optionally
-   `--nnunet-executable` to `autohijdra run`.
+1. install a compatible nnU-Net v2 runtime locally (it is not in the bundle);
+2. obtain the weights from the official model source and accept its terms,
+   either by hand or with
+   `autohijdra models fetch --accept-noncommercial-license`, which downloads
+   to the researcher's machine and verifies the checksums;
+3. check the files with `autohijdra models verify`; and
+4. run `autohijdra run`, with `--nnunet-executable` when nnU-Net is not on
+   `PATH`.
+
+The full procedure is in
+[docs/MODEL_AND_ATLAS_SETUP.md](../docs/MODEL_AND_ATLAS_SETUP.md).
 
 Imported-mask workflows do not require weights. Keep weights outside the app
 bundle and follow institutional governance for both model files and CT data.
@@ -92,7 +138,7 @@ After publishing matching local archive bytes at the versioned GitHub release:
 
 ```bash
 python packaging/update_download_manifest.py \
-  --release-url http[local-path] \
+  --release-url https://github.com/OWNER/REPOSITORY/releases/tag/v0.1.1 \
   --assets release-assets --source-evidence
 python packaging/sync_version.py --check --expect 0.1.1
 ```

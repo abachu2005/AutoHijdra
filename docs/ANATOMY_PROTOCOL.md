@@ -38,7 +38,9 @@ with the union of normal-ventricle and IVH model labels.
 The Muschelli high-resolution CT template is licensed CC BY-NC-SA 4.0 and
 provides CT intensity, CSF, ventricular, and named structural labels. It does
 not provide Hijdra cisternal/fissural labels. AutoHijdra derives those search
-compartments reproducibly in `research/tools/build_hijdra_atlas.py`; they remain
+compartments reproducibly (`autohijdra atlas build`, implemented in
+`src/autohijdra/application/atlas_builder.py`; `research/tools/build_hijdra_atlas.py`
+is a wrapper that gives the same files); they remain
 qualified-anatomical-review pending and must not be described as published or
 independently validated Hijdra anatomy.
 

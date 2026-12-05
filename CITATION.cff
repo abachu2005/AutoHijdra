@@ -1,10 +1,19 @@
 cff-version: 1.2.0
 message: "If you use AutoHijdra, cite this software and the model/data sources listed in its documentation."
 title: "AutoHijdra"
+abstract: "Open-source research software for reviewer-controlled Hijdra scoring of subarachnoid haemorrhage on noncontrast head CT, with optional machine assistance. Not a medical device; not validated against expert Hijdra grades."
 type: software
-version: 0.1.1
-# Source release candidate only; publication and release date are not established.
+version: 0.2.0
+date-released: "2026-12-05"
+# No DOI has been issued for this software; add a `doi:` line only once one exists.
 authors:
   - family-names: Bachu
     given-names: Abhinav
 license: Apache-2.0
+repository-code: "https://github.com/abachu2005/AutoHijdra"
+url: "https://github.com/abachu2005/AutoHijdra/releases/tag/v0.2.0"
+keywords:
+  - subarachnoid haemorrhage
+  - Hijdra score
+  - computed tomography
+  - research software

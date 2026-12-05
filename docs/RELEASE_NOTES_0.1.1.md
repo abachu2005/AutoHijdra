@@ -1,7 +1,9 @@
 # AutoHijdra 0.1.1 source release candidate
 
-Status: **unpublished**. The package and citation version are 0.1.1; this does
-not establish a PyPI upload, installer publication, DOI, or release date.
+Status: **published** as a GitHub source release on 2026-12-03
+(<https://github.com/abachu2005/AutoHijdra/releases/tag/v0.1.1>). The package
+and citation version are 0.1.1; this does not establish a PyPI upload,
+installer publication, or DOI.
 Cross-platform CI and the final source freeze must complete before a release
 is represented as verified.
 

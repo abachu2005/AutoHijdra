@@ -324,3 +324,93 @@ def test_prediction_semantics_even_with_valid_hash(fixture, value):
     expected = "nonfinite" if not np.isfinite(value) else "finite binary"
     assert expected in records[0]["failure_detail"]
     assert records[1]["status"] == "completed"
+
+
+def test_region_missing_from_anatomy_abstains_alone_for_prediction_and_reference(
+        fixture, monkeypatch):
+    """Per-region availability: the fourth ventricle outside the scan leaves
+    13 scored regions for both masks and null ventricular/combined totals."""
+    from research.tools import run_estimated_hijdra as estimated
+
+    shape = (15, 3, 3)
+    labels = np.broadcast_to(np.arange(15)[:, None, None], shape).copy()
+    labels[labels == 14] = 0
+    availability = {
+        name: {"present": region_id != 14, "voxels": 9 * (region_id != 14),
+               "source": "atlas", "fov_coverage": float(region_id != 14)}
+        for region_id, name in HIJDRA_LABELS.items()
+    }
+    availability["fourth_ventricle"]["reason"] = "outside the scan field of view"
+
+    def localize(self, volume, segmentation_labels):
+        return LocalizationResult(
+            labels, np.eye(4), "mock-patient-anatomy", True,
+            {"region_availability": availability},
+        )
+
+    monkeypatch.setattr(runner.pipeline.HybridPatientAtlas, "localize", localize)
+    records = runner.run(*fixture["args"])
+    assert all(record["status"] == "completed" for record in records)
+    record = records[0]
+    expected_reason = (
+        "Region unavailable: Region is absent from the localized anatomy "
+        "(outside the scan field of view)."
+    )
+    output = fixture["args"][-1]
+    for name in ("prediction-evidence.json", "reference-evidence.json"):
+        proposals = json.loads((output / "cases/sah_rhuh_001" / name).read_text())["proposals"]
+        assert proposals["fourth_ventricle"]["grade"] is None
+        assert proposals["fourth_ventricle"]["reason"] == expected_reason
+        assert proposals["third_ventricle"]["grade"] == 0
+    # Reference mask is empty: 13 zero grades, never an imputed fourteenth.
+    assert record["reference_mask_provisional_totals"] == {
+        "cistern": 0, "ventricle": None, "total": None}
+    assert record["provisional_totals"] == {"cistern": None, "ventricle": None, "total": None}
+    assert not record["reference_exact14_proposals_available"]
+    assert record["localization"]["case_qc_passed"] is True
+    assert record["localization"]["region_qc"]["fourth_ventricle"]["valid"] is False
+
+    calls = []
+
+    def fake_estimator(image, blood, territories, proposals, **kwargs):
+        calls.append(kwargs)
+        return {
+            "regions": {name: {"grade": None if name == "fourth_ventricle" else 1,
+                               "method": "synthetic", "reason": "test"}
+                        for name in HIJDRA_LABELS.values()},
+            "totals": {"cistern": 10, "ventricle": None, "total": None},
+            "estimated_region_count": 13,
+        }
+
+    monkeypatch.setattr(estimated, "estimate_case", fake_estimator)
+    report = estimated.run(output, output.parent / "estimates")
+    assert report["completed"] == 2 and report["complete_estimated_sums"] == 0
+    assert report["available_estimated_regional_grades"] == 26
+    assert calls[0]["localization_valid"] is True
+    assert calls[0]["region_valid"] == {
+        name: name != "fourth_ventricle" for name in HIJDRA_LABELS.values()}
+    assert calls[0]["region_reasons"] == {
+        "fourth_ventricle":
+            "Region is absent from the localized anatomy (outside the scan field of view).",
+    }
+
+
+def test_case_scope_anatomy_fault_withdraws_every_reference_region(fixture, monkeypatch):
+    shape = (15, 3, 3)
+    labels = np.broadcast_to(np.arange(15)[:, None, None], shape).copy()
+    labels[0, 0, 0] = 15  # a label the protocol does not define
+
+    monkeypatch.setattr(
+        runner.pipeline.HybridPatientAtlas, "localize",
+        lambda self, volume, segmentation_labels: LocalizationResult(
+            labels, np.eye(4), "mock-patient-anatomy", True, {}),
+    )
+    record = runner.run(*fixture["args"])[0]
+    assert record["status"] == "completed"
+    assert record["localization"]["case_qc_passed"] is False
+    assert record["reference_mask_provisional_totals"] == {
+        "cistern": None, "ventricle": None, "total": None}
+    reference = json.loads(
+        (fixture["args"][-1] / "cases/sah_rhuh_001/reference-evidence.json").read_text())
+    assert all(row["reason"] == "Localization or measurement QC did not pass."
+               for row in reference["proposals"].values())

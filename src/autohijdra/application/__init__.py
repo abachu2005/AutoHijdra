@@ -1,5 +1,6 @@
 """Application services for durable local cases."""
 
+from . import assets
 from .case_store import (
     CREATE_ONLY,
     CaseConflictError,
@@ -14,6 +15,7 @@ __all__ = [
     "CaseConflictError",
     "CaseStore",
     "LoadedCase",
+    "assets",
     "atomic_write_json",
     "to_plain_data",
 ]

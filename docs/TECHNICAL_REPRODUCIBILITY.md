@@ -1,8 +1,21 @@
-# Technical reproducibility — v0.1.1
+# Technical reproducibility — v0.1.1 and v0.2.0
 This release separates technical verification, public reference-mask workflow
 demonstrations, current CT component evaluation, and historical research outputs.
 None establishes independent clinical Hijdra accuracy, outcome prediction, or
 physician usability.
+
+This page is the maintainers' record of what the release evidence contains
+and how the release archives are built. To run the software, start with
+[QUICKSTART.md](QUICKSTART.md). To check or repeat the public-data numbers,
+see [PUBLIC_DATA_REPRODUCTION.md](PUBLIC_DATA_REPRODUCTION.md). The
+limitations of the software and of this evidence are in
+[LIMITATIONS.md](LIMITATIONS.md).
+
+The section "Terminal evidence accounting — 2026-12-03" is the record of
+release 0.1.1 and is unchanged. The section after it lists the evidence of
+the v2 corrected rerun that accompanies release 0.2.0. The build and
+contract sections further down were written for the 0.1.1 archives; their
+commands name `v0.1.1` because that is the release they were run for.
 
 ## Terminal evidence accounting — 2026-12-03
 `research/reproducibility/public_freeze_terminal_summary_20261203.json` records
@@ -25,9 +38,82 @@ the stopped preliminary label-contract run separately.
 
 The separately preserved pixel-free terminal archive has SHA-256
 `501e5265699d5a3e3df8ceb84c376f4a098feeb8dbe7440cd445d1b892b34f4c`.
-It is evidence, not a patient-image or model-weight distribution. Final source
-and software-evidence archives are built only from the finalized source and its
-fresh passed verification; publication URLs stay unavailable until actual upload.
+It is evidence, not a patient-image or model-weight distribution, and it is not
+part of the public repository; the path-free per-case summary named above is.
+Final source and software-evidence archives are built only from the finalized
+source and its fresh passed verification. For 0.1.1 they are the release
+assets `AutoHijdra-source.zip` and `AutoHijdra-technical-evidence.zip`, listed
+with their checksums in `SHA256SUMS.txt` on the v0.1.1 release page of the
+`abachu2005/AutoHijdra` repository on GitHub.
+
+## v2 corrected rerun evidence — 2026-12-04
+Release 0.2.0 is accompanied by a rerun of the same three cohorts, with the
+same case lists, by the corrected source (the v2 corrected rerun; protocol
+`research/protocols/public_ct_v2_corrected_rerun.md`). It is post-correction
+evidence on cohorts that were used to find the defects, not an untouched
+test and not clinical validation. No expert regional Hijdra grades exist for
+these cohorts. The cohorts are never pooled, and failures and refusals stay
+in every denominator. The results are in
+[VALIDATION_REPORT.md](VALIDATION_REPORT.md#v2-corrected-rerun-of-the-public-cohorts-2026-12-04).
+
+The pixel-free evidence is five files in `research/reproducibility/v2/`:
+
+| File | SHA-256 | Contents |
+| --- | --- | --- |
+| `public_ct_v2_summary.json` | `ed7eb3e93710e9a213255d244bb5f01082dfc58798ffea9e608851256522debe` | Per-cohort results of the v2 corrected rerun: denominators, completions and failure reasons, overlap metrics, class confusion (BHSD), geometry, run time, registration measurements, region availability, ventricle refinement, and the comparison with the v0.1.1 run. Also the checksums of the protocol, the staged source archive and the results archive, and the claim boundaries. |
+| `public_ct_v2_transitions.json` | `e256fd7a595115cef0bb41afadd2507a4388ef437780e6cf7d7e96421339f678` | Every one of the 260 cases with its comparable state in the v0.1.1 run and in the v2 corrected rerun, the regressions found by the stated rule, the written reason for each accepted regression, and the checksums of the records and run specifications of both runs. |
+| `public_ct_v2_records.zip` | `4f3bd254d571147dfd98ebc700cd99cb023be2be55af4c0558a58647e1a13582` | One record per case of the v2 corrected rerun, in `bhsd-records.json` (109), `seg-cq500-records.json` (51) and `rio-hortega-records.json` (100 localization records and 100 estimate records). Each record holds status, metrics, header facts, the registration record and per-region results. No image, mask or prediction. The worker's directories are written as `<run>/` and `<worker>/`. |
+| `public_ct_v2_release_record.json` | `938e8962f41980f1179d4b22fcbba6716cbe3c28f6f259a2c57c41e46b0106a4` | Case accounting of the rerun for the release evidence archive: per cohort and in total, how many cases were attempted, completed and failed, with the checksums of the three files above. The counts say which cases reached a terminal state; they are not accuracy, and the total is a sum of case counts, not a pooled metric. |
+| `registration_development_summary.json` | `410df205166c094dbd85c41e9b3c2facd0e8999fe1cb21ee7be225eefb2935f7` | Development evidence on the registration, gathered on the same cohorts before the protocol was written: a replay of the 0.1.1 registration judged by the 0.2.0 plausibility bounds, repeatability with one and four threads, scale against gantry tilt, the accepted cases with the weakest independent support, and ventricle refinement. It is not part of the v2 corrected rerun, it is not produced by `build_v2_evidence`, and it was made with a development revision of the registration source (identified in the file), not with the released file. |
+
+The first four files are written by `research/tools/build_v2_evidence.py`
+from the worker's results archive. All five are in the public source archive
+and in the technical-evidence archive of release 0.2.0, byte for byte; the
+builder parses every record inside `public_ct_v2_records.zip` and refuses
+to publish it if any contains machine-specific text. The summary can be rebuilt from the
+records, and the transitions recounted, without any data; the commands and
+the list of inputs that are not public are in
+[PUBLIC_DATA_REPRODUCTION.md](PUBLIC_DATA_REPRODUCTION.md#check-the-published-numbers-without-any-data).
+
+The declarations that were fixed before the rerun are in
+`research/protocols/public_ct_v2/`:
+
+| File | SHA-256 | Contents |
+| --- | --- | --- |
+| `accepted_regressions.json` | `3af08cca9c52880bc9f957080df836f7b73e643aaecc14d7a099665624a385ec` | The seven BHSD cases whose change from the v0.1.1 run is a stated refusal, each with its measurement |
+| `case_header_policies.json` | `5e7280204f556a44733db6ae5a95878f8e779bc02879af99a47df940155b4bb4` | The three BHSD scans read under a declared `qform` policy, with the rationale |
+| `flag_cases.json` | `d06ca411eca1fb0eef41bdd832370edf320a6863070a36d9c80278674c3d2dc0` | Descriptive flags: three model demonstration scans and the three scans with a declared header policy |
+
+Identity of the rerun, as recorded in the summary:
+
+- Protocol, SHA-256 as frozen with the run:
+  `b4d086a11861ed76070bb8f8a5878177c6a7abaffa629d7e5b2c5182a0bc05a5`. The
+  protocol contains one local path of the evaluation machine. The
+  publication builder replaces that path, so a copy of the protocol that has
+  passed through the builder differs from the frozen file in that one line
+  and has the SHA-256
+  `64ddef1459ab5c4e4b6bd18f7cf4bcfd79d4847b5e47523ff208de34d4ffd702`.
+- Source archive staged for the run, SHA-256
+  `18ea2e37179eaf7fa9d231759f1546067733a1cfe29918439c6f1e568154bbc5`. The run
+  specification pins the SHA-256 of every source file it depends on, of the
+  model files and of the atlas files, and the runner refuses to start if
+  any differs; the combined source checksum in the summary is
+  `040e2984cd0de736e63351efcd7734f21004e2cd5f45cfc7e5c9e548cbfeecc4` and the
+  combined model checksum
+  `277a1a5096a56bc368a67ab51caba716c0f03d34bcbf17fb4ae14b82c48aecaf`.
+- Results archive, SHA-256
+  `cb99caf29b7a54809c0998c91a0f69875f54a1ee72d9e8c020d7a67ded336da2`. It is
+  pixel-free but holds the evaluation machine's paths, and it is not part of
+  the public repository.
+- Version strings: estimator `hybrid-estimated-hijdra-research-v2` (in the
+  summary and the records), localization method
+  `registered-derived-atlas-patient-refined-v3` and strict scorer
+  `source-linked-hijdra-v2` (in the source and in the Río Hortega records).
+- Packages recorded for the BHSD and Seg-CQ500 runs: SimpleITK 2.5.6,
+  nibabel 5.4.2, numpy 2.4.6, pydantic 2.13.5, scipy 1.17.1.
+- Compute: a 16-vCPU cloud CPU worker, no GPU.
+
+The files of the v0.1.1 run are not edited by any of this.
 
 ## Deterministic, complete 14-label fixture
 Run from the repository root in the project's Python 3.11+ environment:
@@ -37,6 +123,16 @@ python -m research.tools.technical_demo synthetic --output demo-synthetic
 python -m research.tools.technical_demo verify-synthetic demo-synthetic/synthetic_demo.json
 python -m pytest research/tests/test_technical_evidence.py
 ```
+
+In the current source tree the same code is also reachable from an installed
+package, without a checkout: `autohijdra demo synthetic --output demo-synthetic`
+and `autohijdra demo verify demo-synthetic/synthetic_demo.json`. That command
+writes the same files with the same checksums, plus `example_grades.json` and
+a `stand-in-atlas` folder for the walkthrough in [QUICKSTART.md](QUICKSTART.md).
+
+The output directory must not exist yet. The NIfTI files it receives are
+ignored by git; `synthetic_demo.json` is not, so delete the directory or write
+it outside the checkout, as [QUICKSTART.md](QUICKSTART.md) does.
 
 The demo creates synthetic CT, reference blood mask and all 14 exclusive region
 labels on a fixed 14 × 4 × 5 grid. Each region has 20 territory voxels. Blood counts
@@ -63,9 +159,12 @@ python -m research.tools.technical_demo public-rio \
   --cache public-data-cache --output demo-rio
 ```
 
+This command downloads the complete Río Hortega archive and needs a RAR
+reader; it was not run when this page was last checked on 2026-12-03.
+
 The one-case files are selected **after downloading the full upstream archive**.
 No one-case endpoint is assumed. The demo obtains current
-[Zenodo 8228847 metadata](http[local-path] checks the record ID,
+[Zenodo 8228847 metadata](https://zenodo.org/records/8228847), checks the record ID,
 archive name, accepted CC BY 4.0 license, published size and valid upstream
 MD5/SHA-256 checksum, and preserves exact upstream metadata plus original archive.
 Missing/uncertain license or checksum stops the operation; no value is fabricated
@@ -208,6 +307,42 @@ Staged extraction validates before writing and does not use unchecked extract-al
 Publication, current public evaluation, final verification, download orchestration,
 and release hosting are parent-owned steps. No release archive should be described
 as complete before those actual current-run records are ready.
+
+## How release 0.2.0 is built and published
+
+Release 0.2.0 is assembled by `.github/workflows/release-build.yml` when the
+tag `v0.2.0` is pushed; no asset is uploaded by hand. The workflow
+
+1. installs the wheel into a clean environment and runs the public test
+   profile (`verify_assisted_workflow.py --profile public --clean-package`),
+2. builds and validates the source archive and the technical-evidence
+   archive from the tagged commit, with
+   `research/reproducibility/v2/public_ct_v2_release_record.json` as the
+   current public evaluation,
+3. builds the macOS, Windows and Linux installers and, on each, checks the
+   bundled licence notices, starts the desktop offscreen and runs the
+   synthetic demo through the application's command line,
+4. requires a successful run of the six-environment test matrix
+   (`test.yml`) and of the installed-wheel walkthrough (`quickstart.yml`) on
+   the same commit,
+5. writes `version.json`, `publication-attestation.json` (commit, run
+   links, and the SHA-256 and size of every asset) and `SHA256SUMS.txt`,
+   uploads everything to a draft release, compares the digest of every
+   uploaded asset with the checksum list, and only then publishes.
+
+Started by hand on a branch, the same workflow does steps 1 to 3 and
+publishes nothing; that is how it was rehearsed before the tag.
+
+The 0.2.0 evidence archive is built from the public repository. The private
+caches of the historical Swin and estimator records are not there, so the
+archive lists those records as absent; their redacted derivatives remain in
+the 0.1.1 evidence archive, which is unchanged.
+
+A maintainer's checkout can hold `infra/private-identifiers.txt`, a list of
+names (storage accounts and the like) that must not be published. The
+builder replaces a listed name in Markdown and refuses to write an archive
+in which any other file contains one. The list itself is never published,
+so a checkout of the public repository checks nothing.
 
 ## Release availability and external attestation
 A source/evidence release can be published independently of native installers.

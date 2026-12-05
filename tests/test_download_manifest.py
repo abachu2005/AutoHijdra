@@ -18,12 +18,14 @@ spec.loader.exec_module(updater)
 sync_spec = util.spec_from_file_location("download_sync", ROOT / "packaging/sync_version.py")
 sync = util.module_from_spec(sync_spec)
 sync_spec.loader.exec_module(sync)
-URL = "https://github.com/example/autohijdra/releases/tag/v0.1.1"
+# The release under test is the one the evidence builder attests.
+VERSION = evidence.RELEASE.removeprefix("v")
+URL = f"https://github.com/example/autohijdra/releases/tag/v{VERSION}"
 
 
 def manifest_path(tmp_path):
     path = tmp_path / "version.json"
-    path.write_text(json.dumps(sync._expected_download("0.1.1")))
+    path.write_text(json.dumps(sync._expected_download(VERSION)))
     return path
 
 
@@ -65,8 +67,8 @@ def test_missing_invalid_installer_does_not_mutate(tmp_path, invalid):
 
 @pytest.mark.parametrize("url", [
     URL + "?token=secret", URL + "#fragment", URL.replace("https:", "http:"),
-    URL.replace("github.com", "github.com.evil"), URL.replace("v0.1.1", "v0.1.0"),
-    "https://github.com/releases/tag/v0.1.1",
+    URL.replace("github.com", "github.com.evil"), URL.replace(f"v{VERSION}", "v0.0.9"),
+    f"https://github.com/releases/tag/v{VERSION}",
 ])
 def test_release_url_rejected_without_mutation(tmp_path, url):
     path = manifest_path(tmp_path)
@@ -82,9 +84,10 @@ def test_real_source_evidence_availability_and_partial_rejection(tmp_path, monke
     demo = tmp_path / "demo"
     technical_demo.synthetic_demo(demo)
     verification = tmp_path / "verification.json"
-    verification.write_text(json.dumps({"release": "v0.1.1", "historical": False, "status": "passed"}))
+    verification.write_text(json.dumps(
+        {"release": evidence.RELEASE, "historical": False, "status": "passed"}))
     evaluation = tmp_path / "evaluation.json"
-    current = {"release": "v0.1.1", "historical": False, "status": "completed",
+    current = {"release": evidence.RELEASE, "historical": False, "status": "completed",
                "attempted": 1, "completed": 1, "failed": 0, "independent_validation": False}
     evaluation.write_text(json.dumps(current))
     archive = tmp_path / "AutoHijdra-technical-evidence.zip"
@@ -96,9 +99,9 @@ def test_real_source_evidence_availability_and_partial_rejection(tmp_path, monke
     assert set(result["release_assets"]) == {"source", "evidence"}
     assert result["release_assets"]["evidence"]["sha256"] == evidence.sha256(archive)
     monkeypatch.setattr(sync, "_current", lambda: {
-        "package": "0.1.1", "pyproject": "0.1.1", "citation": "0.1.1",
-        "inno": "0.1.1", "download": result})
-    monkeypatch.setattr(sync, "read_version", lambda: "0.1.1")
+        "package": VERSION, "pyproject": VERSION, "citation": VERSION,
+        "inno": VERSION, "download": result})
+    monkeypatch.setattr(sync, "read_version", lambda: VERSION)
     assert sync.main(["--check"]) == 0
     before = path.read_bytes()
     archive.unlink()
@@ -129,7 +132,7 @@ SCRIPT
 setImmediate(() => console.log(JSON.stringify(elements)));
 """
     for downloads in ({}, {"macos": {**entry, "url": "https://evil.example/binary"}}):
-        data = {"version": "0.1.1", "status": "published", "release_url": URL,
+        data = {"version": VERSION, "status": "published", "release_url": URL,
                 "release_assets": {"source": entry}, "downloads": downloads,
                 "files": {"macos": "FALSE-INSTALLER"}}
         process = subprocess.run([node, "-e", harness.replace("DATA", json.dumps(data))

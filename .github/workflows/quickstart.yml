@@ -1,0 +1,98 @@
+name: quickstart
+
+# Builds the wheel, installs it into a fresh environment with no extras, and
+# runs the documented synthetic walkthrough (docs/QUICKSTART.md) headlessly:
+# demo -> import -> review/correct -> finalize -> export.
+# No patient data, model, atlas download or network access is involved after
+# the dependencies are installed.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quickstart:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build the wheel
+        run: python -m pip wheel --no-deps --wheel-dir wheelhouse .
+
+      - name: Install the wheel into a fresh environment
+        run: |
+          python -m venv quickstart-env
+          if [ -d quickstart-env/Scripts ]; then bin="$PWD/quickstart-env/Scripts"; else bin="$PWD/quickstart-env/bin"; fi
+          "$bin/python" -m pip install --disable-pip-version-check wheelhouse/autohijdra-*.whl
+          echo "$bin" >> "$GITHUB_PATH"
+
+      - name: The installed package is the wheel, not the checkout
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -c "import autohijdra, pathlib; assert 'site-packages' in pathlib.Path(autohijdra.__file__).as_posix(), autohijdra.__file__"
+          autohijdra --version
+          autohijdra doctor
+          autohijdra models
+
+      - name: Synthetic demo
+        working-directory: ${{ runner.temp }}
+        run: |
+          autohijdra demo synthetic --output quickstart/demo
+          autohijdra demo verify quickstart/demo/synthetic_demo.json
+          autohijdra atlas verify quickstart/demo/stand-in-atlas
+
+      - name: Import the CT and the blood mask
+        working-directory: ${{ runner.temp }}
+        run: |
+          autohijdra imported-mask quickstart/demo/SYNTHETIC_ct.nii.gz quickstart/demo/SYNTHETIC_blood.nii.gz \
+            --atlas-directory quickstart/demo/stand-in-atlas --case-id demo-001 --output quickstart/cases
+          autohijdra inspect quickstart/cases/demo-001.json
+
+      - name: Review and correct
+        working-directory: ${{ runner.temp }}
+        run: |
+          autohijdra grade quickstart/cases/demo-001.json --accept-all --reviewer reviewer-01
+          autohijdra grade quickstart/cases/demo-001.json --grades-file quickstart/demo/example_grades.json
+          autohijdra grade quickstart/cases/demo-001.json --set left_ambient_cistern=3 --note "left_ambient_cistern=example correction"
+
+      - name: Finalize and export
+        working-directory: ${{ runner.temp }}
+        run: |
+          autohijdra finalize quickstart/cases/demo-001.json
+          autohijdra export quickstart/cases/demo-001.json --revision latest --output quickstart/export
+
+      - name: Check the exported bundle
+        working-directory: ${{ runner.temp }}
+        run: |
+          python - <<'EOF'
+          import json
+          from pathlib import Path
+
+          from autohijdra.export import verify_bundle
+
+          bundle = Path("quickstart/export")
+          verify_bundle(bundle)
+          review = json.loads((bundle / "review.json").read_text(encoding="utf-8"))
+          manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
+          assert review["review_state"] == "finalized", review["review_state"]
+          assert review["reviewed_totals"] == {"cistern": 13, "ventricle": 6, "total": 19}, review["reviewed_totals"]
+          assert manifest["revision"]["revision_number"] == 1, manifest["revision"]
+          assert {"image_sha256", "mask_sha256"} <= set(manifest["input_hashes"]), manifest["input_hashes"]
+          for name in ("review.json", "review.csv", "review.html", "manifest.json"):
+              assert (bundle / name).is_file(), name
+          print("Quickstart bundle verified.")
+          EOF

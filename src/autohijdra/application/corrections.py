@@ -18,11 +18,20 @@ from autohijdra.anatomy import HIJDRA_LABELS
 from autohijdra.domain import Region
 from autohijdra.io import load_nifti, save_nifti
 from autohijdra.measurements import measure_regions
-from autohijdra.pipeline import file_sha256, verify_evidence_artifacts
+from autohijdra.pipeline import (
+    evidence_header_policy,
+    file_sha256,
+    region_unavailable_reason,
+    verify_evidence_artifacts,
+)
 from autohijdra.qc import localization_qc
 from autohijdra.review import ReviewSession, ReviewStatus
 from autohijdra.scoring import ProvisionalHijdraScorer
 from autohijdra.volume import Volume
+
+
+#: Largest |cosine| between two in-plane voxel axes still painted as a disk.
+PLANE_ORTHOGONALITY_ATOL = 1e-5
 
 
 class MaskEditor:
@@ -33,12 +42,23 @@ class MaskEditor:
         volume = Volume(np.asarray(data), affine)
         if not np.isfinite(data).all() or not np.isin(data, range(max_label + 1)).all():
             raise ValueError("mask contains invalid labels")
-        # A planar brush is only defined here for orthogonal voxel axes.
+        # A planar brush on the plane of constant voxel ``axis`` is a physical
+        # disk whenever the two in-plane voxel axes are orthogonal to each
+        # other. Gantry tilt shears only the stacking axis, so the acquired
+        # slices stay editable; a plane that is itself sheared is refused.
         axes = volume.affine[:3, :3]
         self.spacing = np.linalg.norm(axes, axis=0)
         directions = axes / self.spacing
-        if not np.allclose(directions.T @ directions, np.eye(3), atol=1e-5):
-            raise ValueError("sheared geometry is not supported for editing")
+        gram = directions.T @ directions
+        self.editable_axes = tuple(
+            axis for axis in range(3)
+            if abs(float(gram[tuple(i for i in range(3) if i != axis)])) <= PLANE_ORTHOGONALITY_ATOL
+        )
+        if not self.editable_axes:
+            raise ValueError(
+                "sheared geometry is not supported for editing: no voxel plane has "
+                "orthogonal in-plane axes"
+            )
         self.data = np.array(data, dtype=np.uint8, copy=True)
         self.affine = volume.affine.copy()
         self.max_label = max_label
@@ -50,6 +70,12 @@ class MaskEditor:
               radius_mm: float, label: int) -> int:
         if axis not in (0, 1, 2) or type(label) is not int or not 0 <= label <= self.max_label:
             raise ValueError("invalid plane or label")
+        if axis not in self.editable_axes:
+            raise ValueError(
+                f"the plane of constant voxel axis {axis} is sheared (its in-plane axes are "
+                "not orthogonal); paint on a plane with orthogonal axes, such as the "
+                f"acquired slices (editable axes: {list(self.editable_axes)})"
+            )
         if not np.isfinite(radius_mm) or radius_mm <= 0:
             raise ValueError("brush radius must be positive")
         point = np.asarray(center, dtype=float)
@@ -112,10 +138,12 @@ def apply_corrections(document: dict[str, Any], blood: Volume,
     result = deepcopy(document)
     evidence = result["evidence"]
     verify_evidence_artifacts(evidence)
-    image = load_nifti(Path(evidence["artifacts"]["image"]["path"]))
+    policy = evidence_header_policy(evidence)
+    image = load_nifti(Path(evidence["artifacts"]["image"]["path"]), header_policy=policy)
     image.validate_mask(blood)
     if not np.isin(blood.data, [0, 1]).all():
         raise ValueError("corrected blood must be binary")
+    regions_supplied = regions is not None
     if regions is not None:
         image.validate_mask(regions)
         if not np.isin(regions.data, range(15)).all():
@@ -123,7 +151,9 @@ def apply_corrections(document: dict[str, Any], blood: Volume,
         if "localization" not in evidence["artifacts"]:
             raise ValueError("cannot invent anatomical regions for a manual-only case")
     elif "localization" in evidence["artifacts"]:
-        regions = load_nifti(Path(evidence["artifacts"]["localization"]["path"]))
+        regions = load_nifti(
+            Path(evidence["artifacts"]["localization"]["path"]), header_policy=policy
+        )
         image.validate_mask(regions)
 
     destination = Path(output_directory) / f"correction-{uuid4().hex}"
@@ -144,17 +174,36 @@ def apply_corrections(document: dict[str, Any], blood: Volume,
     if regions is not None:
         measurements = measure_regions(blood.data.astype(bool), regions.data, image.affine)
         qc = localization_qc(regions.data)
+        # Registration-time availability (why a region is missing) still
+        # describes territories the reviewer did not edit.
+        recorded = (
+            {} if regions_supplied
+            else evidence.get("localization", {}).get("region_availability") or {}
+        )
+        region_qc: dict[str, dict[str, Any]] = {}
         for label, name in HIJDRA_LABELS.items():
+            # A region the reviewer left empty abstains alone, as in the pipeline.
+            valid = qc.case_passed and qc.region_valid.get(label, False)
+            reason = (
+                region_unavailable_reason(qc.region_reasons.get(label), recorded.get(name))
+                if qc.case_passed and not valid else None
+            )
+            region_qc[name] = {"valid": valid, "reason": reason}
             proposal = scorer.propose(
                 Region(name), territory_fraction=measurements.territory_fraction.get(label),
-                localization_valid=qc.passed, measurement_valid=measurements.conserved,
-                posterior_fraction=measurements.posterior_fraction.get(label))
+                localization_valid=valid, measurement_valid=measurements.conserved,
+                posterior_fraction=measurements.posterior_fraction.get(label),
+                unavailable_reason=reason)
             proposals[name] = proposal.grade
             details[name] = asdict(proposal)
         evidence["measurements"] = asdict(measurements)
         evidence["localization"] = {
             **evidence.get("localization", {}), "method": "reviewer_corrected_territories",
-            "provisional": True, "qc": [asdict(c) for c in qc.checks]}
+            "provisional": True, "qc": [asdict(c) for c in qc.checks],
+            "case_qc_passed": qc.case_passed, "region_qc": region_qc}
+        if regions_supplied:
+            # Registration-time availability no longer describes edited territories.
+            evidence["localization"].pop("region_availability", None)
     else:
         evidence.pop("measurements", None)
     # Corrections produce fresh strict proposals. Prior heuristic estimates

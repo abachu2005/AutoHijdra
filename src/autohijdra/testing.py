@@ -25,7 +25,10 @@ def write_synthetic_ct_series(
     series_uid: str | None = None,
     slices: int = 3,
     scout: bool = False,
+    slice_shift_mm: tuple[float, float] = (0.0, 0.0),
 ) -> str:
+    """Write an axial series; ``slice_shift_mm`` moves each successive slice
+    origin by a constant in-plane (x, y) vector, as gantry tilt does."""
     directory.mkdir(parents=True, exist_ok=True)
     uid = series_uid or generate_uid()
     study_uid = generate_uid()
@@ -46,7 +49,9 @@ def write_synthetic_ct_series(
         dataset.ImageType = ["ORIGINAL", "PRIMARY", "LOCALIZER" if scout else "AXIAL"]
         dataset.Rows = dataset.Columns = 4
         dataset.ImageOrientationPatient = [1, 0, 0, 0, 1, 0]
-        dataset.ImagePositionPatient = [0, 0, index * 2]
+        dataset.ImagePositionPatient = [
+            index * slice_shift_mm[0], index * slice_shift_mm[1], index * 2
+        ]
         dataset.PixelSpacing = [0.5, 0.5]
         dataset.SliceThickness = 2
         dataset.SamplesPerPixel = 1

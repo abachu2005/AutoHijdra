@@ -1,0 +1,29 @@
+name: Question or usage problem
+description: You are not sure how to do something, or the documentation is unclear or wrong.
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please check `docs/QUICKSTART.md`, `docs/USER_GUIDE.md` and `docs/TROUBLESHOOTING.md` first.
+
+        **Do not attach patient images, identifiers or exports from real cases.**
+        AutoHijdra is research software; questions about using it for patient care cannot be answered.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What you are trying to do
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What you tried
+      description: Commands and their output, or the page and section of the documentation you followed.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: AutoHijdra version
+      description: From `autohijdra doctor`.

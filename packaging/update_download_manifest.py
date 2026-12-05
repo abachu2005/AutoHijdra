@@ -43,7 +43,7 @@ def main(argv=None):
                         help="publish validated source/evidence availability without installer links")
     args = parser.parse_args(argv)
     url = urllib.parse.urlsplit(args.release_url)
-    manifest = json.loads(args.manifest.read_text())
+    manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
     parts = url.path.split("/")
     if (url.scheme != "https" or url.netloc != "github.com" or url.query or url.fragment
             or len(parts) != 6 or any(not part for part in parts[1:])

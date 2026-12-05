@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "autohijdra"
-version = "0.1.1"
-description = "Local-first foundations for automated Hijdra CT scoring"
+version = "0.2.0"
+description = "Research tool for assisted Hijdra scoring of subarachnoid haemorrhage on noncontrast head CT; not a medical device"
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.11"
@@ -24,6 +24,9 @@ autohijdra = "autohijdra.cli:app"
 
 [project.optional-dependencies]
 desktop = ["PySide6-Essentials>=6.8", "pyqtgraph"]
+# CT-only segmentation runs a local nnU-Net v2. The model weights are separate,
+# noncommercial-licensed files: see `autohijdra models fetch`.
+nnunet = ["nnunetv2>=2.5,<3", "torch>=2.1"]
 test = ["pytest", "openpyxl>=3.1"]
 research = ["openpyxl>=3.1", "python-docx>=1.1,<2"]
 

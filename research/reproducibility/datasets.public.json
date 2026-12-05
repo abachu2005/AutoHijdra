@@ -6,10 +6,12 @@
         "status": "open"
       },
       "cohort_metadata": {
+        "case_grouping_rule": null,
         "split_source": null,
         "training_overlap": "[redacted]",
         "volume_count": null
       },
+      "doi": "[redacted]",
       "files": [
         {
           "archive_format": "rar",
@@ -57,6 +59,7 @@
         "status": "open_noncommercial"
       },
       "cohort_metadata": {
+        "case_grouping_rule": "[redacted]",
         "official_test_volumes": 96,
         "official_train_test_first_id_overlap_observed": 0,
         "official_training_volumes": 96,
@@ -113,6 +116,25 @@
         "target": "SAH_IVH"
       },
       "license": "LicenseRef-BHSD-NCND",
+      "license_evidence": [
+        {
+          "checked_on": "2026-12-04",
+          "source": "[redacted]",
+          "statement": "[redacted]"
+        },
+        {
+          "checked_on": "2026-12-04",
+          "source": "https://github.com/White65534/BHSD/blob/2c134161a06edcf0edd98aae8addc5cb8af88aae/license.png",
+          "statement": "CC BY-NC-ND 4.0 deed shown as an image"
+        },
+        {
+          "checked_on": "2026-12-04",
+          "revision": "e4751a31843ad7667b4459eaf3fd9698e6793beb",
+          "source": "[redacted]",
+          "statement": "[redacted]"
+        }
+      ],
+      "license_reading_applied": "[redacted]",
       "license_source": "https://github.com/White65534/BHSD/blob/2c134161a06edcf0edd98aae8addc5cb8af88aae/README.md",
       "license_uncertainty": "[redacted]",
       "not_valid_for": [
@@ -121,6 +143,7 @@
         "independent clinical Hijdra-grade accuracy"
       ],
       "notes": "[redacted]",
+      "paper_doi": "[redacted]",
       "record_url": "https://github.com/White65534/BHSD",
       "source_revision": "2c134161a06edcf0edd98aae8addc5cb8af88aae",
       "title": "BHSD: 192 volumes with pixel-level multiclass hemorrhage annotations"
@@ -133,6 +156,7 @@
       },
       "cohort_metadata": {
         "all_volumes_ich_positive": true,
+        "case_grouping_rule": null,
         "split_source": null,
         "training_overlap": "[redacted]",
         "volume_count": 51
@@ -144,11 +168,20 @@
           "source": "https://zenodo.org/api/records/8063221"
         },
         {
+          "archived_source": "[redacted]",
           "component": "Underlying CQ500 images",
           "license": "[redacted]",
+          "paper_doi": "[redacted]",
+          "source": "[redacted]"
+        },
+        {
+          "component": "[redacted]",
+          "license": "MIT",
+          "note": "[redacted]",
           "source": "[redacted]"
         }
       ],
+      "doi": "[redacted]",
       "files": [
         {
           "archive_format": "zip",
@@ -182,6 +215,26 @@
         "uncertainty": "[redacted]"
       },
       "license": "CC-BY-4.0",
+      "license_evidence": [
+        {
+          "checked_on": "2026-12-04",
+          "kind": "archived copy of the primary source",
+          "source": "[redacted]",
+          "statement": "[redacted]"
+        },
+        {
+          "checked_on": "2026-12-04",
+          "kind": "archived copy of the primary source",
+          "source": "[redacted]",
+          "statement": "[redacted]"
+        },
+        {
+          "checked_on": "2026-12-03",
+          "source": "https://zenodo.org/api/records/8063221",
+          "statement": "Seg-CQ500 annotation record: cc-by-4.0"
+        }
+      ],
+      "license_reading_applied": "[redacted]",
       "license_source": "https://zenodo.org/api/records/8063221",
       "license_uncertainty": "[redacted]",
       "not_valid_for": [
@@ -190,7 +243,8 @@
         "healthy-case specificity",
         "clinical Hijdra-grade accuracy"
       ],
-      "notes": "Existing SAH_IVH benchmark contract must reject these binary references. No implicit remapping of ICH foreground to SAH. Image inclusion and archive layout uninspected.",
+      "notes": "[redacted]",
+      "paper_doi": "[redacted]",
       "record_url": "https://zenodo.org/records/8063221",
       "title": "Seg-CQ500: 51 CT volumes with binary intracranial hemorrhage masks"
     },
@@ -206,6 +260,7 @@
         "status": "blocked_access_and_use_terms"
       },
       "cohort_metadata": {
+        "case_grouping_rule": null,
         "closed_test_volumes": 70,
         "public_reference_count_verified": null,
         "training_overlap": "unknown",
@@ -260,6 +315,8 @@
     }
   ],
   "integrity_policy": "[redacted]",
+  "metadata_recheck": "[redacted]",
+  "metadata_rechecked_on": "2026-12-03",
   "schema_version": "2.0",
   "scope": "[redacted]",
   "verified_on": "2026-12-02"

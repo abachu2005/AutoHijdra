@@ -3,10 +3,12 @@
     {
       "backend": "nnunet-v2",
       "checkpoint_name": "3d_checkpoint_best.pth",
+      "companion_download_base": "https://raw.githubusercontent.com/claim-berlin/aSAH-multiclass-segmentation/269f4724fde89515eac8dbdac648925dc24bf492/nnUNET_results/Dataset001_SAH/nnUNetTrainer__nnUNetPlans__3d_fullres",
       "companion_sha256": {
         "dataset.json": "241d57d732768d655ab33101ac266edf5c3f5751e94d6f6c2d153cc18cd8dccf",
         "plans.json": "b388277d45709182a9d82cf3d4ac3ed34f1ade85db2383be62e534f976e118f2"
       },
+      "companion_sha256_checked_on": "2026-12-03",
       "companion_source": "https://github.com/claim-berlin/aSAH-multiclass-segmentation/tree/269f4724fde89515eac8dbdac648925dc24bf492/nnUNET_results/Dataset001_SAH/nnUNetTrainer__nnUNetPlans__3d_fullres",
       "configuration": "3d_fullres",
       "dataset": "001",
@@ -23,12 +25,24 @@
         "6": "subdural"
       },
       "license": "CC-BY-NC-4.0",
+      "other_upstream_files_sha256": {
+        "dataset_fingerprint.json": "989bbcf618ad4e913c165958c0f5a6ff5bff004d03c6c630f52cbe39a41d727e"
+      },
       "plans": "nnUNetPlans",
       "redistribution": false,
-      "sha256": "8ae5593ec4cca45a5797fa8c8bb6d2af09e8ee7b1b38c3b3dbe08a79cdbbf54c9b",
+      "results_directory": "Dataset001_SAH/nnUNetTrainer__nnUNetPlans__3d_fullres",
+      "sha256": "8ae5593ec4cca45a5797fa8c8bb6d2af09e8ee7b1b38c3dbe08a79cdbbf54c9b",
+      "sha256_provenance": "Not published upstream. This is the SHA-256 of the checkpoint used by this project: it is the model_sha256 of every record in research/reproducibility/paused_ct_only_failure.json and the checkpoint hash in the run configuration of the v0.1.1 public evaluation (bhsd-config-corrected.json in the terminal evidence archive, which is kept outside the public repository). It was not recomputed from a fresh download on 2026-12-03.",
       "size_bytes": 348785233,
       "status": "research-noncommercial",
-      "trainer": "nnUNetTrainer"
+      "support": "Configuration used for the v0.1.1 public evaluation. Checkpoint and companion checksums are pinned, so `autohijdra models fetch` and `autohijdra models verify` cover this entry.",
+      "trainer": "nnUNetTrainer",
+      "upstream_checksum": {
+        "algorithm": "md5",
+        "checked_on": "2026-12-03",
+        "source": "https://zenodo.org/api/records/12579491",
+        "value": "db9ca88a66c63214ab3f9d6958d42459"
+      }
     },
     {
       "backend": "nnunet-v2",
@@ -50,16 +64,49 @@
       "license": "CC-BY-NC-4.0",
       "plans": "nnUNetPlans",
       "redistribution": false,
+      "results_directory": "Dataset001_SAH/nnUNetTrainer__nnUNetPlans__2d",
+      "sha256": null,
+      "sha256_provenance": "No SHA-256 has been recorded for this checkpoint in any AutoHijdra evidence. Compute it yourself after checking the upstream MD5.",
+      "sha256_status": "unverified",
       "size_bytes": 371335937,
       "status": "research-noncommercial",
-      "trainer": "nnUNetTrainer"
+      "support": "Unsupported and untested. Listed for completeness; it has not been run through AutoHijdra and has no pinned SHA-256, so `autohijdra models fetch` refuses it and `autohijdra models verify` reports it as unpinned. To use it, pass the checkpoint SHA-256 and both companion checksums explicitly (`--model-sha256`, `--companion-sha256 plans.json=...`, `--companion-sha256 dataset.json=...`).",
+      "trainer": "nnUNetTrainer",
+      "upstream_checksum": {
+        "algorithm": "md5",
+        "checked_on": "2026-12-03",
+        "source": "https://zenodo.org/api/records/12579491",
+        "value": "f5e5ba4d0cf730f3c85d4310f50c4919"
+      },
+      "upstream_metadata_sha256_observed": {
+        "checked_on": "2026-12-03",
+        "dataset.json": "241d57d732768d655ab33101ac266edf5c3f5751e94d6f6c2d153cc18cd8dccf",
+        "note": "Observed at the pinned upstream commit for reference only. AutoHijdra does not pin companions for this entry.",
+        "plans.json": "094872516aa447ea02f5820b5c571d25686603cde8fdc7a5ff8365b84ff3387e"
+      },
+      "upstream_metadata_source": "https://github.com/claim-berlin/aSAH-multiclass-segmentation/tree/269f4724fde89515eac8dbdac648925dc24bf492/nnUNET_results/Dataset001_SAH/nnUNetTrainer__nnUNetPlans__2d"
     }
   ],
   "policy": {
-    "network_downloads": "explicit-only",
-    "note": "No weights are bundled. Downloads require an explicit install action and license acknowledgement.",
+    "network_downloads": "explicit-command-only",
+    "note": "No weights are bundled. Nothing is downloaded unless the researcher runs `autohijdra models fetch --accept-noncommercial-license`, which refuses to run without that flag, fetches only entries whose checkpoint and companion SHA-256 values are pinned here, and keeps a file only when its size, SHA-256 and upstream MD5 all match. Files obtained by hand are checked with `autohijdra models verify`. The command line and the desktop model profile verify the checkpoint SHA-256 before every run.",
     "require_license_acknowledgement": true,
     "require_sha256": true
   },
-  "schema_version": 1
+  "schema_version": 1,
+  "upstream": {
+    "code_repository": "https://github.com/claim-berlin/aSAH-multiclass-segmentation",
+    "code_revision": "269f4724fde89515eac8dbdac648925dc24bf492",
+    "doi": "10.5281/zenodo.12579491",
+    "license": "CC-BY-NC-4.0",
+    "license_source": "https://zenodo.org/api/records/12579491",
+    "note": "The Zenodo record publishes MD5 checksums only. AutoHijdra never bundles these files. `autohijdra models fetch --accept-noncommercial-license` downloads the pinned files from the locations recorded here and verifies them; `autohijdra models verify` checks files obtained by hand. See docs/MODEL_AND_ATLAS_SETUP.md.",
+    "publisher": "Charite Lab for Artificial Intelligence in Medicine (CLAIM)",
+    "record": "https://zenodo.org/records/12579491",
+    "record_published": "2024-06-28",
+    "record_version": "1.0",
+    "related_preprint_doi": "10.1101/2024.06.24.24309431",
+    "title": "Models for Deep Learning-based Multiclass Segmentation in Aneurysmal Subarachnoid Hemorrhage"
+  },
+  "verified_on": "2026-12-03"
 }

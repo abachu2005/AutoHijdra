@@ -63,7 +63,7 @@ def main():
     if args.receipt.exists():
         parser.error("receipt exists; inspect the prior deposition before any retry")
     try:
-        metadata = validate_metadata(json.loads(args.metadata.read_text()))
+        metadata = validate_metadata(json.loads(args.metadata.read_text(encoding="utf-8")))
     except (ValueError, OSError) as error:
         parser.error(str(error))
     assets = args.asset

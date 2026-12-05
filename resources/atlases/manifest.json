@@ -2,6 +2,8 @@
   "atlases": [
     {
       "id": "normalized-territories-v1",
+      "license": "Apache-2.0",
+      "note": "Generated in code (ProvisionalNormalizedAtlas) from normalized coordinates for tests and integration; contains no third-party data and is not an anatomical atlas.",
       "redistributable": true,
       "regions": 14,
       "status": "provisional-test-and-review-only",
@@ -12,9 +14,19 @@
       "does_not_provide": [
         "Hijdra cisternal or fissural labels"
       ],
+      "files_used": {
+        "template/2mm/csf_2mm.nii.gz": "53f7ec41269f351b41933d140e24f244e882bc284b649ada9bfbae31e5af3151",
+        "template/2mm/lateral_ventricles_2mm.nii.gz": "34b1fb1a068e024eddd59d0bc4a66e32b426211d6458cf1d641ae618281afdda",
+        "template/2mm/structures_2mm.nii.gz": "fe8bf46fa926e0ce5337c4ef8810f2bdcdde04507a168250d2e4cc4394520cea",
+        "template/2mm/template_2mm.nii.gz": "6fe77e2396d112bc1408fae4f5b2a9dd3e345841652dfbbd09abb50cd2202fbc",
+        "template/structure_labels.csv": "864231bd5da889950e35865386dc83f2552ba9884c8cb16afc86e3d7281b959d"
+      },
+      "files_used_note": "SHA-256 of each file at the pinned revision, checked on 2026-12-03. These equal the hashes enforced by the builder (src/autohijdra/application/atlas_builder.py).",
       "id": "muschelli-high-resolution-ct-template",
       "license": "CC-BY-NC-SA-4.0",
-      "license_source": "https://github.com/muschellij2/high_res_ct_template",
+      "license_checked_on": "2026-12-03",
+      "license_evidence": "The upstream README at the pinned revision carries CC BY-NC-SA 4.0 badges and states that the template is built from the CQ500 dataset, which is licensed CC BY-NC-SA 4.0, 'and thus so is this template'. The repository has no LICENSE file, so the GitHub licence field is empty; the README statement is the only upstream licence declaration.",
+      "license_source": "https://github.com/muschellij2/high_res_ct_template/blob/135392e7782eb87b923c054ada1c50f97034e431/README.md",
       "provides": [
         "CT intensity template",
         "CSF segmentation",
@@ -22,23 +34,38 @@
         "third and fourth ventricle labels",
         "coarse structural landmarks"
       ],
+      "publication_doi": "10.1007/978-3-030-50153-2_27",
+      "redistributed_by_autohijdra": false,
       "source": "https://github.com/muschellij2/high_res_ct_template",
-      "status": "permitted-research-scaffold",
+      "source_revision": "135392e7782eb87b923c054ada1c50f97034e431",
+      "source_revision_date": "2024-09-25",
+      "status": "permitted-noncommercial-research-scaffold",
       "type": "external-structural-scaffold"
     },
     {
-      "builder": "research/tools/build_hijdra_atlas.py",
+      "build_instructions": "docs/MODEL_AND_ATLAS_SETUP.md",
+      "builder": "autohijdra atlas build (src/autohijdra/application/atlas_builder.py; research/tools/build_hijdra_atlas.py wraps the same code)",
       "bundled": false,
+      "distribution": "Not distributed in the repository, release archives or installers. Each researcher builds it locally from the upstream files with the builder.",
+      "expected_output_note": "Hashes of a local build on macOS (Python 3.11) on 2026-12-03. They equal the atlas file hashes recorded in the v0.1.1 public evaluation run specification, which was produced on Linux.",
+      "expected_output_sha256": {
+        "hijdra_regions_2mm.nii.gz": "bb376c755c016e289cbbba91dfa9b885b2f61f3e6432246c6783240d8e441391",
+        "manifest.json": "268ac00ccc56fa2fcec08189e3cfc02d7e6c61200208b8a34d2303b91489dc10",
+        "template_2mm.nii.gz": "6fe77e2396d112bc1408fae4f5b2a9dd3e345841652dfbbd09abb50cd2202fbc"
+      },
       "id": "autohijdra-muschelli-derived-v1",
       "license": "CC-BY-NC-SA-4.0",
+      "license_note": "The derived labels are an adaptation of the CC BY-NC-SA 4.0 template, so they inherit its NonCommercial and ShareAlike terms. They are not Apache-2.0.",
       "note": "Deterministic labels derived from published CSF and named structures; not published or independently validated Hijdra anatomy.",
+      "redistributed_by_autohijdra": false,
       "regions": 14,
       "source_atlas": "muschelli-high-resolution-ct-template",
       "status": "qualified-anatomical-review-pending",
       "type": "project-derived-hijdra-search-compartments"
     }
   ],
-  "note": "A permitted structural scaffold and reproducible derived labels are available for research integration. No independently anatomically validated Hijdra atlas is bundled.",
+  "note": "No anatomy atlas is bundled. The external template is CC BY-NC-SA 4.0 (noncommercial, share-alike); the derived fourteen-region labels are built locally and carry the same terms. No independently anatomically validated Hijdra atlas exists in this project.",
   "schema_version": 1,
-  "status": "provisional"
+  "status": "provisional",
+  "verified_on": "2026-12-03"
 }

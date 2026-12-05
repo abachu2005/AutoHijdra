@@ -65,10 +65,12 @@ def scorer_stub(monkeypatch):
     """Test the integration contract independently of the concurrent scorer."""
     calls = []
 
-    def estimate_case(image, blood, territories, strict_proposals, *, localization_valid, config=None):
+    def estimate_case(image, blood, territories, strict_proposals, *, localization_valid,
+                      region_valid=None, region_reasons=None, config=None):
         calls.append({
             "image": image, "blood": blood, "territories": territories,
             "strict": deepcopy(strict_proposals), "localization_valid": localization_valid,
+            "region_valid": region_valid, "region_reasons": region_reasons,
         })
         grade = (config or {}).get("grade", 2)
         return {

@@ -64,5 +64,5 @@ if __name__ == "__main__":
     parser.add_argument("--current", type=Path, required=True)
     parser.add_argument("--profile", choices=("full", "public"), default="full")
     args = parser.parse_args()
-    print(json.dumps(check(json.loads(args.golden.read_text()), json.loads(args.current.read_text()),
+    print(json.dumps(check(json.loads(args.golden.read_text(encoding="utf-8")), json.loads(args.current.read_text(encoding="utf-8")),
                            args.profile), indent=2))

@@ -1,0 +1,17 @@
+{
+  "bhsd": {
+    "ID_727c946e_ID_e1fd84171a": {
+      "header_policy": "qform",
+      "rationale": "qform is orthogonal and agrees with the header voxel sizes (pixdim); the sform implies different voxel spacings; the dataset's reference mask for this scan is stored with a qform only, so qform puts image and annotation on the grid the annotation was released on"
+    },
+    "ID_88dbe13f_ID_01c5078fbf": {
+      "header_policy": "qform",
+      "rationale": "qform is orthogonal and agrees with the header voxel sizes (pixdim); the sform implies different voxel spacings; the dataset's reference mask for this scan is stored with a qform only, so qform puts image and annotation on the grid the annotation was released on"
+    },
+    "ID_cb4c887c_ID_ec2a4643f3": {
+      "header_policy": "qform",
+      "rationale": "qform is orthogonal and agrees with the header voxel sizes (pixdim); the sform implies different voxel spacings; the dataset's reference mask for this scan is stored with a qform only, so qform puts image and annotation on the grid the annotation was released on"
+    }
+  },
+  "seg-cq500": {}
+}
