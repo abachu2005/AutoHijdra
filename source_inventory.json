@@ -213,7 +213,7 @@
   "tests/test_cli.py": "6808a8257847a8e23d0924a5e43d05f4d2b4403db3578d2db436dd1af99ae646",
   "tests/test_core_pipeline_synthetic.py": "7f8960564127f930cd9803842126d30e9e2ae89dce820e7047d7debe0cf78fb0",
   "tests/test_ct_intensity_qc.py": "48e63129509054cac63065de7bdf81694e4e549b8a2ad2d2c8cc4587161c3ebf",
-  "tests/test_desktop_gui.py": "282a5363f2f3f3a0c720ae3bf9b801a268180f6ad92d5cb4146b1421b709fb59",
+  "tests/test_desktop_gui.py": "564dbd98c578b2517f86ebc469917e115a13c94486fcd00691f4cec71322d433",
   "tests/test_distribution.py": "050d0942eb57f8b108ab1d0aaa75923c51a74ce34eedb90856d065d56723497c",
   "tests/test_domain.py": "06b75282a45f832cbaf715e918ce3e016e53c020bf19593336d4768dda11382f",
   "tests/test_download_manifest.py": "02bb5594106fac4ffdc211234f28338c6c95ff195f4a1ec141b9dac315211b8a",

@@ -6,6 +6,7 @@ import importlib.util
 import json
 import os
 import time
+from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -603,7 +604,6 @@ def test_missing_atlas_is_explained_in_a_dialog_not_only_the_status_bar(tmp_path
     other.close()
 
 
-@pytest.mark.skipif(os.name == "nt", reason="the stand-in executable is a POSIX script")
 def test_model_profile_expands_the_home_directory_in_the_executable(tmp_path, monkeypatch):
     _application, MainWindow = _gui()
     import hashlib
@@ -612,11 +612,14 @@ def test_model_profile_expands_the_home_directory_in_the_executable(tmp_path, mo
 
     _no_user_atlas(monkeypatch, tmp_path)
     home = tmp_path / "home"
-    executable = home / "envs/nnunet/bin/nnUNetv2_predict"
+    # The file is found, never run: Windows finds a command by its extension.
+    command = "nnUNetv2_predict.exe" if os.name == "nt" else "nnUNetv2_predict"
+    executable = home / "envs/nnunet/bin" / command
     executable.parent.mkdir(parents=True)
     executable.write_text("#!/bin/sh\n")
     executable.chmod(0o755)
     monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
     fold = home / "models/Dataset001_SAH/nnUNetTrainer__nnUNetPlans__3d_fullres/fold_0"
     fold.mkdir(parents=True)
     (fold / "custom.pth").write_bytes(b"synthetic checkpoint")
@@ -629,7 +632,7 @@ def test_model_profile_expands_the_home_directory_in_the_executable(tmp_path, mo
 
     profile = tmp_path / "profile.json"
     profile.write_text(json.dumps({
-        "executable": "~/envs/nnunet/bin/nnUNetv2_predict",
+        "executable": f"~/envs/nnunet/bin/{command}",
         "nnunet_results": "~/models", "checkpoint": "~/models/Dataset001_SAH/"
         "nnUNetTrainer__nnUNetPlans__3d_fullres/fold_0/custom.pth",
         "checkpoint_sha256": sha(fold / "custom.pth"),
@@ -647,7 +650,7 @@ def test_model_profile_expands_the_home_directory_in_the_executable(tmp_path, mo
     window = MainWindow()
     window.choose_model_profile()
     assert not errors, errors
-    assert window.model_backend.config.executable == str(executable)
+    assert Path(window.model_backend.config.executable) == executable
     assert window.model_backend.config.extra_args == ("-device", "cpu")
     assert window.atlas_directory == (home / "atlas").resolve()
     window.close()
