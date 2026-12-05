@@ -245,12 +245,12 @@
       "sha256": "1311a14c2bccba7f126bdcd118da4022c517c44b460121f287ae43f064aea812"
     },
     "research/golden/assisted_verification.json": {
-      "bytes": 3915,
-      "sha256": "a342c3cda87a6d79dfea43938793354aab004228e4e2a8bc7722dbb30621108d"
+      "bytes": 4814,
+      "sha256": "a87c8f00232f3f02e5f807e1aa6893ed8ad4e823f5b4b096a8743df8e4b1a9da"
     },
     "research/golden/source_manifest.json": {
-      "bytes": 17128,
-      "sha256": "37cee01ee1eedaf0259bd7bf0bb7e3ea39f728a88895bcc93d2320c55f7c9fac"
+      "bytes": 20336,
+      "sha256": "6839603855f40f88bffc02e6906644234ef2cb5e4531234f6b74d0d174ba8425"
     },
     "research/protocols/estimated_hijdra_replay_20261005.md": {
       "bytes": 2132,
@@ -634,7 +634,7 @@
     },
     "source_inventory.json": {
       "bytes": 25994,
-      "sha256": "9108d55eedb5975f7f49fb12243f9d77bd73d7fd49e72a669f8eec0b7644d4ac"
+      "sha256": "87c46be70d03f74320ec25c0a924d2482be9cd4efa7f75f74538d9f1b107552d"
     },
     "src/autohijdra/__init__.py": {
       "bytes": 401,
