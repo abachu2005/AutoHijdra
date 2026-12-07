@@ -321,7 +321,15 @@ def test_unknown_native_is_a_build_failure_not_a_review_gap(tmp_path, monkeypatc
 
 def test_native_os_exception_needs_system_path_and_is_documented(tmp_path, monkeypatch):
     from types import SimpleNamespace
+    from pathlib import Path, PurePosixPath
     collector = load_module("distribution_os_native", "packaging/collect_licenses.py")
+    class ResolvedSystemPath(PurePosixPath):
+        def resolve(self):
+            return self
+
+    # Simulate the target OS path semantics as well as its platform name.
+    monkeypatch.setattr(collector, "Path", lambda value: (
+        ResolvedSystemPath(value) if str(value).startswith("/usr/lib/") else Path(value)))
     monkeypatch.setattr(collector.sys, "platform", "darwin")
     name, _, text, sources, exceptions = collector._native_system_attribution(
         "/usr/lib/libSystem.B.dylib", "libSystem.B.dylib", collector.UpstreamNotices())

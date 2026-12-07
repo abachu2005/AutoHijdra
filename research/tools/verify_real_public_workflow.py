@@ -540,6 +540,16 @@ def rio_reference(root: Path, report: Path) -> dict:
     return result
 
 
+def review_cohort_case(cohort: str, run: Path, root: Path) -> dict:
+    """Exercise the fixed first prepared case in each inference cohort."""
+    cases = json.loads((run / f"{cohort}-manifest.json").read_text())["cases"]
+    item = cases[0]
+    return review_real_mask(Path(item["image"]), Path(item["reference"]),
+                            root / "reviews" / cohort,
+                            header_policy=item.get("header_policy", "auto"),
+                            atlas=root / "atlas")
+
+
 def source_hashes() -> dict:
     missing = [name for name in REQUIRED_PUBLIC_MEMBERS if not (SOURCE / name).is_file()]
     if missing:
@@ -624,15 +634,7 @@ def main(argv: list[str] | None = None) -> int:
                     root, "resume-" + args.cohort, commands)
             if sha(run / actual["directory"] / "records.json") != record_hash:
                 raise ValueError("terminal records changed during resume")
-            demo = None
-            if args.cohort == "bhsd":
-                cases = json.loads((run / "bhsd-manifest.json").read_text())["cases"]
-                # First fixed eligible case; do not choose by prediction/score.
-                item = cases[0]
-                demo = review_real_mask(Path(item["image"]), Path(item["reference"]),
-                                        root / "reviews/bhsd",
-                                        header_policy=item.get("header_policy", "auto"),
-                                        atlas=root / "atlas")
+            demo = review_cohort_case(args.cohort, run, root)
             result.update(assets=assets, acquisition=acquired, comparison_status=comparison["status"],
                           terminal_records_sha256=record_hash, resume_verified=True,
                           review_workflow=demo,

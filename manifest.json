@@ -501,8 +501,8 @@
       "sha256": "37bed2ae143c816364fc09e30e309f671e05641e6a78d62a20a320da69045dc2"
     },
     "research/tests/test_real_public_workflow.py": {
-      "bytes": 22688,
-      "sha256": "9f2142b723066400443d1ee2fddb1e215f033477916bdd32c075ac0565823976"
+      "bytes": 23583,
+      "sha256": "32055a3bc28e807c4184a1dc1d0bf6d5dd1a8ac9a966c146d1e527e939630a1e"
     },
     "research/tests/test_registration_timing_summary.py": {
       "bytes": 1675,
@@ -721,8 +721,8 @@
       "sha256": "9ee7d1648a2e094e21462f1af2dd20fa22ed38c41b0aec57c3ab0e8ab0e79baf"
     },
     "research/tools/verify_real_public_workflow.py": {
-      "bytes": 36157,
-      "sha256": "b9dd30773ba99d331d0446a2f108548270e42153ef6c06dab5f36096f38e0397"
+      "bytes": 36159,
+      "sha256": "c37a1c777e977e41b277c1de1fef24a46788a923884efb82083fd11312853d6d"
     },
     "research/tools/verify_swin_replication.py": {
       "bytes": 4350,
@@ -750,7 +750,7 @@
     },
     "source_inventory.json": {
       "bytes": 29882,
-      "sha256": "1472c685ad7a29759cb7ff487012fbc684a6d3484fe56358329ab48f46e68123"
+      "sha256": "9318654b8d0b7d13fd3ee1dbd4b294b1dbd69e78c034544e2b83bae707827ed1"
     },
     "src/autohijdra/__init__.py": {
       "bytes": 401,
@@ -989,8 +989,8 @@
       "sha256": "564dbd98c578b2517f86ebc469917e115a13c94486fcd00691f4cec71322d433"
     },
     "tests/test_distribution.py": {
-      "bytes": 31986,
-      "sha256": "bb3c3602602f1a56b2c006122be82773b7755b9e3d3f4c7dd1e917921fd090a2"
+      "bytes": 32351,
+      "sha256": "9a767ef975881303a911587ddb41c0c3876f30e4a3e187765779966df3556917"
     },
     "tests/test_domain.py": {
       "bytes": 938,

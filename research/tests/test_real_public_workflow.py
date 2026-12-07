@@ -22,6 +22,25 @@ class Response(io.BytesIO):
         self.headers = headers or {}
 
 
+@pytest.mark.parametrize("cohort", ["bhsd", "seg-cq500"])
+def test_each_inference_cohort_exercises_fixed_real_review(tmp_path, monkeypatch, cohort):
+    run = tmp_path / "run"
+    run.mkdir()
+    real.save(run / f"{cohort}-manifest.json", {"cases": [
+        {"image": "first.nii.gz", "reference": "first-mask.nii.gz", "header_policy": "sform"},
+        {"image": "second.nii.gz", "reference": "second-mask.nii.gz"},
+    ]})
+    calls = []
+    def review(*args, **kwargs):
+        calls.append((args, kwargs))
+        return {"status": "passed"}
+    monkeypatch.setattr(real, "review_real_mask", review)
+    assert real.review_cohort_case(cohort, run, tmp_path) == {"status": "passed"}
+    assert calls == [((Path("first.nii.gz"), Path("first-mask.nii.gz"),
+                       tmp_path / "reviews" / cohort),
+                      {"header_policy": "sform", "atlas": tmp_path / "atlas"})]
+
+
 def test_published_cpu_launcher_settings(tmp_path):
     model = real.model_description(tmp_path, 4)["model"]
     assert model["device"] == "cpu"
