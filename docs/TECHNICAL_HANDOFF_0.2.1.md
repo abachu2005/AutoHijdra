@@ -200,9 +200,11 @@ BHSD and Seg-CQ500 inference are still running; they are not counted complete.
 The [native installer preflight](https://github.com/abachu2005/AutoHijdra/actions/runs/47739860736)
 passed Linux AppImage, macOS DMG and Windows installer checks, plus their
 combined digest gate, at `8132f271`. The checks include offscreen launch,
-frozen executable synthetic review/export, read-only DMG mount and signature
+frozen executable synthetic demonstration and arithmetic verification, read-only DMG mount and signature
 integrity, Windows silent installation/uninstallation, and AppImage extraction.
-They are not human usability evidence. Attribution review gaps are being
+That preflight did not exercise a saved review and final export through the
+frozen executable; that additional verification remains unfinished.
+These checks are not human usability evidence. Attribution review gaps are being
 closed separately before final publication. The evidence-archive job correctly
 refused to proceed without the unfinished real-data accounting record; this
 preflight is not a successful release or evidence-archive publication.

@@ -158,13 +158,24 @@ def check(record: dict, root: Path, repository_url: str | None = None,
         else:
             detail = cohort.get("comparison", {})
             rows = detail.get("case_transitions", [])
+            review = report.get("review_workflow", {})
             if (detail.get("status") != "within_prespecified_tolerances"
                     or detail.get("denominator") != denominator or len(rows) != denominator
+                    or spec.get("scoring_tolerance") != 0
+                    or spec.get("scoring_comparison") !=
+                    "exact_estimated_grades_totals_and_strict_proposals"
                     or len({r.get("case_id") for r in rows}) != denominator
                     or any(r.get("accounting_changed") is not False
+                           or r.get("scoring_changed") is not False
+                           or r.get("scoring_differences") != []
                            or r.get("outside_dice_tolerance") is not False for r in rows)
+                    or review.get("status") != "passed"
+                    or cohort.get("review_workflow") != review
+                    or not all(review.get(key) is True for key in (
+                        "historical_revision_preserved", "correction_invalidated_review",
+                        "export_verified", "reopen_verified"))
                     or report.get("resume_verified") is not True):
-                raise ValueError(f"{name}: comparison or resume accounting mismatch")
+                raise ValueError(f"{name}: comparison, review or resume accounting mismatch")
         if reports is not None:
             folder = reports / f"public-real-data-{name}"
             actual = {p.name: sha(p) for p in folder.glob("*.json")}

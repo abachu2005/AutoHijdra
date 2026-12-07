@@ -43,6 +43,8 @@ def evidence(tmp_path):
         spec = {"schema_version": "real-public-workflow-v1", "cohort": name,
                 "denominator": denominator, "clinical_validation": False,
                 "source_files": files, "device": "cpu", "threads": 2,
+                "scoring_tolerance": 0,
+                "scoring_comparison": "exact_estimated_grades_totals_and_strict_proposals",
                 "extra_args": ["--disable_tta", "-npp", "1", "-nps", "1"]}
         write_json(folder / "verification-spec.json", spec)
         review = {"status": "passed", "historical_revision_preserved": True,
@@ -67,6 +69,7 @@ def evidence(tmp_path):
         } if name == "rio-reference" else {
             "status": "within_prespecified_tolerances", "denominator": denominator,
             "case_transitions": [{"case_id": str(i), "accounting_changed": False,
+                                 "scoring_changed": False, "scoring_differences": [],
                                  "outside_dice_tolerance": False} for i in range(denominator)],
         })
         write_json(folder / ("rio-reference.json" if name == "rio-reference"
@@ -107,6 +110,30 @@ def test_added_application_processing_fails(evidence):
     root, _, record = evidence
     (root / "src/autohijdra/new.py").write_text("new\n")
     with pytest.raises(ValueError, match="processing source"):
+        gate.check(record, root, REPO)
+
+
+@pytest.mark.parametrize("cohort", ["bhsd", "seg-cq500"])
+@pytest.mark.parametrize("field", [
+    "status", "historical_revision_preserved", "correction_invalidated_review",
+    "export_verified", "reopen_verified",
+])
+def test_gate_requires_completed_real_review(evidence, cohort, field):
+    root, _, record = evidence
+    del record["cohorts"][cohort]["verification_report"]["review_workflow"][field]
+    with pytest.raises(ValueError, match="review"):
+        gate.check(record, root, REPO)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("scoring_changed", True), ("scoring_changed", None),
+    ("scoring_differences", [{"field": "estimates.grades.1"}]),
+    ("scoring_differences", None),
+])
+def test_gate_refuses_missing_or_changed_score_checks(evidence, field, value):
+    root, _, record = evidence
+    record["cohorts"]["bhsd"]["comparison"]["case_transitions"][0][field] = value
+    with pytest.raises(ValueError, match="comparison"):
         gate.check(record, root, REPO)
 
 

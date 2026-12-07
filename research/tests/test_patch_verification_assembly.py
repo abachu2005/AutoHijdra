@@ -12,6 +12,8 @@ def reports(root):
         folder = root / f"public-real-data-{name}"
         folder.mkdir()
         spec = json.dumps({"cohort": name, "denominator": denominator,
+                           "scoring_tolerance": 0,
+                           "scoring_comparison": "exact_estimated_grades_totals_and_strict_proposals",
                            "clinical_validation": False}).encode()
         (folder / "verification-spec.json").write_bytes(spec)
         (folder / "verification.json").write_text(json.dumps({
@@ -19,6 +21,9 @@ def reports(root):
             "verification_spec_sha256": hashlib.sha256(spec).hexdigest(),
             "resume_verified": True,
             "runtime": {"python": "3.12", "system": "Linux"},
+            "review_workflow": {"status": "passed",
+                "historical_revision_preserved": True, "correction_invalidated_review": True,
+                "export_verified": True, "reopen_verified": True},
         }))
         detail = ({
             "denominator": denominator, "status": "passed",
@@ -33,6 +38,7 @@ def reports(root):
             "status": "within_prespecified_tolerances", "denominator": denominator,
             "case_transitions": [
                 {"case_id": str(i), "accounting_changed": False,
+                 "scoring_changed": False, "scoring_differences": [],
                  "outside_dice_tolerance": False} for i in range(denominator)],
         })
         (folder / ("rio-reference.json" if name == "rio-reference" else "comparison.json")).write_text(json.dumps(detail))
@@ -78,4 +84,19 @@ def test_assembly_refuses_changed_specification(tmp_path):
     path = tmp_path / "public-real-data-bhsd/verification-spec.json"
     path.write_text("{}")
     with pytest.raises(ValueError, match="specification identity"):
+        assemble(tmp_path)
+
+
+@pytest.mark.parametrize("cohort", ["bhsd", "seg-cq500"])
+@pytest.mark.parametrize("field", [
+    "status", "historical_revision_preserved", "correction_invalidated_review",
+    "export_verified", "reopen_verified",
+])
+def test_assembly_requires_real_inference_cohort_review(tmp_path, cohort, field):
+    reports(tmp_path)
+    path = tmp_path / f"public-real-data-{cohort}/verification.json"
+    payload = json.loads(path.read_text())
+    del payload["review_workflow"][field]
+    path.write_text(json.dumps(payload))
+    with pytest.raises(ValueError, match="review/export"):
         assemble(tmp_path)

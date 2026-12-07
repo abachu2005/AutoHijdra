@@ -87,6 +87,169 @@ def find_executable(app: Path) -> Path:
     raise FileNotFoundError(f"no AutoHijdra executable found under {app}")
 
 
+def _require(condition: bool, message: str) -> None:
+    if not condition:
+        raise ValueError(message)
+
+
+def verify_review_workflow(command: list[str], root: Path) -> None:
+    """Launch the packaged entry for every step of a synthetic review.
+
+    ``command`` is normally just the frozen executable. Tests may supply the
+    host interpreter plus the packaging entry, never an in-process CLI runner.
+    The fixture/stand-in atlas are synthetic, not anatomical validation.
+    """
+    env = {**os.environ, "QT_QPA_PLATFORM": "offscreen",
+           "AUTOHIJDRA_DEBUG": "0", "AUTOHIJDRA_NIFTI_HEADER_POLICY": "auto"}
+
+    def run(*arguments: str, expected: int = 0) -> None:
+        completed = subprocess.run(
+            [*command, *arguments], env=env, capture_output=True, text=True,
+            timeout=600, stdin=subprocess.DEVNULL,
+        )
+        _require(
+            completed.returncode == expected,
+            f"command {' '.join(arguments[:2])} exited with {completed.returncode} "
+            f"(expected {expected}): {completed.stderr or completed.stdout}",
+        )
+
+    def read(path: Path) -> dict:
+        result = json.loads(path.read_text(encoding="utf-8"))
+        _require(isinstance(result, dict), f"expected JSON object: {path.name}")
+        return result
+
+    def digest(path: Path) -> str:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+
+    def export(name: str, state: str, revision_number: int | None = None,
+               revision: str | None = None) -> dict:
+        directory = root / name
+        arguments = ["export", str(case), "--output", str(directory)]
+        if revision is not None:
+            arguments += ["--revision", revision]
+        run(*arguments)
+        manifest = read(directory / "manifest.json")
+        _require(set(manifest["artifacts"]) == {"review.json", "review.csv", "review.html"},
+                 "export must contain JSON, CSV and HTML")
+        for filename, checksum in manifest["artifacts"].items():
+            _require(digest(directory / filename) == checksum,
+                     f"export checksum mismatch: {filename}")
+        review = read(directory / "review.json")
+        _require(review["review_state"] == state, f"expected {state} export")
+        if revision_number is None:
+            _require(manifest["revision"] is None, "draft claims a finalized revision")
+        else:
+            _require(manifest["revision"]["revision_number"] == revision_number,
+                     "wrong exported revision number")
+            _require(review["data"]["revision"] == manifest["revision"],
+                     "export and manifest snapshots disagree")
+            _require(review["data"]["regions"] == manifest["revision"]["regions"],
+                     "export grades differ from immutable revision")
+        exported_text = "\n".join((directory / filename).read_text(encoding="utf-8")
+                                  for filename in (*manifest["artifacts"], "manifest.json"))
+        for private in (str(root), str(Path.home()), "private-smoke-note"):
+            _require(private not in exported_text, "private information leaked into export")
+        return review
+
+    demo = root / "demo"
+    case = root / "cases" / "frozen-review.json"
+    run("demo", "synthetic", "--output", str(demo))
+    run("demo", "verify", str(demo / "synthetic_demo.json"))
+    inputs = [demo / filename for filename in (
+        "SYNTHETIC_ct.nii.gz", "SYNTHETIC_blood.nii.gz", "SYNTHETIC_regions.nii.gz")]
+    source_hashes = {path: digest(path) for path in inputs}
+    # No --proposals bypass: this really reads the NIfTI mask and runs the pipeline.
+    run("imported-mask", str(inputs[0]), str(inputs[1]), "--atlas-directory",
+        str(demo / "stand-in-atlas"), "--case-id", "frozen-review",
+        "--output", str(case.parent))
+    imported = read(case)
+    _require(len(imported["regions"]) == 14 and not imported["approval_valid"],
+             "import must produce an unapproved 14-region case")
+    _require(imported["evidence"]["segmentation"]["backend"] == "imported-mask",
+             "import bypassed the imported-mask pipeline")
+    _require(all(region["reviewed_grade"] is None for region in imported["regions"].values()),
+             "import implicitly reviewed a grade")
+    artifacts = imported["evidence"]["artifacts"]
+    original_artifacts = {Path(item["path"]): item["sha256"] for item in artifacts.values()}
+    _require("mask" in artifacts and "image" in artifacts, "import did not retain NIfTI evidence")
+    _require(all(digest(path) == checksum for path, checksum in original_artifacts.items()),
+             "import evidence checksums disagree")
+    run("inspect", str(case))  # A new executable process reopens/validates the saved case.
+    before = case.read_bytes()
+    run("finalize", str(case), expected=1)
+    _require(case.read_bytes() == before, "failed finalization changed the pending case")
+    run("grade", str(case), "--grades-file", str(demo / "example_grades.json"),
+        "--reviewer", "synthetic-reviewer", "--notes", "private-smoke-note")
+    run("finalize", str(case))
+    first_document = read(case)
+    _require(first_document["approval_valid"] and len(first_document["revisions"]) == 1,
+             "review did not save approved revision 1")
+    expected_grades = read(demo / "example_grades.json")
+    _require({name: region["reviewed_grade"]
+              for name, region in first_document["regions"].items()} == expected_grades,
+             "saved review grades differ from explicit fixture assignments")
+    first_revision = first_document["revisions"][0]
+    run("inspect", str(case))
+    first_export = export("final-1", "finalized", 1)
+    expected_totals = read(demo / "synthetic_demo.json")["expected_totals"]
+    _require(first_export["reviewed_totals"] == expected_totals,
+             "finalized review totals differ from explicitly entered synthetic grades")
+
+    # The CLI lacks mask editing. The packaging-only hook invokes the desktop's
+    # MaskEditor/apply_corrections and persists through the normal checked store.
+    run("--verify-review-correction", str(case))
+    corrected = read(case)
+    _require(not corrected["approval_valid"], "mask correction retained approval")
+    _require(corrected["dependency_fingerprint"] != first_document["dependency_fingerprint"],
+             "mask correction did not change the evidence dependency")
+    _require(corrected["revisions"] == [first_revision],
+             "mask correction rewrote a finalized revision")
+    _require(corrected["evidence_history"][-1] == imported["evidence"],
+             "mask correction did not preserve original evidence")
+    corrected_mask = corrected["evidence"]["artifacts"]["mask"]
+    _require(corrected_mask["path"] != artifacts["mask"]["path"]
+             and corrected_mask["sha256"] != artifacts["mask"]["sha256"],
+             "correction did not write a distinct changed mask")
+    _require(digest(Path(corrected_mask["path"])) == corrected_mask["sha256"],
+             "corrected mask checksum disagrees")
+    _require(all(digest(path) == checksum
+                 for path, checksum in {**source_hashes, **original_artifacts}.items()),
+             "correction overwrote original NIfTI evidence")
+    run("inspect", str(case))
+    before = case.read_bytes()
+    run("finalize", str(case), expected=1)
+    _require(case.read_bytes() == before, "failed stale finalization changed the case")
+    draft = export("corrected-draft", "draft")
+    _require(draft["reviewed_totals"] == {"cistern": None, "ventricle": None, "total": None},
+             "stale corrected review exported numeric scores")
+    historical = export("historical-1", "finalized", 1, "1")
+    _require(historical["data"] == first_export["data"],
+             "historical export changed after mask correction")
+    run("grade", str(case), "--grades-file", str(demo / "example_grades.json"),
+        "--amendment-reason", "synthetic mask correction")
+    run("finalize", str(case))
+    final_document = read(case)
+    _require(final_document["approval_valid"] and len(final_document["revisions"]) == 2,
+             "re-review did not save approved revision 2")
+    _require(final_document["revisions"][0] == first_revision,
+             "re-review modified revision 1")
+    second = final_document["revisions"][1]
+    _require({name: region["reviewed_grade"]
+              for name, region in final_document["regions"].items()} == expected_grades,
+             "saved re-review grades differ from explicit fixture assignments")
+    _require(second["previous_revision_hash"] == first_revision["revision_hash"]
+             and second["revision_id"] != first_revision["revision_id"],
+             "amendment revision chain is invalid")
+    _require(json.loads(second["artifact_metadata_json"])["artifacts"]["mask"] == corrected_mask,
+             "revision 2 did not capture corrected evidence")
+    run("inspect", str(case))
+    final_export = export("final-2", "finalized", 2)
+    _require(final_export["reviewed_totals"] == expected_totals,
+             "re-reviewed export totals disagree")
+    _require(final_export["data"]["dependency_fingerprint"] == corrected["dependency_fingerprint"],
+             "final export uses the old evidence dependency")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--app", required=True, type=Path)
@@ -98,7 +261,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--command-line",
         action="store_true",
-        help="run the synthetic demo through the application's command line and verify it",
+        help="verify synthetic import, review, mask correction, finalize, export and reopen",
     )
     args = parser.parse_args(argv)
 
@@ -187,31 +350,14 @@ def main(argv: list[str] | None = None) -> int:
             return 1
 
     if args.command_line:
-        # Started with arguments, the application is the ``autohijdra`` command
-        # line (packaging/autohijdra_app.py). The synthetic demo needs no model,
-        # atlas download, patient data or network access.
-        env = {**os.environ, "QT_QPA_PLATFORM": "offscreen"}
-        with tempfile.TemporaryDirectory() as temporary:
-            output = Path(temporary) / "demo"
-            record = output / "synthetic_demo.json"
-            for arguments in (
-                ["demo", "synthetic", "--output", str(output)],
-                ["demo", "verify", str(record)],
-            ):
-                completed = subprocess.run(
-                    [str(executable), *arguments], env=env, capture_output=True,
-                    text=True, timeout=600, stdin=subprocess.DEVNULL,
-                )
-                if completed.returncode != 0:
-                    print(completed.stderr or completed.stdout, file=sys.stderr)
-                    print(
-                        f"FAIL: command line exited with {completed.returncode}: "
-                        f"{' '.join(arguments[:2])}", file=sys.stderr)
-                    return 1
-                if not record.is_file() or record.stat().st_size == 0:
-                    print("FAIL: the synthetic demo wrote no record", file=sys.stderr)
-                    return 1
-        print("OK: command line ran and verified the synthetic demo")
+        try:
+            with tempfile.TemporaryDirectory(prefix="autohijdra-frozen-review-") as temporary:
+                verify_review_workflow([str(executable)], Path(temporary))
+        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+            print(f"FAIL: synthetic review workflow: {error}", file=sys.stderr)
+            return 1
+        print("OK: synthetic imported-mask review, immutable correction, "
+              "finalize, export and reopen verified (not clinical validation)")
     return 0
 
 

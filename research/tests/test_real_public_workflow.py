@@ -5,6 +5,7 @@ import http.client
 import io
 import json
 from pathlib import Path
+import runpy
 import urllib.error
 import zipfile
 
@@ -200,6 +201,190 @@ def test_refused_frozen_case_hash_gap_is_disclosed():
     assert sum(not row["frozen_ct_identity_verified"] for row in result["case_transitions"]) == 1
 
 
+@pytest.fixture
+def score_records(monkeypatch):
+    """Synthetic scores only; no real record is changed or regenerated."""
+    monkeypatch.setitem(real.DENOMINATORS, "seg-cq500", 1)
+    return [{
+        "case_id": "synthetic-case", "status": "completed",
+        "segmentation_metrics": {"status": "available", "union": {
+            "dice": .8, "precision": .8, "recall": .8,
+            "volume_similarity": .8, "prediction_volume_ml": 1., "reference_volume_ml": 1.,
+        }},
+        "downstream": {
+            "status": "completed",
+            "estimates": {
+                "complete": True, "available_region_count": 14,
+                "result": {
+                    "regions": {name: {"grade": 1, "reason": "/private/do-not-export",
+                                       "features": {"path": "/private/pixels"}}
+                                for name in real.SCORE_REGIONS},
+                    "totals": {"cistern": 10, "ventricle": 4, "total": 14},
+                },
+            },
+            "strict": {
+                "grades": {name: None for name in real.SCORE_REGIONS},
+                "totals": {"cistern": None, "ventricle": None, "total": None},
+                "complete": False, "available_region_count": 0, "clinician_confirmed": False,
+            },
+        },
+    }]
+
+
+def test_exact_scoring_snapshot_preserves_nulls_without_private_text(score_records):
+    result = real.compare_records("seg-cq500", deepcopy(score_records), score_records)
+    row = result["case_transitions"][0]
+    assert result["status"] == "within_prespecified_tolerances"
+    assert row["scoring_changed"] is False and row["scoring_differences"] == []
+    assert row["before_scoring"]["estimates"]["grades"] == {
+        name: 1 for name in real.SCORE_REGIONS}
+    assert row["before_scoring"]["strict_proposals"]["grades"] == {
+        name: None for name in real.SCORE_REGIONS}
+    assert row["before_scoring"]["strict_proposals"]["totals"]["total"] is None
+    text = json.dumps(result, allow_nan=False)
+    assert "/private/" not in text and "features" not in text and "reason" not in text
+
+
+def test_grade_changes_with_same_completeness_and_totals_require_review(score_records):
+    changed = deepcopy(score_records)
+    first, second = real.SCORE_REGIONS[:2]
+    grades = changed[0]["downstream"]["estimates"]["result"]["regions"]
+    grades[first]["grade"], grades[second]["grade"] = 0, 2  # Same summed total.
+    result = real.compare_records("seg-cq500", changed, score_records)
+    row = result["case_transitions"][0]
+    assert result["status"] == "differences_require_review"
+    assert row["accounting_changed"] is False and row["outside_dice_tolerance"] is False
+    assert row["scoring_changed"] is True
+    assert row["before"]["estimate_complete"] == row["after"]["estimate_complete"] is True
+    assert row["before"]["available_regions"] == row["after"]["available_regions"] == 14
+    assert {d["field"] for d in row["scoring_differences"]} == {
+        f"estimates.grades.{first}", f"estimates.grades.{second}"}
+    assert all(d["absolute_difference"] == 1 for d in row["scoring_differences"])
+
+
+def test_strict_grade_changes_with_unchanged_availability_require_review(score_records):
+    original = deepcopy(score_records)
+    strict = original[0]["downstream"]["strict"]
+    strict["grades"].update(third_ventricle=0, fourth_ventricle=1)
+    strict["available_region_count"] = 2
+    changed = deepcopy(original)
+    changed[0]["downstream"]["strict"]["grades"].update(third_ventricle=1, fourth_ventricle=0)
+    result = real.compare_records("seg-cq500", changed, original)
+    row = result["case_transitions"][0]
+    assert result["status"] == "differences_require_review"
+    assert row["accounting_changed"] is False
+    assert {delta["field"] for delta in row["scoring_differences"]} == {
+        "strict_proposals.grades.third_ventricle", "strict_proposals.grades.fourth_ventricle"}
+
+
+@pytest.mark.parametrize("kind,field,value,label", [
+    ("estimates", "totals", ("total", 15), "estimates.totals.total"),
+    ("estimates", "totals", ("cistern", 11), "estimates.totals.cistern"),
+    ("estimates", "totals", ("ventricle", 5), "estimates.totals.ventricle"),
+    ("strict", "grades", ("third_ventricle", 0), "strict_proposals.grades.third_ventricle"),
+    ("strict", "totals", ("total", 0), "strict_proposals.totals.total"),
+    ("strict", "totals", ("cistern", 0), "strict_proposals.totals.cistern"),
+    ("strict", "totals", ("ventricle", 0), "strict_proposals.totals.ventricle"),
+    ("strict", "complete", True, "strict_proposals.complete"),
+    ("strict", "available_region_count", 1, "strict_proposals.available_region_count"),
+    ("strict", "clinician_confirmed", True, "strict_proposals.clinician_confirmed"),
+])
+def test_totals_and_strict_proposal_changes_are_explicit(
+        score_records, kind, field, value, label):
+    changed = deepcopy(score_records)
+    block = changed[0]["downstream"][kind]
+    block = block["result"] if kind == "estimates" else block
+    if isinstance(value, tuple):
+        name, grade = value
+        block[field][name] = grade
+    else:
+        block[field] = value
+    result = real.compare_records("seg-cq500", changed, score_records)
+    row = result["case_transitions"][0]
+    assert result["status"] == "differences_require_review"
+    assert row["accounting_changed"] is False
+    assert row["scoring_changed"] is True
+    assert [d["field"] for d in row["scoring_differences"]] == [label]
+
+
+@pytest.mark.parametrize("kind", ["estimates", "strict"])
+@pytest.mark.parametrize("missing", ["block", "result", "grades", "region", "grade", "totals", "total"])
+def test_missing_score_outputs_never_match_null_abstention(score_records, kind, missing):
+    changed = deepcopy(score_records)
+    block = changed[0]["downstream"][kind]
+    result = block["result"] if kind == "estimates" else block
+    grades = result["regions"] if kind == "estimates" else result["grades"]
+    if missing == "block":
+        del changed[0]["downstream"][kind]
+    elif missing == "result":
+        if kind == "estimates":
+            del block["result"]
+        else:
+            changed[0]["downstream"][kind] = {}
+    elif missing == "grades":
+        del result["regions" if kind == "estimates" else "grades"]
+    elif missing == "region":
+        del grades["third_ventricle"]
+    elif missing == "grade":
+        if kind == "estimates":
+            del grades["third_ventricle"]["grade"]
+        else:
+            del grades["third_ventricle"]
+    elif missing == "totals":
+        del result["totals"]
+    else:
+        del result["totals"]["total"]
+    comparison = real.compare_records("seg-cq500", changed, score_records)
+    row = comparison["case_transitions"][0]
+    assert comparison["status"] == "differences_require_review"
+    assert row["scoring_changed"] is True and row["scoring_differences"]
+    if missing != "block" or kind == "strict":
+        assert row["accounting_changed"] is False
+    if missing in {"region", "grade", "total"}:
+        delta = row["scoring_differences"][0]
+        assert delta["before_present"] is True and delta["after_present"] is False
+        if kind == "strict":
+            assert delta["before"] is None and delta["after"] is None
+
+
+def test_estimate_abstention_is_not_zero(score_records):
+    original = deepcopy(score_records)
+    block = original[0]["downstream"]["estimates"]
+    block["result"]["regions"]["third_ventricle"]["grade"] = None
+    block["result"]["totals"].update(ventricle=None, total=None)
+    block.update(complete=False, available_region_count=13)
+    assert real.compare_records("seg-cq500", deepcopy(original), original)["status"] == (
+        "within_prespecified_tolerances")
+    changed = deepcopy(original)
+    changed[0]["downstream"]["estimates"]["result"]["regions"]["third_ventricle"]["grade"] = 0
+    comparison = real.compare_records("seg-cq500", changed, original)
+    row = comparison["case_transitions"][0]
+    assert comparison["status"] == "differences_require_review"
+    assert row["accounting_changed"] is False
+    delta = row["scoring_differences"][0]
+    assert delta["before"] is None and delta["after"] == 0
+    assert delta["absolute_difference"] is None
+
+
+@pytest.mark.parametrize("grade", [True, 1.0, "1", "/private/score", -1, 4])
+def test_invalid_scores_are_not_coerced_or_exported(score_records, grade):
+    changed = deepcopy(score_records)
+    changed[0]["downstream"]["estimates"]["result"]["regions"]["third_ventricle"]["grade"] = grade
+    with pytest.raises(ValueError, match="invalid regional score"):
+        real.compare_records("seg-cq500", changed, score_records)
+
+
+@pytest.mark.parametrize("kind", ["estimates", "strict"])
+@pytest.mark.parametrize("total", [True, 14.0, "14", "/private/score", -1, 43])
+def test_invalid_totals_are_not_coerced_or_exported(score_records, kind, total):
+    changed = deepcopy(score_records)
+    block = changed[0]["downstream"][kind]
+    result = block["result"] if kind == "estimates" else block
+    result["totals"]["total"] = total
+    with pytest.raises(ValueError, match="invalid score total"):
+        real.compare_records("seg-cq500", changed, score_records)
+
+
 @pytest.mark.parametrize("name", ["/absolute", "../escape", "a/../b", "C:drive",
                                       "a\\b", "a\x00b"])
 def test_archive_path_safety(name):
@@ -241,12 +426,52 @@ def test_terms_and_private_report_separation(tmp_path):
                    "--accept-dataset-terms", "--accept-noncommercial-license"])
 
 
+def test_reference_route_does_not_run_scoring_comparison(monkeypatch, tmp_path):
+    private, report = tmp_path / "private", tmp_path / "report"
+    monkeypatch.setattr(real, "SOURCE", tmp_path / "checkout")
+    monkeypatch.setattr(real, "source_hashes", lambda: {"synthetic.py": "0" * 64})
+    monkeypatch.setattr(real.os, "environ", dict(real.os.environ))
+    monkeypatch.delattr(real.os, "sched_getaffinity", raising=False)
+    for name in ("setup_assets", "acquire", "prepare", "execute", "compare_records"):
+        def forbidden(*args, **kwargs):
+            pytest.fail("reference-mask route entered model/comparison workflow")
+        monkeypatch.setattr(real, name, forbidden)
+    monkeypatch.setattr(real, "rio_reference", lambda root, output: {
+        "status": "passed", "model_inference": False,
+        "route": "public_reference_masks_geometry_only"})
+    argv = ["--cohort", "rio-reference", "--root", str(private), "--report", str(report),
+            "--accept-dataset-terms", "--accept-noncommercial-license"]
+    assert real.main(argv) == 0
+    result = json.loads((report / "verification.json").read_text())
+    assert result["status"] == "passed" and result["model_inference"] is False
+    spec = json.loads((report / "verification-spec.json").read_text())
+    assert spec["scoring_tolerance"] == 0
+    assert spec["scoring_comparison"] == "exact_estimated_grades_totals_and_strict_proposals"
+    assert real.main(argv) == 0  # Identical post-fix specification can resume.
+    # An existing pre-fix root is never relabeled as a post-fix verification.
+    del spec["scoring_tolerance"]
+    del spec["scoring_comparison"]
+    real.save(private / "verification-spec.json", spec)
+    with pytest.raises(ValueError, match="specification changed"):
+        real.main(argv)
+
+
 def test_clean_public_source_includes_every_launcher_input():
     # The provenance builder owns the actual positive allowlist; this regression
     # catches missing launcher/tool/test/docs/workflow members after extraction.
     from research.tools.build_technical_evidence import source_name_allowed
     assert all(source_name_allowed(name) for name in real.REQUIRED_PUBLIC_MEMBERS)
     assert all((real.SOURCE / name).is_file() for name in real.REQUIRED_PUBLIC_MEMBERS)
+
+
+def test_source_hashes_record_all_release_processing_inputs():
+    gate = runpy.run_path(str(real.SOURCE / "packaging/check_real_data_verification.py"))
+    hashes = real.source_hashes()
+    assert set(gate["PROCESSING_INPUTS"]) <= hashes.keys()
+    assert "research/protocols/public_ct_v2/flag_cases.json" in hashes
+    assert all(hashes[name] == real.sha(real.SOURCE / name)
+               for name in gate["PROCESSING_INPUTS"])
+    assert gate["processing_digests"]({"source_files": hashes})
 
 
 def test_ci_is_independent_cpu_jobs_and_uploads_only_known_json():

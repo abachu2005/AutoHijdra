@@ -175,7 +175,23 @@ Run `sync_version.py --check` after updating publication metadata: the mutating
 sync command deliberately resets availability to unpublished.
 
 For Zenodo, `packaging/zenodo_metadata.json` is an unwrapped software metadata
-object validated locally before creating a deposition. Supply
-`ZENODO_ACCESS_TOKEN` or `ZENODO_TOKEN` in the local environment and invoke
-`packaging/publish_zenodo.py` with the prepared archives and a fresh receipt
-path. Without a token, publication remains pending; no DOI is fabricated.
+object. Zenodo deposition is explicitly deferred for v0.2.1; validate locally
+without credentials, network calls or receipt writes:
+
+```bash
+python packaging/publish_zenodo.py --validate-only \
+  --metadata packaging/zenodo_metadata.json \
+  --asset release-assets/AutoHijdra-source.zip \
+  --asset release-assets/AutoHijdra-technical-evidence.zip \
+  --receipt .research-cache/zenodo-receipt.json
+```
+
+If deposition is later authorized, supply `ZENODO_ACCESS_TOKEN` or
+`ZENODO_TOKEN` in the local environment. A new operation requires a fresh
+receipt path; omit `--publish` to leave an editable draft. For an interrupted
+operation, use the same inputs and receipt with `--resume`. Recovery reconciles
+remote asset checksums and metadata before retrying writes. An ambiguous
+creation requires manually identifying the deposition and adding
+`--deposition-id ID` to `--resume`; it never repeats creation blindly.
+An ambiguous publication is reconciled read-only and cannot blindly repeat
+publication. No deposit or DOI is claimed by local validation.

@@ -71,11 +71,22 @@ def assemble(reports: Path, *, run_url: str | None = None,
                 raise ValueError(f"{name}: denominator mismatch")
             rows = comparison.get("case_transitions", [])
             if (len(rows) != denominator
+                    or spec.get("scoring_tolerance") != 0
+                    or spec.get("scoring_comparison") !=
+                    "exact_estimated_grades_totals_and_strict_proposals"
                     or len({r["case_id"] for r in rows}) != denominator
                     or any(r.get("accounting_changed") is not False
+                           or r.get("scoring_changed") is not False
+                           or r.get("scoring_differences") != []
                            or r.get("outside_dice_tolerance") is not False for r in rows)
                     or payload.get("resume_verified") is not True):
                 raise ValueError(f"{name}: case accounting or resume verification incomplete")
+            review = payload.get("review_workflow", {})
+            if (review.get("status") != "passed"
+                    or not all(review.get(key) is True for key in (
+                        "historical_revision_preserved", "correction_invalidated_review",
+                        "export_verified", "reopen_verified"))):
+                raise ValueError(f"{name}: review/export verification incomplete")
             cohorts[name] = {
                 "denominator": denominator,
                 "evidence_role": "model inference and downstream workflow",

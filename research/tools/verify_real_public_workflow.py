@@ -49,6 +49,17 @@ REQUIRED_PUBLIC_MEMBERS = (
     "research/reproducibility/v2/public_ct_v2_records.zip",
     "resources/datasets.json",
 )
+# Pixel-free score names from the frozen v2 record schema. Do not import the
+# application domain here: audit comparison needs no inference/model runtime.
+SCORE_REGIONS = (
+    "interhemispheric_fissure", "left_lateral_sylvian_fissure",
+    "right_lateral_sylvian_fissure", "left_basal_sylvian_fissure",
+    "right_basal_sylvian_fissure", "left_suprasellar_cistern",
+    "right_suprasellar_cistern", "left_ambient_cistern", "right_ambient_cistern",
+    "quadrigeminal_cistern", "left_lateral_ventricle", "right_lateral_ventricle",
+    "third_ventricle", "fourth_ventricle",
+)
+SCORE_TOTALS = {"cistern": 30, "ventricle": 12, "total": 42}
 
 
 def download(url: str, destination: Path, algorithm: str, expected: str,
@@ -198,8 +209,80 @@ def prepare(cohort: str, root: Path, threads: int, commands: list[dict]) -> Path
     return run / f"{cohort}-config.json"
 
 
+def scoring_state(record: dict) -> dict:
+    """Select only bounded grades, totals and availability; never free text.
+
+    Missing outputs stay missing, and explicit abstentions stay JSON null.
+    Inspect stored outputs even on failed records; status accounting is separate.
+    The frozen records contain strict summary grades, not raw evidence proposals.
+    """
+    downstream = record.get("downstream") or {}
+    estimates = downstream.get("estimates")
+    strict = downstream.get("strict")
+
+    def select(block: dict | None, *, estimated: bool) -> dict | None:
+        if block is None:
+            return None
+        result = (block.get("result") or {}) if estimated else block
+        regions = (result.get("regions") or {}) if estimated else (result.get("grades") or {})
+        grades = {}
+        for name in SCORE_REGIONS:
+            if name not in regions:
+                continue
+            value = regions[name].get("grade") if estimated else regions[name]
+            # A missing grade is not an explicit null abstention.
+            if estimated and "grade" not in regions[name]:
+                continue
+            if value is not None and (type(value) is not int or not 0 <= value <= 3):
+                raise ValueError("invalid regional score in comparison")
+            grades[name] = value
+        totals = {}
+        for name, maximum in SCORE_TOTALS.items():
+            source = result.get("totals") or {}
+            if name not in source:
+                continue
+            value = source[name]
+            if value is not None and (type(value) is not int or not 0 <= value <= maximum):
+                raise ValueError("invalid score total in comparison")
+            totals[name] = value
+        selected = {"grades": grades, "totals": totals}
+        for name in ("complete", "available_region_count", "clinician_confirmed"):
+            if name not in block:
+                continue
+            value = block[name]
+            valid = (type(value) is int and 0 <= value <= 14
+                     if name == "available_region_count" else type(value) is bool)
+            if value is not None and not valid:
+                raise ValueError("invalid score availability in comparison")
+            selected[name] = value
+        return selected
+
+    return {"estimates": select(estimates, estimated=True),
+            "strict_proposals": select(strict, estimated=False)}
+
+
+def scoring_differences(before: dict, after: dict) -> list[dict]:
+    """Exact, labeled deltas, including missing-vs-null output transitions."""
+    differences = []
+
+    def visit(a: object, b: object, field: str, a_present=True, b_present=True) -> None:
+        if isinstance(a, dict) and isinstance(b, dict) and a_present and b_present:
+            for name in sorted(a.keys() | b.keys()):
+                visit(a.get(name), b.get(name), f"{field}.{name}" if field else name,
+                      name in a, name in b)
+        elif a_present != b_present or type(a) is not type(b) or a != b:
+            differences.append({
+                "field": field, "before": a, "after": b,
+                "before_present": a_present, "after_present": b_present,
+                "absolute_difference": abs(a - b) if type(a) is int and type(b) is int else None,
+            })
+
+    visit(before, after, "")
+    return differences
+
+
 def compare_records(cohort: str, records: list[dict], frozen: list[dict]) -> dict:
-    """Compare identity, failure/abstention accounting and Dice, without pixels."""
+    """Compare identity, accounting, Dice and exact scores, without pixels."""
     from research.tools.compare_public_evaluations import evaluation_state
     from research.tools.build_v2_evidence import metric_summary
     if len(records) != DENOMINATORS[cohort] or len(frozen) != DENOMINATORS[cohort]:
@@ -230,19 +313,25 @@ def compare_records(cohort: str, records: list[dict], frozen: list[dict]) -> dic
                           "estimate_complete", "available_regions"))
         old_failure, new_failure = old.get("failure_code"), new.get("failure_code")
         accounting = accounting or old_failure != new_failure
+        old_scores, new_scores = scoring_state(old), scoring_state(new)
+        score_deltas = scoring_differences(old_scores, new_scores)
         rows.append({"case_id": identifier, "ct_sha256": new_hash,
                      "frozen_ct_identity_verified": old_hash is not None,
                      "reference_sha256": new_reference,
                      "before": a, "after": b, "dice_absolute_difference": delta,
                      "before_failure_code": old_failure, "after_failure_code": new_failure,
                      "accounting_changed": accounting,
+                     "before_scoring": old_scores, "after_scoring": new_scores,
+                     "scoring_differences": score_deltas,
+                     "scoring_changed": bool(score_deltas),
                      "outside_dice_tolerance": delta is not None and delta > DICE_TOLERANCE})
     historical, current = metric_summary(frozen), metric_summary(records)
     old_mean, new_mean = (s.get("metrics", {}).get("dice", {}).get("mean")
                           for s in (historical, current))
     mean_delta = (abs(old_mean - new_mean)
                   if old_mean is not None and new_mean is not None else None)
-    passed = (not any(r["accounting_changed"] or r["outside_dice_tolerance"] for r in rows)
+    passed = (not any(r["accounting_changed"] or r["outside_dice_tolerance"]
+                      or r["scoring_changed"] for r in rows)
               and mean_delta is not None and mean_delta <= MEAN_DICE_TOLERANCE)
     return {"status": "within_prespecified_tolerances" if passed else "differences_require_review",
             "cohort": cohort, "denominator": len(rows), "case_transitions": rows,
@@ -496,6 +585,8 @@ def main(argv: list[str] | None = None) -> int:
             "dice_absolute_tolerance": DICE_TOLERANCE,
             "mean_dice_absolute_tolerance": MEAN_DICE_TOLERANCE,
             "accounting_tolerance": 0, "denominator": DENOMINATORS[args.cohort],
+            "scoring_tolerance": 0,
+            "scoring_comparison": "exact_estimated_grades_totals_and_strict_proposals",
             "source_files": frozen_sources, "clinical_validation": False}
     spec_path = root / "verification-spec.json"
     if spec_path.exists() and json.loads(spec_path.read_text()) != spec:

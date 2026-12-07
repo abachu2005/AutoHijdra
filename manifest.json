@@ -145,8 +145,8 @@
       "sha256": "52c51185472f9eb28103619dbb2c61f1398da1de0d2dc36ddba300b3dd771005"
     },
     "docs/TECHNICAL_HANDOFF_0.2.1.md": {
-      "bytes": 14898,
-      "sha256": "befd03305f0a90d0c7262ce195e2f73a95d6ec4dd0acb796b6f4a5ef692c30e8"
+      "bytes": 15078,
+      "sha256": "3c0c76be7b22ab721bdf7bcc6b070658a1a7f0874d8bd1b2f5b4750303da60af"
     },
     "docs/TECHNICAL_REPRODUCIBILITY.md": {
       "bytes": 25532,
@@ -169,16 +169,16 @@
       "sha256": "880f520b96c979f92b65220ca1aed2fc2686e247ac3c7e3bed4889831c72d245"
     },
     "packaging/README.md": {
-      "bytes": 8643,
-      "sha256": "e9852e2388a824be3680b0925141d386b9843a6ab44618773ec10ccb196f3ffd"
+      "bytes": 9403,
+      "sha256": "c379ae961ea84def335faeccd1242b552b58e1ba9382be18bc0466ea68c58c59"
     },
     "packaging/autohijdra.spec": {
       "bytes": 3420,
       "sha256": "98937840342ca9442840fdb29dc6fb9976f7e297819ea9a3191f107a5e61682a"
     },
     "packaging/autohijdra_app.py": {
-      "bytes": 1867,
-      "sha256": "0942f606f2e7e949c61f08a6710e431b0fd264d73366f40c2cc0c1a893cb77cb"
+      "bytes": 3903,
+      "sha256": "8b0c9ef5595b7aeb72e115aa8320bca75442b1360ff6bd5dc1b3fbb6d4fcccdd"
     },
     "packaging/build_reproducibility_manifest.py": {
       "bytes": 4336,
@@ -189,8 +189,8 @@
       "sha256": "ee429f4527962877c4a1ee7fb3d0d8024aa486a1d41d04dc7a87ee4434ee9fda"
     },
     "packaging/check_real_data_verification.py": {
-      "bytes": 12355,
-      "sha256": "80fc0730eb59842a27a888c59101890a7882d9d3bdd788dcd3cd3d2f96758744"
+      "bytes": 13079,
+      "sha256": "2af3620b70b98c5b96a1d70499e6761b5654db686b7a2c9f9f5913408efadbc7"
     },
     "packaging/collect_licenses.py": {
       "bytes": 44192,
@@ -237,8 +237,8 @@
       "sha256": "e6553a062b0fd2c5c0035e5f13ff5a554d50fff30d3c5fd4786518fa45d83b1d"
     },
     "packaging/publish_zenodo.py": {
-      "bytes": 4658,
-      "sha256": "ce245fb6f0f31c045e86c7082633eabd688067bc31dd6115e78334552ea20127"
+      "bytes": 16460,
+      "sha256": "f76e7a5422df0bbb060696f6e80bcccab5173fc94ae37316a94f5762b4a41139"
     },
     "packaging/sync_version.py": {
       "bytes": 5509,
@@ -249,8 +249,8 @@
       "sha256": "3373d8571898014f4249cd45ce922e1fcaae1857e1903fb1b0e796bb34b52850"
     },
     "packaging/verify_build.py": {
-      "bytes": 9924,
-      "sha256": "19aa35fc8771c6d0d3c2e258c8b468d0c35a5309ca9498d5f1e41f59aa4378ab"
+      "bytes": 18343,
+      "sha256": "5afc85a3b81af72f96fb9407ed36922f627fd223fd80c60df5d746ccb6c74e6a"
     },
     "packaging/windows/installer.iss": {
       "bytes": 1421,
@@ -473,8 +473,8 @@
       "sha256": "bc37e4d05280901284312480dbeccd8f8c48c84636d7b6a940bb09d081adcd3a"
     },
     "research/tests/test_patch_verification_assembly.py": {
-      "bytes": 3603,
-      "sha256": "e8443db11d7a3eb21e8d3728c87bf6c375ee9a7c0f49053e15d33c3cd372e311"
+      "bytes": 4646,
+      "sha256": "e4facd7e096a1c5dd50d5a7db46d4a57275d157ee9768724d9b687477b3ebfed"
     },
     "research/tests/test_public_archive_staging.py": {
       "bytes": 3847,
@@ -501,8 +501,8 @@
       "sha256": "37bed2ae143c816364fc09e30e309f671e05641e6a78d62a20a320da69045dc2"
     },
     "research/tests/test_real_public_workflow.py": {
-      "bytes": 11208,
-      "sha256": "c1029f76407d9e5e8d28d607153f9bc9722a91dce62baa8773c958b91c73a73c"
+      "bytes": 22688,
+      "sha256": "9f2142b723066400443d1ee2fddb1e215f033477916bdd32c075ac0565823976"
     },
     "research/tests/test_registration_timing_summary.py": {
       "bytes": 1675,
@@ -549,8 +549,8 @@
       "sha256": "5b3c5f30dcae24a35af88b9fe1b6e26a4b4e7231da7791d7cac7015cd465983a"
     },
     "research/tools/assemble_patch_verification.py": {
-      "bytes": 7868,
-      "sha256": "814bf4686ba745ff36bc551cf1f3c9cb51342fba4c222ce155156bc7f0abd7ac"
+      "bytes": 8600,
+      "sha256": "713e689e07ec817e696ce13f6994514af12814d4986390291165cc3e8e5d1146"
     },
     "research/tools/audit_rio_freeze.py": {
       "bytes": 3691,
@@ -721,8 +721,8 @@
       "sha256": "9ee7d1648a2e094e21462f1af2dd20fa22ed38c41b0aec57c3ab0e8ab0e79baf"
     },
     "research/tools/verify_real_public_workflow.py": {
-      "bytes": 31679,
-      "sha256": "9ff9e7eb53d92a4b89f0142e9272f09b0b658482cef9fa74ff470d373506a5e4"
+      "bytes": 36157,
+      "sha256": "b9dd30773ba99d331d0446a2f108548270e42153ef6c06dab5f36096f38e0397"
     },
     "research/tools/verify_swin_replication.py": {
       "bytes": 4350,
@@ -749,8 +749,8 @@
       "sha256": "9faabf6422ddc91c531f97382f87d26ab32b4bc5de312ef4aaf010256653f964"
     },
     "source_inventory.json": {
-      "bytes": 29772,
-      "sha256": "2a8a62eb83db7075d3678a141314d334d6f0725dafb8cc0ec99c2ca6b9b74229"
+      "bytes": 29882,
+      "sha256": "1472c685ad7a29759cb7ff487012fbc684a6d3484fe56358329ab48f46e68123"
     },
     "src/autohijdra/__init__.py": {
       "bytes": 401,
@@ -1020,6 +1020,10 @@
       "bytes": 12471,
       "sha256": "bba901bbf279d91e2b38c5a3769e9707f4b44fe59d9c3d89466cfe8e7d4d1e08"
     },
+    "tests/test_frozen_review_workflow.py": {
+      "bytes": 7419,
+      "sha256": "e1d88e7d3f2b5d59f32d694cb5234d54e24e8d0defc1eb58567d2e4163a637c5"
+    },
     "tests/test_geometry.py": {
       "bytes": 21666,
       "sha256": "ee3aaed41391c60fc5845db1719b58d74fb9e1259e3eab6d2efb00f778a81d46"
@@ -1061,8 +1065,8 @@
       "sha256": "cb8030090941fc5336614c2e6d8adf5ed709c3a2ce436aecdc8d1f76eda57df9"
     },
     "tests/test_real_data_release_gate.py": {
-      "bytes": 12523,
-      "sha256": "50ba394594580bfd4238017a34535699c4c09613d952832e8ba15d75c9d268aa"
+      "bytes": 13729,
+      "sha256": "a2f01c284442688095af7423d861de720ae2e811ab1da3835da0ee35293621cf"
     },
     "tests/test_release_verification_contract.py": {
       "bytes": 12287,
@@ -1085,8 +1089,8 @@
       "sha256": "fae9131c924bd5e98c897f2f13e2c2c224530b8878c1e5534a9a207aada78239"
     },
     "tests/test_zenodo_metadata.py": {
-      "bytes": 3536,
-      "sha256": "cf0df986b70766031bbb573c7c975e4ba86b77f06042a0303072af3d37f0bedc"
+      "bytes": 18044,
+      "sha256": "6b250c315178c0a126f47ba8a8918f68cac896c864a80e22f33dc3a595dc048a"
     },
     "uv.lock": {
       "bytes": 674770,
