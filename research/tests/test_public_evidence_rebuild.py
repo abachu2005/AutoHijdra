@@ -82,13 +82,13 @@ def test_source_verifier_requires_real_bytes_and_semantic_registry(tmp_path):
     source = tmp_path / "source"
     name = "src/autohijdra/example.py"
     (source / name).parent.mkdir(parents=True)
-    (source / name).write_text("pass\n")
+    (source / name).write_bytes(b"pass\n")
     maps = {"cohort": rebuild.frozen_map({
         "/worker/source-frozen2/" + name: rebuild.digest(b"pass\n"),
         "/worker/swin-scoring-20261005/cohort.json": "a" * 64,
     })}
     assert rebuild.verify_source(maps, source)["processing_source_verified"]
-    (source / name).write_text("raise RuntimeError\n")
+    (source / name).write_bytes(b"raise RuntimeError\n")
     assert not rebuild.verify_source(maps, source)["processing_source_verified"]
     registry = "src/autohijdra/resources/models.json"
     (source / registry).parent.mkdir()

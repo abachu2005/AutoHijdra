@@ -212,6 +212,8 @@ REQUIRED_SOURCE_MEMBERS = frozenset({
     "tests/test_domain.py", "src/autohijdra/domain.py",
     "packaging/autohijdra.spec", "packaging/verify_build.py",
     "packaging/check_golden_verification.py", ".github/workflows/test.yml",
+    "packaging/licenses/Python-3.11.15-ACKNOWLEDGEMENTS.rst",
+    "packaging/licenses/SOURCES.md",
     "docs/TECHNICAL_REPRODUCIBILITY.md", "resources/datasets.json",
     "research/reproducibility/rio_demo.json",
     "research/golden/assisted_verification.json", "research/golden/source_manifest.json",
@@ -684,6 +686,8 @@ def validate_archive(path: Path, *, max_bytes: int = 128 * 1024 * 1024) -> dict[
              REQUIRED_SOURCE_MEMBERS - {
                  "research/tools/rebuild_public_evidence.py",
                  "research/tests/test_public_evidence_rebuild.py",
+                 "packaging/licenses/Python-3.11.15-ACKNOWLEDGEMENTS.rst",
+                 "packaging/licenses/SOURCES.md",
              }) | {"source_inventory.json"}
         ).issubset(inventory):
             raise ValueError("incomplete public source archive")
