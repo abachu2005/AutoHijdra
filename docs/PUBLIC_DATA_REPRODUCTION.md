@@ -637,7 +637,8 @@ Their inputs, and whether a reader has them:
 | `research/protocols/public_ct_v2/accepted_regressions.json` | listed in [TECHNICAL_REPRODUCIBILITY.md](TECHNICAL_REPRODUCIBILITY.md) | Yes |
 | `research/protocols/public_ct_v2_corrected_rerun.md` | `b4d086a11861ed76070bb8f8a5878177c6a7abaffa629d7e5b2c5182a0bc05a5` as frozen with the run | Yes |
 
-What a reader can therefore do, and cannot do:
+The following distinguishes the original 0.2.0 artifacts from the
+additional normalized rebuilding inputs published in 0.2.1:
 
 - **Can recompute** every figure of the v2 corrected rerun that the summary
   derives from the per-case records (counts, overlap metrics, geometry, run
@@ -651,20 +652,20 @@ What a reader can therefore do, and cannot do:
   can see that the checksums of the v0.1.1 records and run specifications
   listed under `provenance` in the transitions file are the ones recorded
   in that summary.
-- **Cannot check** the v0.1.1 state of an individual case against another
-  public file. The public 0.1.1 summary carries no case identifiers, so the
-  per-case "before" states rest on the transitions file.
-- **Cannot rerun** `compare_public_evaluations` or `build_v2_evidence` on
-  the published runs, because three of their inputs are not in the
-  repository.
+- **Can rebuild** per-case before/after states and transition decisions
+  using `research.tools.rebuild_public_evidence` and the normalized
+  `closure-v021/inputs.json`, with original archive/member hashes retained.
+  The original unredacted inputs to `compare_public_evaluations` and
+  `build_v2_evidence` remain private; the public replacement rebuilds the
+  numerical result, not their original worker-file bytes.
 - **Cannot reproduce** the `records_sha256` values in the summary from
   `public_ct_v2_records.zip`. They are checksums of the worker's record
   files. In the published records the run directory is written as `<run>/`
   and the worker's data mount as `<worker>/`; nothing else is rewritten, but
   the bytes differ.
-- **Cannot regenerate** `registration_development_summary.json`. The
-  development runs and the script that summarised them are not in the
-  repository.
+- **Can regenerate** the registration-development numerical summary from
+  recovered normalized inputs and the original-byte summarizer in
+  `closure-v021/`; its provenance and development-only role remain explicit.
 - **Cannot recompute anything from images** without obtaining the datasets,
   the model and the atlas, as described next. The Río Hortega replay cannot
   be repeated at all from public material, because the stored predictions

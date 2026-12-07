@@ -488,15 +488,23 @@ independent utilization was not recorded. No reader-time savings follow.
 The candidate estimator explicitly detects tied dominant direction cosines
 within `1e-12` and withholds estimates at exact 45 degrees. The historical
 v0.2.0 cross-platform tie issue is preserved in the record; final integrated
-patch cross-platform results are pending, even though regression tests
-are present in source.
+patch-source tests passed at `8132f271` on Python 3.11/3.12 for macOS,
+Linux and Windows in
+[the six-environment matrix](https://github.com/abachu2005/AutoHijdra/actions/runs/47739829092).
+macOS/Linux passed 981 tests each, Windows 979 each; there were no
+failures/errors, required-suite deficits or desktop acceptance skips.
+Optional skips were two on macOS/Linux and four on Windows. Later
+source changes require final release verification again.
 
 The separate pixel-free `closure-v021/` bridge supplies normalized
 historical inputs, source/configuration maps, original/normalized digest
 distinctions and recovered registration summarizer for rebuilding summaries
 and decisions. Its stored `source_verification.json` reports historical
 processing-source comparisons to public v0.2.0, with parsed JSON equality
-for the registry. Final clean public-archive validation remains pending.
+for the registry. Public-checkout reconstruction at `8132f271` rebuilt
+260 accounted cases and zero unaccepted regressions, including registration
+tables. The release-source verification passed extracted-source checks.
+Final published-asset validation remains a separate release gate.
 Unpublished Río upstream input/prediction artifacts are not supplied;
 summary reconstruction is not independent Swin inference replication.
 

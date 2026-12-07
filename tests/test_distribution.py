@@ -37,6 +37,33 @@ def load_module(name: str, relative: str):
     return module
 
 
+@pytest.fixture(autouse=True)
+def attribution_network_is_mocked(monkeypatch):
+    """No unit test contacts upstream, regardless of the host interpreter."""
+    import io
+    import urllib.request
+
+    class Response(io.BytesIO):
+        def __init__(self, url, text):
+            super().__init__(text.encode())
+            self.url = url
+
+        def geturl(self):
+            return self.url
+
+    def download(request, timeout):
+        url = request.full_url
+        if "/python/cpython/v" in url and url.endswith("Doc/license.rst"):
+            return Response(url, "CPython incorporated-software acknowledgements\n")
+        if "/python/cpython/v" in url and url.endswith("/LICENSE"):
+            return Response(url, "Python Software Foundation License and history\n")
+        if "/openssl/openssl/" in url and url.endswith(("/LICENSE", "/LICENSE.txt")):
+            return Response(url, "OpenSSL release-specific license\n")
+        raise OSError(f"unmocked attribution download: {url}")
+
+    monkeypatch.setattr(urllib.request, "urlopen", download)
+
+
 # ------------------------------------------------------------------ licences
 
 
@@ -166,8 +193,11 @@ def test_missing_python_text_is_not_hidden_by_other_notices(tmp_path, monkeypatc
     monkeypatch.setattr(collector.metadata, "distributions", lambda: [])
     monkeypatch.setattr(collector.metadata, "packages_distributions", lambda: {})
     monkeypatch.setattr(collector, "_python_license", lambda: None)
-    collector.collect_analysis_licenses(
-        SimpleNamespace(pure=[], binaries=[], datas=[], scripts=[]), tmp_path)
+    monkeypatch.setattr(collector.UpstreamNotices, "text",
+                        lambda self, url: (_ for _ in ()).throw(OSError("offline")))
+    with pytest.raises(ValueError, match="required installer attribution missing"):
+        collector.collect_analysis_licenses(
+            SimpleNamespace(pure=[], binaries=[], datas=[], scripts=[]), tmp_path)
     inventory = json.loads((tmp_path / "BUNDLED_COMPONENTS.json").read_text())
     assert "python: full interpreter LICENSE.txt missing" in inventory["required_missing"]
 
@@ -179,13 +209,14 @@ def test_openssl_compiled_into_python_gets_its_own_notice(tmp_path, monkeypatch)
     monkeypatch.setattr(collector.metadata, "distributions", lambda: [])
     monkeypatch.setattr(collector.metadata, "packages_distributions", lambda: {})
     monkeypatch.setattr(collector.sys, "builtin_module_names", ("_ssl",))
+    monkeypatch.setattr(collector.sys, "platform", "darwin")
     collector.collect_analysis_licenses(SimpleNamespace(
         pure=[], binaries=[("libpython3.11.dylib", "", "BINARY")],
         datas=[], scripts=[]), tmp_path)
     inventory = json.loads((tmp_path / "BUNDLED_COMPONENTS.json").read_text())
     openssl = next(item for item in inventory["components"] if item["name"] == "openssl")
     assert openssl["files"] == ["libpython3.11.dylib"]
-    assert "OpenSSL/OpenSSL-3-LICENSE.txt" in openssl["license_files"]
+    assert "OpenSSL/LICENSE.txt" in openssl["license_files"]
 
 
 def test_verifier_does_not_accept_unrelated_license_basename(tmp_path):
@@ -193,6 +224,237 @@ def test_verifier_does_not_accept_unrelated_license_basename(tmp_path):
     (tmp_path / "LICENSE").write_text("unrelated")
     assert verifier.verify_attribution(tmp_path) == [
         "BUNDLED_COMPONENTS.json missing: actual component inventory required"]
+
+
+def test_python_notices_match_312_runtime_and_have_public_provenance(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    collector = load_module("distribution_python312", "packaging/collect_licenses.py")
+    monkeypatch.setattr(collector.metadata, "distributions", lambda: [])
+    monkeypatch.setattr(collector.metadata, "packages_distributions", lambda: {})
+    monkeypatch.setattr(collector.platform, "python_version", lambda: "3.12.16")
+    monkeypatch.setattr(collector, "_python_license", lambda: None)
+    collector.collect_analysis_licenses(
+        SimpleNamespace(pure=[], binaries=[], datas=[], scripts=[]), tmp_path)
+    inventory = json.loads((tmp_path / "BUNDLED_COMPONENTS.json").read_text())
+    python = next(item for item in inventory["components"] if item["name"] == "python")
+    assert python["version"] == "3.12.16"
+    assert not inventory["review_gaps"]
+    for record in inventory["license_files"]:
+        if record["file"].startswith("Python/"):
+            assert "/v3.12.16/" in record["source_url"]
+            assert record["provenance"] == "versioned upstream"
+
+
+def test_qt_embedded_notices_preserve_exact_metadata_and_license(tmp_path, monkeypatch):
+    collector = load_module("distribution_qt_embedded", "packaging/collect_licenses.py")
+    metadata_text = json.dumps({
+        "Id": "zlib", "Version": "1.4", "LicenseId": "Zlib",
+        "LicenseFile": "LICENSE", "Copyright": "Copyright zlib authors",
+        "DownloadLocation": "https://example.org/zlib-1.4.tar.gz",
+    })
+    urls = []
+
+    def text(self, url):
+        urls.append(url)
+        if "api.github.com" in url:
+            return json.dumps({"tree": [
+                {"path": "src/3rdparty/zlib/qt_attribution.json", "type": "blob"},
+                {"path": "src/3rdparty/zlib/LICENSE", "type": "blob"},
+            ], "truncated": False})
+        return metadata_text if url.endswith(".json") else "Exact upstream zlib text"
+
+    monkeypatch.setattr(collector.UpstreamNotices, "text", text)
+    emitted = {}
+
+    def emit(folder, filename, text, url):
+        path = f"{folder}/{filename}"
+        emitted[path] = (text, url)
+        return path
+
+    entries = collector._qt_notices(
+        "6.12.1", ["PySide6/Qt/lib/libQt6Core.so.6"], collector.UpstreamNotices(), emit)
+    assert entries[0]["version"] == "1.4"
+    assert entries[0]["license"] == "Zlib"
+    assert emitted[entries[0]["license_files"][0]][0] == metadata_text
+    assert emitted[entries[0]["license_files"][1]][0] == "Exact upstream zlib text"
+    assert all("/v6.12.1/" in url or "/v6.12.1?" in url for url in urls)
+    assert collector._qt_repositories([
+        "QtCore.framework/Versions/A/QtCore",
+        "PySide6/Qt/plugins/imageformats/libqjpeg.so",
+        "PySide6/Qt/lib/libQt6Svg.so.6",
+    ]) == ["qtbase", "qtimageformats", "qtsvg"]
+    with pytest.raises(ValueError, match="unmapped"):
+        collector._qt_repositories(["libQt6Unmapped.so.6"])
+
+
+def test_qt_rejects_incomplete_tree_and_missing_license(monkeypatch):
+    collector = load_module("distribution_qt_fail_closed", "packaging/collect_licenses.py")
+    monkeypatch.setattr(collector.UpstreamNotices, "text",
+                        lambda self, url: '{"truncated": true, "tree": []}')
+    with pytest.raises(ValueError, match="incomplete"):
+        collector._qt_notices("6.12.1", [], collector.UpstreamNotices(), lambda *args: "")
+    def text(self, url):
+        if "api.github.com" in url:
+            return '{"tree": [{"type": "blob", "path": "src/qt_attribution.json"}]}'
+        return '{"Id": "test", "LicenseFile": "../escape/LICENSE"}'
+    monkeypatch.setattr(collector.UpstreamNotices, "text", text)
+    with pytest.raises(ValueError, match="not in source tree"):
+        collector._qt_notices("6.12.1", [], collector.UpstreamNotices(), lambda *args: "")
+
+
+def test_unknown_native_is_a_build_failure_not_a_review_gap(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    collector = load_module("distribution_unknown_native", "packaging/collect_licenses.py")
+    monkeypatch.setattr(collector.metadata, "distributions", lambda: [])
+    monkeypatch.setattr(collector.metadata, "packages_distributions", lambda: {})
+    monkeypatch.setattr(collector, "_native_system_attribution",
+                        lambda *args: (_ for _ in ()).throw(ValueError("unknown")))
+    with pytest.raises(ValueError, match="mystery.dll: native attribution unresolved"):
+        collector.collect_analysis_licenses(SimpleNamespace(
+            pure=[], binaries=[("mystery.dll", str(tmp_path / "mystery.dll"), "BINARY")],
+            datas=[], scripts=[]), tmp_path / "attribution")
+    inventory = json.loads((tmp_path / "attribution/BUNDLED_COMPONENTS.json").read_text())
+    assert not inventory["review_gaps"]
+    assert inventory["required_missing"]
+    assert str(tmp_path) not in json.dumps(inventory)
+
+
+def test_native_os_exception_needs_system_path_and_is_documented(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    collector = load_module("distribution_os_native", "packaging/collect_licenses.py")
+    monkeypatch.setattr(collector.sys, "platform", "darwin")
+    name, _, text, sources, exceptions = collector._native_system_attribution(
+        "/usr/lib/libSystem.B.dylib", "libSystem.B.dylib", collector.UpstreamNotices())
+    assert name == "apple-system-runtime" and not text
+    assert sources and "LGPL" in exceptions[0]
+    with pytest.raises(ValueError, match="no attributable"):
+        collector._native_system_attribution(
+            str(tmp_path / "libSystem.B.dylib"), "libSystem.B.dylib", collector.UpstreamNotices())
+    monkeypatch.setattr(collector.metadata, "distributions", lambda: [])
+    monkeypatch.setattr(collector.metadata, "packages_distributions", lambda: {})
+    collector.collect_analysis_licenses(SimpleNamespace(
+        pure=[], binaries=[("libSystem.B.dylib", "/usr/lib/libSystem.B.dylib", "BINARY")],
+        datas=[], scripts=[]), tmp_path / "attribution")
+    inventory = json.loads((tmp_path / "attribution/BUNDLED_COMPONENTS.json").read_text())
+    assert inventory["native_libraries"][0]["components"] == ["native-apple-system-runtime"]
+    component = next(item for item in inventory["components"]
+                     if item["name"] == "native-apple-system-runtime")
+    assert component["exceptions"] and component["license_files"]
+
+
+def test_upstream_download_bounds_and_host_validation(monkeypatch):
+    import io
+    collector = load_module("distribution_bounded_network", "packaging/collect_licenses.py")
+    upstream = collector.UpstreamNotices()
+    with pytest.raises(ValueError, match="untrusted"):
+        upstream.text("https://localhost/LICENSE")
+    with pytest.raises(ValueError, match="untrusted"):
+        upstream.text("http://raw.githubusercontent.com/project/LICENSE")
+    class Response(io.BytesIO):
+        def geturl(self):
+            return "https://raw.githubusercontent.com/project/v1/LICENSE"
+    monkeypatch.setattr(collector, "urlopen", lambda *args, **kwargs: Response(b"x" * (2 * 1024**2 + 1)))
+    with pytest.raises(ValueError, match="too large"):
+        upstream.text("https://raw.githubusercontent.com/project/v1/LICENSE")
+    upstream.bytes = 32 * 1024**2
+    with pytest.raises(ValueError, match="budget"):
+        upstream.text("https://raw.githubusercontent.com/project/v1/LICENSE")
+
+
+def test_windows_cpython_dependency_notices_are_not_os_exceptions(tmp_path, monkeypatch):
+    collector = load_module("distribution_windows_native", "packaging/collect_licenses.py")
+    monkeypatch.setattr(collector.sys, "platform", "win32")
+    monkeypatch.setattr(collector.sys, "base_prefix", str(tmp_path))
+    monkeypatch.setattr(collector.platform, "python_version", lambda: "3.12.16")
+    requested = []
+    def text(self, url):
+        requested.append(url)
+        return "<libffiDir>libffi-3.4.4</libffiDir>" if url.endswith("python.props") else "Exact license"
+    monkeypatch.setattr(collector.UpstreamNotices, "text", text)
+    name, version, text, _, exceptions = collector._native_system_attribution(
+        str(tmp_path / "DLLs/libffi-8.dll"), "libffi-8.dll", collector.UpstreamNotices())
+    assert (name, version, text) == ("libffi", "3.4.4", "Exact license")
+    assert any("/v3.12.16/" in url for url in requested)
+    name, _, _, _, exceptions = collector._native_system_attribution(
+        str(tmp_path / "vcruntime140.dll"), "vcruntime140.dll", collector.UpstreamNotices())
+    assert name == "microsoft-cpython-runtime"
+    assert "not a Windows OS-component exception" in exceptions[0]
+    with pytest.raises(ValueError, match="not part"):
+        collector._native_system_attribution(
+            str(tmp_path.parent / "vcruntime140.dll"), "vcruntime140.dll",
+            collector.UpstreamNotices())
+
+
+def test_native_version_query_uses_selected_binary(tmp_path, monkeypatch):
+    collector = load_module("distribution_query_native", "packaging/collect_licenses.py")
+    monkeypatch.setattr(collector.sys, "platform", "win32")
+    loaded = []
+    # Function attributes model a ctypes symbol.
+    library = type("Library", (), {})()
+    library.lzma_version_string = lambda: b"5.8.1"
+    monkeypatch.setattr(collector.ctypes, "CDLL", lambda path: loaded.append(path) or library)
+    requested = []
+    monkeypatch.setattr(collector.UpstreamNotices, "text",
+                        lambda self, url: requested.append(url) or "License text")
+    path = tmp_path / "liblzma.dll"
+    name, version, text, _, _ = collector._native_system_attribution(
+        str(path), path.name, collector.UpstreamNotices())
+    assert loaded == [str(path)]
+    assert (name, version) == ("xz", "5.8.1")
+    assert text == "License text\nLicense text"
+    assert requested[-1].endswith("/v5.8.1/COPYING.0BSD")
+
+
+def test_windows_embedded_bzip_notice_is_required(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    collector = load_module("distribution_windows_embedded", "packaging/collect_licenses.py")
+    monkeypatch.setattr(collector.metadata, "distributions", lambda: [])
+    monkeypatch.setattr(collector.metadata, "packages_distributions", lambda: {})
+    monkeypatch.setattr(collector.sys, "platform", "win32")
+    monkeypatch.setattr(collector, "_native_system_attribution",
+                        lambda *args: ("test-runtime", "1", "Native notice", [], []))
+    requested = []
+    def text(self, url):
+        requested.append(url)
+        return "bzip2-1.0.8" if url.endswith("python.props") else "Exact upstream notice"
+    monkeypatch.setattr(collector.UpstreamNotices, "text", text)
+    collector.collect_analysis_licenses(SimpleNamespace(
+        pure=[], binaries=[("_bz2.pyd", str(tmp_path / "_bz2.pyd"), "BINARY")],
+        datas=[], scripts=[]), tmp_path / "attribution")
+    inventory = json.loads((tmp_path / "attribution/BUNDLED_COMPONENTS.json").read_text())
+    bzip = next(item for item in inventory["components"]
+                if item["name"] == "python-embedded-bzip2")
+    assert bzip["version"] == "1.0.8"
+    assert bzip["files"] == ["_bz2.pyd"]
+    assert bzip["license_files"] == ["python-embedded-bzip2/LICENSE"]
+    assert any("/cpython-source-deps/bzip2-1.0.8/LICENSE" in url for url in requested)
+
+
+def test_verifier_rejects_review_gaps_unowned_native_and_wrong_python_version(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    import shutil
+    collector = load_module("distribution_verifier_fixture", "packaging/collect_licenses.py")
+    verifier = load_module("distribution_strict_verifier", "packaging/verify_build.py")
+    monkeypatch.setattr(collector.metadata, "distributions", lambda: [])
+    monkeypatch.setattr(collector.metadata, "packages_distributions", lambda: {})
+    datas = collector.collect_analysis_licenses(
+        SimpleNamespace(pure=[], binaries=[], datas=[], scripts=[]), tmp_path / "source")
+    bundle = tmp_path / "bundle"
+    for destination, path, _ in datas:
+        target = bundle / Path(destination).relative_to("licenses")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, target)
+    inventory_path = bundle / "BUNDLED_COMPONENTS.json"
+    inventory = json.loads(inventory_path.read_text())
+    inventory["review_gaps"] = ["unclosed native"]
+    inventory["native_libraries"] = [{"file": "unknown.dll", "components": []}]
+    next(item for item in inventory["components"] if item["name"] == "python")["version"] = "3.12.16"
+    inventory["python_version"] = "3.11.15"
+    inventory_path.write_text(json.dumps(inventory))
+    errors = verifier.verify_attribution(bundle)
+    assert "unclosed attribution: unclosed native" in errors
+    assert "unknown.dll: native attribution missing" in errors
+    assert "python: runtime version mismatch" in errors
 
 
 # ------------------------------------------------------------ model registry

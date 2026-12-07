@@ -11,13 +11,18 @@ plus the LGPL-3.0 and GPL-3.0 texts that the PySide6 wheels do not contain.
 from __future__ import annotations
 
 import argparse
+import ctypes
 import hashlib
 import json
 import platform
 import re
 import shutil
+import subprocess
 import sys
 import sysconfig
+import time
+from urllib.parse import quote, urlsplit
+from urllib.request import Request, urlopen
 from importlib import metadata
 from pathlib import Path
 
@@ -164,6 +169,265 @@ def _safe_name(value: str) -> str:
     return value
 
 
+class UpstreamNotices:
+    """Small, version-pinned text downloads; no archives, execution or extraction."""
+
+    def __init__(self):
+        self.cache = {}
+        self.bytes = 0
+        self.started = time.monotonic()
+
+    def text(self, url):
+        if url in self.cache:
+            return self.cache[url]
+        allowed = {"raw.githubusercontent.com", "api.github.com", "www.sqlite.org"}
+        if urlsplit(url).scheme != "https" or urlsplit(url).hostname not in allowed:
+            raise ValueError("untrusted attribution URL")
+        if len(self.cache) >= 512 or self.bytes >= 32 * 1024**2:
+            raise ValueError("attribution download budget exceeded")
+        if time.monotonic() - self.started > 600:
+            raise ValueError("attribution download time budget exceeded")
+        request = Request(url, headers={"User-Agent": "AutoHijdra-attribution/1"})
+        limit = 8 * 1024**2 if urlsplit(url).hostname == "api.github.com" else 2 * 1024**2
+        with urlopen(request, timeout=15) as response:
+            if urlsplit(response.geturl()).hostname not in allowed:
+                raise ValueError("untrusted attribution redirect")
+            raw = response.read(limit + 1)
+        if len(raw) > limit:
+            raise ValueError("attribution response too large")
+        text = raw.decode("utf-8")
+        if not text.strip() or text.lstrip().lower().startswith(("<!doctype", "<html")):
+            raise ValueError("empty or HTML attribution response")
+        self.bytes += len(raw)
+        self.cache[url] = text
+        return text
+
+
+def _command(arguments):
+    result = subprocess.run(arguments, capture_output=True, text=True, timeout=20,
+                            stdin=subprocess.DEVNULL)
+    if result.returncode:
+        raise ValueError(f"{arguments[0]} could not identify native attribution")
+    return result.stdout.strip()
+
+
+# Every selected Qt library must map to a source module. Plugins can incorporate
+# third-party code too; attribution covers the entire selected source repository,
+# including optional implementations, rather than guessing wheel configure flags.
+_QT_BASE = {"Core", "Gui", "Widgets", "Network", "DBus", "Concurrent", "Xml",
+            "OpenGL", "OpenGLWidgets", "PrintSupport", "Sql", "Test"}
+_QT_MODULES = {
+    "Svg": "qtsvg", "SvgWidgets": "qtsvg",
+    "Qml": "qtdeclarative", "QmlModels": "qtdeclarative",
+    "QmlWorkerScript": "qtdeclarative", "Quick": "qtdeclarative",
+    "QuickWidgets": "qtdeclarative", "QuickControls2": "qtdeclarative",
+    "Multimedia": "qtmultimedia", "MultimediaWidgets": "qtmultimedia",
+    "WaylandClient": "qtwayland", "WaylandCompositor": "qtwayland",
+    "XcbQpa": "qtbase", "EglFSDeviceIntegration": "qtbase",
+    "EglFsKmsSupport": "qtbase", "ShaderTools": "qtshadertools",
+}
+
+
+def _qt_repositories(files):
+    repositories = {"qtbase"}
+    for filename in files:
+        match = re.search(r"(?:libQt6|Qt6|/Qt)([A-Z][A-Za-z0-9]*?)(?:\.|/|$)", filename)
+        if match:
+            module = match.group(1)
+            if module in _QT_BASE:
+                continue
+            repository = _QT_MODULES.get(module)
+            if not repository:
+                raise ValueError(f"unmapped bundled Qt module: {module}")
+            repositories.add(repository)
+        if "/imageformats/" in filename:
+            repositories.add("qtimageformats")
+        if "wayland" in filename.lower():
+            repositories.add("qtwayland")
+    return sorted(repositories)
+
+
+def _qt_notices(version, files, upstream, emit):
+    result = []
+    for repository in _qt_repositories(files):
+        base = f"https://raw.githubusercontent.com/qt/{repository}/v{version}/"
+        tree_url = f"https://api.github.com/repos/qt/{repository}/git/trees/v{version}?recursive=1"
+        tree = json.loads(upstream.text(tree_url))
+        if tree.get("truncated") or not isinstance(tree.get("tree"), list):
+            raise ValueError(f"incomplete Qt source tree: {repository}")
+        paths = {item["path"] for item in tree["tree"] if item["type"] == "blob"}
+        attributions = sorted(path for path in paths if path.startswith("src/")
+                              and path.endswith("qt_attribution.json"))
+        if repository == "qtbase" and not attributions:
+            raise ValueError("Qt embedded attribution metadata absent")
+        for path in attributions:
+            metadata_text = upstream.text(base + quote(path))
+            # Qt's qtattributionsscanner accepts literal newlines in strings
+            # (e.g. Android usage descriptions); preserve the original bytes.
+            entries = json.loads(metadata_text, strict=False)
+            if isinstance(entries, dict):
+                entries = [entries]
+            if not isinstance(entries, list) or not entries:
+                raise ValueError(f"invalid Qt attribution: {path}")
+            folder = f"Qt-PySide6/third-party/{repository}/{Path(path).parent.as_posix()}"
+            metadata_file = emit(folder, "qt_attribution.json", metadata_text, base + quote(path))
+            for index, entry in enumerate(entries):
+                notices = [metadata_file]
+                license_names = entry.get("LicenseFile", [])
+                if isinstance(license_names, str):
+                    license_names = [license_names]
+                if not license_names:
+                    # SPDX identifiers refer to the repository's REUSE texts.
+                    identifiers = re.findall(r"[A-Za-z0-9][A-Za-z0-9.+-]*",
+                                             entry.get("LicenseId", ""))
+                    license_names = [f"/LICENSES/{identifier}.txt" for identifier in identifiers
+                                     if identifier not in {"AND", "OR", "WITH"}]
+                if not license_names:
+                    raise ValueError(f"Qt attribution lacks license text: {path}")
+                for filename in license_names:
+                    # LicenseFile may legitimately contain ../ within the repo.
+                    import posixpath
+                    relative = posixpath.normpath(
+                        filename[1:] if filename.startswith("/") else
+                        f"{Path(path).parent.as_posix()}/{filename}")
+                    if relative not in paths:
+                        raise ValueError(f"Qt license not in source tree: {relative}")
+                    url = base + quote(relative)
+                    notices.append(emit(folder, f"{index}-{Path(relative).name}",
+                                        upstream.text(url), url))
+                result.append({
+                    "name": f"qt-embedded-{repository}-{Path(path).parent.as_posix()}-{index}",
+                    "kind": "embedded-source-attribution",
+                    "version": entry.get("Version"), "license": entry.get("LicenseId"),
+                    "sources": [base + quote(path), *([entry["DownloadLocation"]]
+                                if entry.get("DownloadLocation") else [])],
+                    "files": files, "license_files": notices,
+                    "exceptions": ["Conservative coverage: all upstream attribution entries "
+                                   "in the selected Qt source module are included, even when "
+                                   "optional code is disabled in the wheel. This is not a claim "
+                                   "that every optional implementation is present."],
+                })
+    return result
+
+
+def _native_system_attribution(source, destination, upstream):
+    """Return evidence, never infer an OS exception from the basename alone."""
+    path = Path(source).resolve()
+    basename = path.name.lower()
+    if sys.platform == "darwin" and str(path).startswith(("/System/Library/", "/usr/lib/")):
+        return "apple-system-runtime", platform.mac_ver()[0], "", [
+            "https://www.apple.com/legal/sla/",
+        ], ["Apple OS component supplied by macOS; not an independently licensed "
+            "third-party wheel. System framework/library dependency, not an "
+            "application-owned replacement; no LGPL replacement exemption is implied."]
+    # Query the selected file, not whichever copy happens to be importable.
+    queries = (
+        ("lzma", "lzma_version_string", "xz", "https://raw.githubusercontent.com/tukaani-project/xz/v{}/COPYING"),
+        ("bz2", "BZ2_bzlibVersion", "bzip2", "https://raw.githubusercontent.com/libarchive/bzip2/bzip2-{}/LICENSE"),
+        ("expat", "XML_ExpatVersion", "expat", "https://raw.githubusercontent.com/libexpat/libexpat/R_{}/expat/COPYING"),
+        ("sqlite", "sqlite3_libversion", "sqlite", None),
+        ("zlib", "zlibVersion", "zlib", "https://raw.githubusercontent.com/madler/zlib/v{}/LICENSE"),
+    )
+    for needle, symbol, name, template in queries:
+        if needle not in basename or sys.platform == "linux":
+            continue
+        library = ctypes.CDLL(str(path))
+        function = getattr(library, symbol)
+        function.restype = ctypes.c_char_p
+        function.argtypes = []
+        version = function().decode("ascii").split(",")[0].removeprefix("expat_")
+        if not re.fullmatch(r"\d+(?:\.\d+)+", version):
+            raise ValueError("invalid native runtime version")
+        if name == "sqlite":
+            return name, version, (
+                "SQLite is in the public domain. All of the code and documentation "
+                "in SQLite has been dedicated to the public domain by the authors.\n"
+                "https://www.sqlite.org/copyright.html\n"), [
+                "https://www.sqlite.org/copyright.html",
+                f"https://sqlite.org/src/timeline?r=version-{version}",
+            ], ["SQLite public-domain dedication; exact native version queried."]
+        url = template.format(version.replace(".", "_") if name == "expat" else version)
+        text = upstream.text(url)
+        if name == "xz":
+            extra = url.rsplit("/", 1)[0] + (
+                "/COPYING.0BSD" if tuple(map(int, version.split("."))) >= (5, 6, 0)
+                else "/COPYING")
+            if extra != url:
+                text += "\n" + upstream.text(extra)
+        return name, version, text, [url], []
+    if sys.platform == "win32":
+        # CPython's libffi DLL is a versioned dependency of its exact source tag.
+        if basename.startswith("libffi") and path.is_relative_to(Path(sys.base_prefix).resolve()):
+            url = f"https://raw.githubusercontent.com/python/cpython/v{platform.python_version()}/PCbuild/python.props"
+            props = upstream.text(url)
+            match = re.search(r"libffi-(\d+\.\d+\.\d+)", props)
+            if not match:
+                raise ValueError("CPython libffi source version absent")
+            version = match.group(1)
+            license_url = f"https://raw.githubusercontent.com/python/cpython-source-deps/libffi-{version}/LICENSE"
+            return "libffi", version, upstream.text(license_url), [url, license_url], [
+                "CPython installation libffi DLL; version from this runtime's PCbuild dependency pin."]
+        if re.fullmatch(r"(?:vcruntime|msvcp)\d+(?:_\d+)?\.dll", basename):
+            if not path.is_relative_to(Path(sys.base_prefix).resolve()):
+                raise ValueError("Microsoft runtime is not part of the CPython installation")
+            url = f"https://raw.githubusercontent.com/python/cpython/v{platform.python_version()}/PC/crtlicense.txt"
+            return "microsoft-cpython-runtime", platform.python_version(), upstream.text(url), [
+                url,
+            ], ["Microsoft Distributable Code shipped with this CPython Windows binary "
+                "build. CPython's redistribution conditions are preserved verbatim; "
+                "this is not a Windows OS-component exception."]
+    if sys.platform == "linux":
+        try:
+            ownership = _command(["dpkg-query", "-S", str(path)])
+        except ValueError:
+            # Ubuntu usrmerge leaves package records at /lib while realpaths
+            # live at /usr/lib. Query the same system path, not a basename glob.
+            if not str(path).startswith("/usr/lib/"):
+                raise
+            ownership = _command(["dpkg-query", "-S", str(path).removeprefix("/usr")])
+        owner = ownership.splitlines()[0].split(": ")[0]
+        fields = _command(["dpkg-query", "-W", "-f=${Version}\t${source:Package}\t${source:Version}",
+                           owner]).split("\t")
+        version, package, source_version = fields
+        package = package or owner.split(":")[0]
+        copyright_file = Path("/usr/share/doc") / owner.split(":")[0] / "copyright"
+        text = copyright_file.read_text(encoding="utf-8")
+        # Debian machine-readable copyright often incorporates these by path.
+        for license_name in sorted(set(re.findall(
+                r"/usr/share/common-licenses/([A-Za-z0-9.+-]+)", text))):
+            text += "\n" + (Path("/usr/share/common-licenses") /
+                           license_name.rstrip(".")).read_text(encoding="utf-8")
+        return package, version, text, [
+            f"https://launchpad.net/ubuntu/+source/{quote(package)}/{quote(source_version or version)}",
+            f"https://sources.debian.org/src/{quote(package)}/{quote(source_version or version)}/",
+        ], []
+    if sys.platform == "darwin":
+        match = re.search(r"/Cellar/([^/]+)/([^/]+)/", str(path))
+        if match:
+            formula, cellar_version = match.groups()
+            receipt = json.loads(_command(["brew", "info", "--json=v2", formula]))["formulae"][0]
+            versions = {item["version"] for item in receipt["installed"]}
+            if cellar_version not in versions:
+                raise ValueError("Homebrew native version not installed")
+            version = cellar_version.split("_")[0]
+            urls = {
+                "xz": f"https://raw.githubusercontent.com/tukaani-project/xz/v{version}/COPYING",
+                "zlib": f"https://raw.githubusercontent.com/madler/zlib/v{version}/LICENSE",
+                "expat": f"https://raw.githubusercontent.com/libexpat/libexpat/R_{version.replace('.', '_')}/expat/COPYING",
+                "libffi": f"https://raw.githubusercontent.com/libffi/libffi/v{version}/LICENSE",
+            }
+            if formula == "sqlite":
+                return formula, version, (
+                    "SQLite is in the public domain. All authors have disclaimed copyright.\n"
+                    "https://www.sqlite.org/copyright.html\n"), [
+                        f"https://www.sqlite.org/chronology.html", receipt["urls"]["stable"]["url"],
+                    ], ["Public-domain dedication: https://www.sqlite.org/copyright.html"]
+            if formula in urls:
+                url = urls[formula]
+                return formula, version, upstream.text(url), [url, receipt["urls"]["stable"]["url"]], []
+    raise ValueError(f"no attributable native package or OS exception: {destination}")
+
+
 def collect_analysis_licenses(analysis, output: Path):
     """Collect attribution from the *actual* Analysis TOCs, after hooks run.
 
@@ -185,6 +449,9 @@ def collect_analysis_licenses(analysis, output: Path):
     components = {}
     native = []
     hooks = []
+    upstream = UpstreamNotices()
+    gaps = []
+    downloaded = {}
 
     def component(name):
         if name not in components:
@@ -221,7 +488,8 @@ def collect_analysis_licenses(analysis, output: Path):
             for name in sorted(owners):
                 component(name)["files"].append(destination)
             if kind == "native":
-                native.append({"file": destination, "components": sorted(owners)})
+                native.append({"file": destination, "components": sorted(owners),
+                               "_source": str(source_path) if source else ""})
 
     selected = {name: installed[name] for name in components if name in installed}
     # The bootloader/loader is embedded regardless of whether hooks are selected.
@@ -235,11 +503,14 @@ def collect_analysis_licenses(analysis, output: Path):
     datas = license_datas(selected)
     output.mkdir(parents=True, exist_ok=True)
 
-    def add_text(folder, filename, text):
+    def add_text(folder, filename, text, url=None):
+        _safe_name(f"{folder}/{filename}")
         path = output / folder / filename
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
         datas.append((str(path), f"licenses/{folder}"))
+        if url:
+            downloaded[f"{folder}/{filename}"] = url
         return f"{folder}/{filename}"
 
     # Own Python attribution; never accidentally rely on typing-extensions.
@@ -252,15 +523,56 @@ def collect_analysis_licenses(analysis, output: Path):
         if re.search(r"(?i)(libpython|python\d+|Python(?:\.framework)?(?:/|$))", item["file"])
     ]]
     python_license = _python_license()
-    if python_license:
-        add_text("Python", "LICENSE.txt", python_license.read_text(encoding="utf-8"))
-    datas.append((str(ROOT / "packaging/licenses/Python-3.11.15-ACKNOWLEDGEMENTS.rst"),
-                  "licenses/Python"))
+    python_base = f"https://raw.githubusercontent.com/python/cpython/v{python['version']}/"
+    try:
+        add_text("Python", "LICENSE.txt",
+                 python_license.read_text(encoding="utf-8") if python_license else
+                 upstream.text(python_base + "LICENSE"),
+                 None if python_license else python_base + "LICENSE")
+        add_text("Python", "ACKNOWLEDGEMENTS.rst",
+                 upstream.text(python_base + "Doc/license.rst"),
+                 python_base + "Doc/license.rst")
+    except (OSError, ValueError) as exc:
+        gaps.append(f"python: exact-version attribution unavailable: {exc}")
     # Full stdlib third-party acknowledgements, when provided by the interpreter.
     for filename in ("LICENSE", "LICENSE.txt"):
         path = Path(sysconfig.get_path("stdlib")) / "LICENSES" / filename
         if path.is_file():
             datas.append((str(path), "licenses/Python"))
+    # Windows CPython statically links these into extension modules, so there
+    # may be no standalone DLL in Analysis from which to collect attribution.
+    if sys.platform == "win32" and any(
+        Path(item["file"]).name.startswith(("_bz2.", "_lzma.", "_ctypes."))
+        for item in native
+    ):
+        try:
+            props_url = python_base + "PCbuild/python.props"
+            props = upstream.text(props_url)
+            for module, dependency, filename in (
+                ("_bz2", "bzip2", "LICENSE"), ("_lzma", "xz", "COPYING"),
+                ("_ctypes", "libffi", "LICENSE"),
+            ):
+                bundled = [item["file"] for item in native
+                           if Path(item["file"]).name.startswith(module + ".")]
+                if not bundled:
+                    continue
+                match = re.search(rf"{dependency}-(\d+(?:\.\d+)+)", props)
+                if not match:
+                    raise ValueError(f"CPython {dependency} dependency version absent")
+                version = match.group(1)
+                url = (f"https://raw.githubusercontent.com/python/cpython-source-deps/"
+                       f"{dependency}-{version}/{filename}")
+                entry = component(f"python-embedded-{dependency}")
+                entry.update(kind="embedded-source-attribution", version=version,
+                             sources=[props_url, url], files=bundled)
+                entry["license_files"].append(add_text(
+                    entry["name"], filename, upstream.text(url), url))
+                if dependency == "xz" and tuple(map(int, version.split("."))) >= (5, 6, 0):
+                    extra_url = url.rsplit("/", 1)[0] + "/COPYING.0BSD"
+                    entry["license_files"].append(add_text(
+                        entry["name"], "COPYING.0BSD", upstream.text(extra_url), extra_url))
+        except (OSError, ValueError) as exc:
+            gaps.append(f"python: Windows embedded dependency notices unavailable: {exc}")
 
     qt_names = {"pyside6", "pyside6-essentials", "pyside6-addons", "shiboken6"}
     if qt_names & components.keys():
@@ -285,9 +597,33 @@ def collect_analysis_licenses(analysis, output: Path):
         for name in (qt_names & components.keys()) | {"qt"}:
             components[name]["license_files"].extend(
                 ["Qt-PySide6/LGPL-3.0.txt", "Qt-PySide6/GPL-3.0.txt", "Qt-PySide6/NOTICE.txt"])
+        try:
+            for embedded in _qt_notices(qt_version, qt["files"], upstream, add_text):
+                components[embedded["name"]] = embedded
+            qt["license_files"].extend(
+                filename for embedded in components.values()
+                if embedded["name"].startswith("qt-embedded-")
+                for filename in embedded["license_files"])
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            gaps.append(f"qt: exact-version embedded attribution unavailable: {exc}")
 
     openssl_files = [item["file"] for item in native
-                     if re.search(r"(?i)(libssl|libcrypto|ssleay|libeay)", item["file"])]
+                     if not item["components"] and
+                     re.search(r"(?i)(libssl|libcrypto|ssleay|libeay)", item["file"])]
+    for item in native:
+        if item["file"] in openssl_files and re.search(r"(?i)(crypto|libeay)", item["file"]):
+            try:
+                library = ctypes.CDLL(item["_source"])
+                function = getattr(library, "OpenSSL_version", None) or library.SSLeay_version
+                function.restype = ctypes.c_char_p
+                function.argtypes = [ctypes.c_int]
+                import ssl
+                if function(0).decode("ascii").split()[1] != ssl.OPENSSL_VERSION.split()[1]:
+                    gaps.append(f"{item['file']}: OpenSSL copy differs from the interpreter; "
+                                "requires separate exact-version attribution")
+            except (OSError, AttributeError, ValueError) as exc:
+                gaps.append(f"{item['file']}: OpenSSL native version not verified "
+                            f"({type(exc).__name__})")
     if "_ssl" in sys.builtin_module_names:
         # python-build-standalone may compile _ssl and OpenSSL into libpython.
         openssl_files.extend(path for path in python["files"]
@@ -305,7 +641,6 @@ def collect_analysis_licenses(analysis, output: Path):
                        for name, _ in imports):
                 openssl_files.append(_safe_name(destination))
     openssl_files = sorted(set(openssl_files))
-    openssl_missing = []
     if openssl_files:
         import ssl
         openssl = component("openssl")
@@ -314,17 +649,20 @@ def collect_analysis_licenses(analysis, output: Path):
                        sources=[f"https://github.com/openssl/openssl/tree/openssl-{version}"])
         openssl["license"] = "Apache-2.0" if ssl.OPENSSL_VERSION_INFO[0] >= 3 else "legacy OpenSSL"
         openssl["files"] = openssl_files
-        if ssl.OPENSSL_VERSION_INFO[0] >= 3:
-            datas.append((str(ROOT / "packaging/licenses/OpenSSL-3-LICENSE.txt"), "licenses/OpenSSL"))
-        else:
-            # Legacy text is only valid for the release it was sourced from.
-            openssl_missing.append(
-                f"openssl {version}: supply the license for this exact legacy upstream release")
+        tag = f"openssl-{version}" if ssl.OPENSSL_VERSION_INFO[0] >= 3 else (
+            f"OpenSSL_{version.replace('.', '_')}")
+        url = f"https://raw.githubusercontent.com/openssl/openssl/{tag}/" + (
+            "LICENSE.txt" if ssl.OPENSSL_VERSION_INFO[0] >= 3 else "LICENSE")
+        openssl["sources"] = [f"https://github.com/openssl/openssl/tree/{tag}"]
+        try:
+            add_text("OpenSSL", "LICENSE.txt", upstream.text(url), url)
+        except (OSError, ValueError) as exc:
+            gaps.append(f"openssl: exact-version license unavailable: {exc}")
         add_text("OpenSSL", "NOTICE.txt",
                  f"OpenSSL {version}. Copyright The OpenSSL Project Authors.\n"
                  f"Source: {openssl['sources'][0]}\n"
-                 "Version is the build interpreter's ssl.OPENSSL_VERSION; native filenames "
-                 "are recorded separately. Other OpenSSL copies may require separate attribution.\n")
+                 "Version is the build interpreter's ssl.OPENSSL_VERSION. Only its "
+                 "dependencies are covered; other wheel copies retain their own attribution.\n")
 
     if "pyinstaller" in components:
         pi = components["pyinstaller"]
@@ -368,6 +706,45 @@ def collect_analysis_licenses(analysis, output: Path):
                      in Path(source).parts else "pyinstaller")
             add_text(owner, f"{destination}-COPYRIGHT.txt", "\n".join(header) + "\n")
 
+    # Standard-library extensions belong to this interpreter, not arbitrary
+    # wheel/native code. Incorporated-code notices come from this CPython tag.
+    stdlib = Path(sysconfig.get_path("stdlib")).resolve()
+    for item in native:
+        source = Path(item["_source"]) if item["_source"] else None
+        if item["file"] in python["files"]:
+            item["components"] = sorted(set(item["components"]) | {"python"})
+        elif (not item["components"] and source and source.is_relative_to(stdlib)
+              and "site-packages" not in source.parts
+              and (source.suffix.lower() in {".so", ".pyd", ".dylib"}
+                   or ".so." in source.name)):
+            item["components"] = ["python"]
+            python["files"].append(item["file"])
+        if item["file"] in openssl_files and not item["components"]:
+            item["components"] = ["openssl"]
+        if not item["components"]:
+            try:
+                name, version, text, sources, exceptions = _native_system_attribution(
+                    item["_source"], item["file"], upstream)
+                name = f"native-{_normalize(name)}"
+                if name in components and components[name]["version"] != version:
+                    name += f"-{_normalize(version)}"
+                entry = component(name)
+                entry.update(kind="native-library", version=version, sources=sources,
+                             exceptions=exceptions)
+                entry["files"].append(item["file"])
+                if text:
+                    entry["license_files"].append(add_text(name, "COPYRIGHT.txt", text))
+                elif exceptions:
+                    entry["license_files"].append(add_text(
+                        name, "OS-COMPONENT-EXCEPTION.txt", "\n".join(exceptions + sources) + "\n"))
+                item["components"] = [name]
+            except (OSError, ValueError, subprocess.SubprocessError, KeyError) as exc:
+                # Keep published diagnostics free of private machine paths.
+                gaps.append(f"{item['file']}: native attribution unresolved "
+                            f"({type(exc).__name__}); require package copyright or "
+                            "a source-path-proven OS-component exception")
+        item.pop("_source")
+
     # Destination collisions are errors, not silent last-file-wins copies.
     files = {}
     for source, folder in sorted(set(datas)):
@@ -376,13 +753,15 @@ def collect_analysis_licenses(analysis, output: Path):
         if relative in files and files[relative]["sha256"] != digest:
             raise ValueError(f"conflicting license destination: {relative}")
         files[relative] = {"file": relative, "sha256": digest,
-                          "provenance": "repository" if Path(source).is_relative_to(ROOT / "packaging/licenses")
+                          "provenance": "versioned upstream" if relative in downloaded else
+                          "repository" if Path(source).is_relative_to(ROOT / "packaging/licenses")
                           or Path(source).parent == ROOT else "installed component"}
+        if relative in downloaded:
+            files[relative]["source_url"] = downloaded[relative]
         prefix = relative.split("/")[0]
         name = "python" if prefix == "Python" else "openssl" if prefix == "OpenSSL" else prefix
         if name in components:
             components[name]["license_files"].append(relative)
-    gaps = list(openssl_missing)
     for name, item in sorted(components.items()):
         item["files"] = sorted(set(item["files"]))
         item["license_files"] = sorted(set(item["license_files"]))
@@ -396,18 +775,12 @@ def collect_analysis_licenses(analysis, output: Path):
         gaps.append("pyinstaller: COPYING.txt with bootloader exception missing")
     if "python" in components and "Python/LICENSE.txt" not in files:
         gaps.append("python: full interpreter LICENSE.txt missing")
+    if "Python/ACKNOWLEDGEMENTS.rst" not in files:
+        gaps.append("python: version-matched incorporated-software acknowledgements missing")
     if "openssl" in components and not any(
         path.startswith("OpenSSL/") and "LICENSE" in Path(path).name for path in files
     ):
         gaps.append("openssl: required license text missing")
-    # Native binaries not owned by a wheel remain visible, not guessed away.
-    for item in native:
-        if not item["components"]:
-            name = item["file"]
-            if name in python["files"]:
-                item["components"] = ["python"]
-            elif name in openssl_files:
-                item["components"] = ["openssl"]
     inventory = {
         "schema_version": 1, "platform": sys.platform,
         "python_version": platform.python_version(),
@@ -416,24 +789,12 @@ def collect_analysis_licenses(analysis, output: Path):
         "runtime_hooks": sorted(hooks),
         "license_files": [files[name] for name in sorted(files)],
         "required_missing": gaps,
-        "review_gaps": [
-            f"{item['file']}: native library has no distribution owner; review upstream attribution"
-            for item in native if not item["components"]
-        ] + ([
-            "Qt: LGPL/GPL texts cover the framework, not all embedded third-party "
-            "code; review the versioned Qt module source attribution metadata "
-            "against the selected native libraries."
-        ] if "qt" in components else []) + ([
-            "OpenSSL: reported version comes from the interpreter; verify any "
-            "additional wheel-bundled copies against their own source versions."
-        ] if "openssl" in components else []) + ([
-            "Python: incorporated-software acknowledgements are sourced from "
-            "CPython 3.11.15; compare with the actual interpreter's version "
-            "when it differs, and review non-Python native dependency notices."
-        ] if platform.python_version() != "3.11.15" else []),
+        "review_gaps": [],
     }
     path = output / "BUNDLED_COMPONENTS.json"
     path.write_text(json.dumps(inventory, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    if gaps:
+        raise ValueError("required installer attribution missing: " + "; ".join(gaps))
     return [(f"{folder}/{Path(source).name}", source, "DATA") for source, folder in datas] + [
         ("licenses/BUNDLED_COMPONENTS.json", str(path), "DATA")]
 

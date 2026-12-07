@@ -486,7 +486,10 @@ Candidate v0.2.1 source now detects ties between dominant normalized
 direction cosines within `1e-12` and deterministically withholds estimates
 with an explicit tie reason. Tests cover exact ties represented with
 floating-point roundoff, different planes and reordered/flipped axes, plus
-nearby non-tie angles. Final integrated cross-platform results are pending.
+nearby non-tie angles. The six-environment patch matrix at `8132f271`
+passed on macOS, Windows and Linux with Python 3.11/3.12:
+[observed test run](https://github.com/abachu2005/AutoHijdra/actions/runs/47739829092).
+Final published-asset verification remains a separate gate.
 This removes the platform-dependent decision from the candidate source;
 it does not make the exactly tied grid estimable or change frozen v2 results.
 

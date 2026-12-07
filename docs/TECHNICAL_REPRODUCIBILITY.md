@@ -1,4 +1,4 @@
-# Technical reproducibility — v0.1.1 and v0.2.0
+# Technical reproducibility — historical releases and v0.2.1 closure
 This release separates technical verification, public reference-mask workflow
 demonstrations, current CT component evaluation, and historical research outputs.
 None establishes independent clinical Hijdra accuracy, outcome prediction, or
@@ -16,6 +16,32 @@ release 0.1.1 and is unchanged. The section after it lists the evidence of
 the v2 corrected rerun that accompanies release 0.2.0. The build and
 contract sections further down were written for the 0.1.1 archives; their
 commands name `v0.1.1` because that is the release they were run for.
+
+## Patch reconstruction and real-data verification
+
+The separate `research/reproducibility/closure-v021/` bridge preserves the
+original hashes and publishes normalized before/after rebuilding inputs,
+the recovered registration summarizer, and the historical-source map.
+It does not modify frozen v2 evidence or supply historical Río predictions.
+
+```sh
+python -m research.tools.rebuild_public_evidence rebuild --output rebuilt-closure
+python -m research.tools.rebuild_public_evidence verify-source --release-source V020_SOURCE
+```
+
+`V020_SOURCE` is a separately extracted immutable v0.2.0 source archive.
+Processing files are byte-compared, while the model registry is compared
+semantically. Registration floating-point values use `1e-12` absolute/relative
+cross-platform tolerance; case IDs, structures, hashes and decisions are exact.
+The commands are tested from public-source extraction.
+
+The [public-data instructions](PUBLIC_DATA_REPRODUCTION.md) include the
+separate BHSD and Seg-CQ500 inference routes and obtainable Río reference-mask
+route. Their pixel-free specifications freeze source hashes, case denominators,
+settings and tolerances before acquisition. The release accounting record is
+assembled only from successful, hash-linked terminal reports, and retains
+cohort-specific comparisons, runtime/setup hashes and scripted review/export
+evidence. A reference-mask route is never counted as model inference.
 
 ## Terminal evidence accounting — 2026-12-03
 `research/reproducibility/public_freeze_terminal_summary_20261203.json` records

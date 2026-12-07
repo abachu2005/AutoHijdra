@@ -22,6 +22,7 @@ def verify_attribution(folder: Path) -> list[str]:
         if inventory["schema_version"] != 1:
             return ["unsupported attribution inventory schema"]
         errors.extend(inventory["required_missing"])
+        errors.extend(f"unclosed attribution: {gap}" for gap in inventory.get("review_gaps", []))
         indexed = {}
         for record in inventory["license_files"]:
             name = record["file"]
@@ -42,9 +43,34 @@ def verify_attribution(folder: Path) -> list[str]:
             for filename in required:
                 if filename not in indexed:
                     errors.append(f"{name}: attribution not indexed: {filename}")
-        # Review gaps are transparent evidence, not invented licence restrictions.
-        for gap in inventory.get("review_gaps", []):
-            print(f"REVIEW: {gap}")
+            if name == "python":
+                if component["version"] != inventory["python_version"]:
+                    errors.append("python: runtime version mismatch")
+                if "Python/ACKNOWLEDGEMENTS.rst" not in required:
+                    errors.append("python: incorporated-software acknowledgements missing")
+                else:
+                    expected = ("https://raw.githubusercontent.com/python/cpython/"
+                                f"v{component['version']}/Doc/license.rst")
+                    if indexed.get("Python/ACKNOWLEDGEMENTS.rst", {}).get("source_url") != expected:
+                        errors.append("python: acknowledgements source version mismatch")
+            if name == "qt" and not any(
+                item["name"].startswith("qt-embedded-")
+                and item["kind"] == "embedded-source-attribution"
+                for item in inventory["components"]
+            ):
+                errors.append("qt: embedded third-party attribution missing")
+            if name == "pyinstaller" and not any(
+                filename.startswith("pyinstaller/") and Path(filename).name == "COPYING.txt"
+                for filename in required
+            ):
+                errors.append("pyinstaller: bootloader exception text missing")
+        names = {item["name"] for item in inventory["components"]}
+        for native in inventory["native_libraries"]:
+            if not native["components"]:
+                errors.append(f"{native['file']}: native attribution missing")
+            for owner in native["components"]:
+                if owner not in names:
+                    errors.append(f"{native['file']}: unknown attribution owner: {owner}")
     except (ValueError, KeyError, TypeError) as exc:
         errors.append(f"invalid attribution inventory: {exc}")
     return sorted(set(errors))
@@ -124,15 +150,19 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         inventory = json.loads((folder / "BUNDLED_COMPONENTS.json").read_text(encoding="utf-8"))
         known_native = {record["file"] for record in inventory["native_libraries"]}
-        # Detect additions to the artifact since Analysis. These are evidence
-        # gaps, not an invented license obligation for an unidentified binary.
+        # Added native payloads must be attributed too, not just logged.
+        extra_native = []
         for candidate in args.app.rglob("*"):
             if candidate.is_file() and (
                 candidate.suffix.lower() in {".dll", ".dylib", ".pyd", ".so"}
                 or ".so." in candidate.name
             ):
                 if not any(candidate.as_posix().endswith("/" + name) for name in known_native):
-                    print(f"REVIEW: native artifact not in Analysis inventory: {candidate.name}")
+                    extra_native.append(candidate.name)
+        if extra_native:
+            print("FAIL: native artifacts not in Analysis inventory: "
+                  + ", ".join(sorted(set(extra_native))), file=sys.stderr)
+            return 1
     print("OK: component inventory and attribution digests verified")
 
     if args.launch:

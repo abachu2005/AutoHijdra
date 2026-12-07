@@ -16,19 +16,20 @@ immutable historical citations and remaining integration facts see
 - Deterministic estimator abstention for exactly tied dominant world-axis
   directions: normalized direction cosines within `1e-12` are a tie.
   Exact 45-degree cases no longer depend on platform rounding. Non-tie
-  oblique orientations remain eligible. Regression tests are present;
-  final integrated cross-platform verification is pending.
+  oblique orientations remain eligible. The six OS/Python environments
+  passed at `8132f271`; final release-source verification is still required.
 - Pixel-free historical reconstruction bridge in
   `research/reproducibility/closure-v021/`: normalized inputs, original
   archive/member hashes, frozen source/configuration maps and recovered
   registration summarizer. It supports rebuilding historical summaries
   and decisions without distributing CTs, masks, weights or atlas pixels.
   It does not independently reproduce unpublished historical Swin inference.
-  Final public-archive rebuild verification is pending.
+  Public-checkout rebuilding and extracted-source contracts passed at
+  `8132f271`; final published archive verification remains required.
 - Six retrieved, verified historical registration timing samples, each
   8/8 completed cases, kept cohort/mode-separated. This is registration-only
   development evidence, not inference throughput or reader-time savings.
-- Setup documentation is being aligned with explicit nnU-Net
+- Setup documentation uses explicit nnU-Net
   `--disable_tta -npp 1 -nps 1` arguments. Real upstream acquisition and
   bounded real-data CI, packaging and site work are being integrated;
   their completion is not claimed here.

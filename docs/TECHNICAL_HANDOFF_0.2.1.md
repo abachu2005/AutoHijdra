@@ -167,7 +167,13 @@ The historical v0.2.0 platform-dependent tie remains recorded in
 [LIMITATIONS.md](LIMITATIONS.md#53-a-grid-rotated-in-plane-by-exactly-45-degrees-may-get-no-estimate).
 `tests/test_estimated_scoring.py` covers rounding representations, plane
 choices, axis permutations/flips and non-tie neighbors. Final integrated
-cross-platform test results are **PENDING**, not inferred from source.
+cross-platform test results passed in
+[the six-environment matrix](https://github.com/abachu2005/AutoHijdra/actions/runs/47739829092):
+Python 3.11/3.12 on macOS/Linux each passed 981 tests with two optional skips;
+Windows each passed 979 with four optional skips. No failures/errors,
+desktop acceptance skips or required-suite deficits occurred. Source commit
+was `8132f271da4f0d3cf916a924d8cc7aa1d28bcd11`; subsequent source changes
+still require final release CI.
 
 The setup recipe uses explicit nnU-Net arguments
 `--disable_tta -npp 1 -nps 1`. Do not silently claim this is the exact
@@ -190,6 +196,16 @@ review invalidation, preserved historical revision, final export and saved
 case reopening. This is a geometry-only reference-mask demonstration,
 not atlas-registration validation, model inference or historical Swin replay.
 BHSD and Seg-CQ500 inference are still running; they are not counted complete.
+
+The [native installer preflight](https://github.com/abachu2005/AutoHijdra/actions/runs/47739860736)
+passed Linux AppImage, macOS DMG and Windows installer checks, plus their
+combined digest gate, at `8132f271`. The checks include offscreen launch,
+frozen executable synthetic review/export, read-only DMG mount and signature
+integrity, Windows silent installation/uninstallation, and AppImage extraction.
+They are not human usability evidence. Attribution review gaps are being
+closed separately before final publication. The evidence-archive job correctly
+refused to proceed without the unfinished real-data accounting record; this
+preflight is not a successful release or evidence-archive publication.
 
 ## Cloud state and cost
 

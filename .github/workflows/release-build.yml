@@ -69,6 +69,11 @@ jobs:
           path: .research-cache/release-verification
       - name: Install synthetic demonstration dependencies
         run: python -m pip install ".[research]"
+      - name: Check real-data processing source equivalence
+        run: >
+          python packaging/check_real_data_verification.py
+          --record research/reproducibility/closure-v021/public_evaluation_release_record.json
+          --repository-url "https://github.com/${{ github.repository }}"
       - name: Prepare hash-linked verification attestation
         run: |
           python - <<'PY'
@@ -317,7 +322,7 @@ jobs:
       - name: Require the test matrix and the quickstart to have passed on this commit
         shell: bash
         run: |
-          for workflow in test quickstart public-data-verification.yml; do
+          for workflow in test quickstart; do
             url=""
             for attempt in $(seq 1 60); do
               url=$(gh run list --workflow "$workflow" --commit "$GITHUB_SHA" --status success \
@@ -326,12 +331,23 @@ jobs:
               sleep 30
             done
             [[ -n "$url" ]] || { echo "no successful $workflow run for $GITHUB_SHA" >&2; exit 1; }
-            if [[ "$workflow" == "public-data-verification.yml" ]]; then
-              echo "public_data_run=$url" >> "$GITHUB_ENV"
-            else
-              echo "${workflow}_run=$url" >> "$GITHUB_ENV"
-            fi
+            echo "${workflow}_run=$url" >> "$GITHUB_ENV"
           done
+      - name: Verify the observed real-data run and report hashes
+        shell: bash
+        run: |
+          python packaging/check_real_data_verification.py \
+            --record research/reproducibility/closure-v021/public_evaluation_release_record.json \
+            --repository-url "https://github.com/${GITHUB_REPOSITORY}" \
+            --verify-run --output real-data-gate.json
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          result = json.loads(Path("real-data-gate.json").read_text())
+          with open(os.environ["GITHUB_ENV"], "a") as stream:
+              stream.write(f"public_data_run={result['run_url']}\n")
+              stream.write(f"public_data_source_commit={result['source_commit']}\n")
+          PY
       - name: Assemble assets, download manifest, attestation and checksums
         shell: bash
         run: |
@@ -373,6 +389,11 @@ jobs:
               "test_matrix_run": os.environ["test_run"],
               "quickstart_run": os.environ["quickstart_run"],
               "real_public_data_run": os.environ["public_data_run"],
+              "real_public_data_source_commit": os.environ["public_data_source_commit"],
+              "real_public_data_source_contract": "processing-source equivalence, not same commit",
+              "real_public_data_release_record_sha256": hashlib.sha256(Path(
+                  "research/reproducibility/closure-v021/public_evaluation_release_record.json"
+              ).read_bytes()).hexdigest(),
               "assets": {name: entry(root / name) for name in sorted(expected)},
               "built_from": "this commit, by the release workflow; nothing is uploaded by hand",
               "archival_deposit": {"status": "none_at_publication", "doi": None},
