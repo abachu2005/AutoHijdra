@@ -782,9 +782,14 @@ def test_case_record_archive_is_published_only_after_its_members_are_checked(tmp
         evidence.public_record_archive(tmp_path / "root", "research/reproducibility/v2/other.zip")
 
 
-def test_release_record_of_the_rerun_is_valid_current_evidence(tmp_path):
+def test_release_record_of_the_rerun_is_valid_historical_evidence(tmp_path, monkeypatch):
     record = evidence.ROOT / "research/reproducibility/v2/public_ct_v2_release_record.json"
     payload = json.loads(record.read_text(encoding="utf-8"))
+    assert payload["release"] == "v0.2.0"
+    if evidence.RELEASE != payload["release"]:
+        with pytest.raises(ValueError, match="explicitly attest release"):
+            evidence._validate_current(payload, "public_evaluation")
+    monkeypatch.setattr(evidence, "RELEASE", payload["release"])
     evidence._validate_current(payload, "public_evaluation")
     # Accounting only: every case is completed or failed, cohort by cohort.
     assert payload["attempted"] == sum(c["denominator"] for c in payload["cohorts"].values())

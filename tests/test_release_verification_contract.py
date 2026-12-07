@@ -42,11 +42,11 @@ def test_concrete_source_version_and_citation_match():
     from importlib.resources import files
     import autohijdra
 
-    assert autohijdra.__version__ == "0.2.0"
+    assert autohijdra.__version__ == "0.2.1"
     assert files("autohijdra").joinpath("resources/models.json").is_file()
-    assert sync.read_version(ROOT) == "0.2.0"
-    assert sync._match(ROOT / "pyproject.toml", sync.PROJECT_RE, "project version") == "0.2.0"
-    assert sync._match(ROOT / "CITATION.cff", sync.CITATION_RE, "citation version") == "0.2.0"
+    assert sync.read_version(ROOT) == "0.2.1"
+    assert sync._match(ROOT / "pyproject.toml", sync.PROJECT_RE, "project version") == "0.2.1"
+    assert sync._match(ROOT / "CITATION.cff", sync.CITATION_RE, "citation version") == "0.2.1"
     citation = (ROOT / "CITATION.cff").read_text()
     _check_citation_publication(citation)
     # The repository's citation file never carries a DOI that was not issued.

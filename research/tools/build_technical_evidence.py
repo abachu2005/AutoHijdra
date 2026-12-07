@@ -171,7 +171,8 @@ SOURCE_TREES = (
     ("packaging", ".py"), ("packaging", ".spec"), ("packaging", ".iss"),
     ("packaging", ".json"), ("packaging", ".sh"), ("packaging", ".md"),
     ("packaging/download", ".html"),
-    ("packaging/licenses", ".txt"), ("src/autohijdra/resources", ".md"),
+    ("packaging/licenses", ".txt"), ("packaging/licenses", ".rst"),
+    ("packaging/licenses", ".md"), ("src/autohijdra/resources", ".md"),
     (".github/workflows", ".yml"), (".github/workflows", ".yaml"),
     (".github/ISSUE_TEMPLATE", ".yml"), (".github/ISSUE_TEMPLATE", ".md"),
     ("docs", ".md"), ("resources", ".json"),
@@ -635,7 +636,8 @@ def validate_archive(path: Path, *, max_bytes: int = 128 * 1024 * 1024) -> dict[
         manifest = json.loads(archive.read("manifest.json"))
         if not isinstance(manifest, dict) or manifest.get("schema_version") != "1.0":
             raise ValueError("missing or unsupported archive schema_version")
-        if manifest.get("release") != RELEASE or manifest.get("pixel_free") is not True:
+        archived_release = manifest.get("release")
+        if archived_release not in {RELEASE, "v0.1.1", "v0.2.0"} or manifest.get("pixel_free") is not True:
             raise ValueError("wrong release or missing pixel-free contract")
         inventory = manifest.get("files", {})
         if set(inventory) != set(names) - {"manifest.json"}:
@@ -677,7 +679,13 @@ def validate_archive(path: Path, *, max_bytes: int = 128 * 1024 * 1024) -> dict[
             verify_synthetic_result(json.loads(archive.read("current/synthetic_demo.json")))
         elif kind != "public_source":
             raise ValueError("unknown archive kind")
-        elif not (REQUIRED_SOURCE_MEMBERS | {"source_inventory.json"}).issubset(inventory):
+        elif not (
+            (REQUIRED_SOURCE_MEMBERS if archived_release == RELEASE else
+             REQUIRED_SOURCE_MEMBERS - {
+                 "research/tools/rebuild_public_evidence.py",
+                 "research/tests/test_public_evidence_rebuild.py",
+             }) | {"source_inventory.json"}
+        ).issubset(inventory):
             raise ValueError("incomplete public source archive")
         if kind == "public_source":
             recorded = json.loads(archive.read("source_inventory.json"))

@@ -26,8 +26,13 @@ def test_public_inputs_rebuild_every_frozen_number_and_decision():
     registration = rebuild.registration_rebuild(
         CLOSURE, rebuild.read_json(CLOSURE / "registration_inputs.json"))
     assert registration == rebuild.read_json(CLOSURE / "registration_summary.json")
-    assert registration == rebuild.read_json(
+    historical = rebuild.read_json(
         ROOT / "research/reproducibility/v2/registration_development_summary.json")
+    # Public export normalizes machine provenance in the frozen file. Compare
+    # recovered numerical sections, not those deliberately normalized bytes.
+    assert {k: v for k, v in registration.items() if k != "provenance"} == {
+        k: v for k, v in historical.items() if k != "provenance"
+    }
 
 
 def test_original_and_normalized_hash_contracts_are_distinct():

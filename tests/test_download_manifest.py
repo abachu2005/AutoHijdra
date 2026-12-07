@@ -138,10 +138,9 @@ setImmediate(() => console.log(JSON.stringify(elements)));
         process = subprocess.run([node, "-e", harness.replace("DATA", json.dumps(data))
                                   .replace("SCRIPT", script)], capture_output=True, text=True, check=True)
         elements = json.loads(process.stdout)
-        assert elements["download-source"]["hidden"] is False
-        assert elements["download-source"]["href"] == entry["url"]
-        assert elements["download-macos"]["hidden"] is True
-        assert "not published" in elements["release-status"]["textContent"]
+        # The repository page is a template. Even valid-looking adjacent JSON
+        # cannot activate links without the preparer's pinned publication trust.
+        assert not any(element.get("href") for element in elements.values())
 
 
 def test_reproducibility_manifest_is_external_and_reports_drift(tmp_path, monkeypatch):
