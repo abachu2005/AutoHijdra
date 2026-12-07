@@ -6,7 +6,7 @@ device and must not be used for patient care. Its regional proposals are
 unvalidated. A proposal stays separate from the reviewed grade until a
 reviewer explicitly acts on it.
 
-This guide describes release 0.2.0. What differs from release 0.1.1 is
+This guide describes the 0.2.1 source and its compatible 0.2.0 workflow. What differs from release 0.1.1 is
 listed in
 [CHANGELOG.md](../CHANGELOG.md). For a first run, start with the
 [quickstart](QUICKSTART.md). Error messages are explained in

@@ -5,16 +5,17 @@ proposals are unvalidated, and nothing it produces should inform patient care.
 
 This page takes you from a source checkout to a reviewed, exported case using
 only synthetic data, and then shows the same steps for your own CT and blood
-mask. It describes release 0.2.0. Release 0.1.1 lacks several of the commands
+mask. It describes the 0.2.1 source and the compatible 0.2.0 workflow. Release 0.1.1 lacks several of the commands
 used here; its own quickstart is in the 0.1.1 source archive.
 
 Commands are for bash or zsh on macOS or Linux. On Windows the `autohijdra`
 commands are the same in PowerShell; replace the line-continuation `\` with a
 backtick or put the command on one line. Each section says what was actually
 run when the page was checked on 2026-12-04 (macOS, Python 3.11, source
-installation). The Windows and Linux routes were not run by hand; the
-`quickstart` workflow in `.github/workflows` is set up to run section 2 on all
-three systems from an installed wheel.
+installation). The complete synthetic workflow subsequently passed from clean
+installed wheels on Windows, Linux and macOS in
+[the patch quickstart run](https://github.com/abachu2005/AutoHijdra/actions/runs/47738291850).
+These are automated software checks, not a human usability study.
 
 ## 1. Install
 
@@ -32,15 +33,15 @@ python -m pip install -e '.[desktop,test]'
 Leave out `desktop` if you only want the command line; processing, review and
 export do not need Qt. The source archive for a release is the asset named
 `AutoHijdra-source.zip` on the
-[release page](https://github.com/abachu2005/AutoHijdra/releases/tag/v0.2.0),
+[verified downloads page]([endpoint-redacted]),
 with its checksum in `SHA256SUMS.txt`. The same page has unsigned desktop
 installers for macOS, Windows and Linux. A 0.2.0 installer's application also
 runs the command line when it is started with arguments; the 0.1.1 installers
 contain the desktop application only.
 
-*Not run for this page:* the five commands above (the machine had no room for
-a second environment; an existing editable install was used) and the
-installers.
+The original manual check used an existing editable install; the later CI
+run built and installed a wheel in clean environments. Installer-specific
+checks are recorded separately in the release publication attestation.
 
 Check the installation:
 

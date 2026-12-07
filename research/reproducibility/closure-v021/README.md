@@ -18,6 +18,11 @@ from inputs.json, not the stored rebuilt outputs. Registration tables rebuild
 from registration_inputs.json and the recovered, original-byte summarizer.
 Only fourteen atlas centroid coordinates are supplied, not atlas pixels.
 NumPy is required for registration percentile/landmark calculations.
+Registration reconstruction is deterministic within one runtime. Across
+NumPy versions and platforms, floating-point values are compared with
+`1e-12` absolute/relative tolerance; structural fields, case IDs, counts,
+hashes and acceptance decisions must match exactly. Original stored bytes
+and their digests remain unchanged.
 Hashes of original archives, records, gzip registration inputs and summarizer
 are retained in provenance.json. normalized_members_sha256 separately hashes
 published derivatives. Those bytes are not claimed identical to worker bytes.

@@ -14,6 +14,22 @@ ROOT = Path(__file__).resolve().parents[2]
 CLOSURE = ROOT / rebuild.DIRECTORY
 
 
+def assert_rebuilt_values(actual, expected, path="root"):
+    """Allow only last-bit numerical variation across NumPy/platform versions."""
+    if isinstance(expected, dict):
+        assert isinstance(actual, dict) and actual.keys() == expected.keys(), path
+        for key in expected:
+            assert_rebuilt_values(actual[key], expected[key], f"{path}.{key}")
+    elif isinstance(expected, list):
+        assert isinstance(actual, list) and len(actual) == len(expected), path
+        for index, value in enumerate(expected):
+            assert_rebuilt_values(actual[index], value, f"{path}[{index}]")
+    elif isinstance(expected, float):
+        assert actual == pytest.approx(expected, rel=1e-12, abs=1e-12), path
+    else:
+        assert type(actual) is type(expected) and actual == expected, path
+
+
 def test_public_inputs_rebuild_every_frozen_number_and_decision():
     origins = rebuild.read_json(CLOSURE / "provenance.json")
     result = rebuild.rebuild(rebuild.read_json(CLOSURE / "inputs.json"), origins)
@@ -25,14 +41,21 @@ def test_public_inputs_rebuild_every_frozen_number_and_decision():
     assert result["transitions"]["unaccepted_regressions"] == 0
     registration = rebuild.registration_rebuild(
         CLOSURE, rebuild.read_json(CLOSURE / "registration_inputs.json"))
-    assert registration == rebuild.read_json(CLOSURE / "registration_summary.json")
+    assert_rebuilt_values(registration, rebuild.read_json(CLOSURE / "registration_summary.json"))
     historical = rebuild.read_json(
         ROOT / "research/reproducibility/v2/registration_development_summary.json")
     # Public export normalizes machine provenance in the frozen file. Compare
     # recovered numerical sections, not those deliberately normalized bytes.
-    assert {k: v for k, v in registration.items() if k != "provenance"} == {
-        k: v for k, v in historical.items() if k != "provenance"
-    }
+    assert_rebuilt_values(
+        {k: v for k, v in registration.items() if k != "provenance"},
+        {k: v for k, v in historical.items() if k != "provenance"})
+
+
+def test_registration_comparison_rejects_material_or_structural_changes():
+    assert_rebuilt_values({"value": 0.1 + 0.2}, {"value": 0.3})
+    for actual in ({"value": 0.300001}, {"other": 0.3}, {"value": None}):
+        with pytest.raises(AssertionError):
+            assert_rebuilt_values(actual, {"value": 0.3})
 
 
 def test_original_and_normalized_hash_contracts_are_distinct():
