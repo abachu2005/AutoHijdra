@@ -130,7 +130,10 @@ python -m research.tools.rebuild_public_evidence verify-source --release-source 
 
 `V020_SOURCE` must be an independently extracted public v0.2.0 source,
 not the patched tree. The output directory must not already exist.
-NumPy is needed for the registration calculations. Final bridge/package
+NumPy is needed for the registration calculations. Registration floats
+are checked across platforms with `1e-12` absolute/relative tolerance;
+case identities, counts, hashes, structures and decisions are exact.
+Final bridge/package
 verification is **PENDING parent integration**; these commands are not
 claims that the final published archive has been verified.
 
@@ -166,12 +169,27 @@ The historical v0.2.0 platform-dependent tie remains recorded in
 choices, axis permutations/flips and non-tie neighbors. Final integrated
 cross-platform test results are **PENDING**, not inferred from source.
 
-The setup recipe is being aligned with explicit nnU-Net arguments
+The setup recipe uses explicit nnU-Net arguments
 `--disable_tta -npp 1 -nps 1`. Do not silently claim this is the exact
 historical v2 configuration: its recorded CPU/fold/thread configuration
 belongs to its own run specifications. Model acquisition, real-data CI,
 packaging and site pages are concurrent workstreams, not completed
 deliverables asserted by this handoff.
+
+### Observed clean-wheel and reference-mask checks
+
+[Patch clean-wheel quickstarts](https://github.com/abachu2005/AutoHijdra/actions/runs/47738291850)
+passed on macOS, Windows and Linux. This verifies the synthetic assisted
+review/export commands, not human usability.
+
+[Public real-data workflow](https://github.com/abachu2005/AutoHijdra/actions/runs/47736990892)
+completed the Río reference route: 100/100 real CT/mask pairs loaded and
+measured, volume conservation verified, and the fixed first case exercised
+fourteen regional evidence entries, five corrected voxels, undo/redo,
+review invalidation, preserved historical revision, final export and saved
+case reopening. This is a geometry-only reference-mask demonstration,
+not atlas-registration validation, model inference or historical Swin replay.
+BHSD and Seg-CQ500 inference are still running; they are not counted complete.
 
 ## Cloud state and cost
 

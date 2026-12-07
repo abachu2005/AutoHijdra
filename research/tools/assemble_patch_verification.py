@@ -21,15 +21,37 @@ def assemble(reports: Path) -> dict:
             raise ValueError(f"{name}: successful real-data verification required")
         if payload.get("clinical_validation") is not False:
             raise ValueError(f"{name}: clinical claim is not permitted")
+        spec_path = folder / "verification-spec.json"
+        spec_raw = spec_path.read_bytes()
+        spec = json.loads(spec_raw)
+        if (payload.get("verification_spec_sha256") != hashlib.sha256(spec_raw).hexdigest()
+                or spec.get("cohort") != name or spec.get("denominator") != denominator
+                or spec.get("clinical_validation") is not False):
+            raise ValueError(f"{name}: verification specification identity mismatch")
         if name == "rio-reference":
             # Reference-mask workflow evidence is not model-inference evidence.
             detail = json.loads((folder / "rio-reference.json").read_text())
-            if detail.get("denominator") != denominator:
-                raise ValueError("Rio reference denominator mismatch")
+            if (detail.get("denominator") != denominator
+                    or detail.get("status") != "passed"
+                    or detail.get("model_inference") is not False
+                    or detail.get("historical_swin_reproduction") is not False
+                    or len(detail.get("records", [])) != denominator
+                    or len({r["case_id"] for r in detail["records"]}) != denominator
+                    or any(r.get("status") != "completed" or not r.get("conserved")
+                           for r in detail["records"])):
+                raise ValueError("Rio reference accounting or evidence role mismatch")
+            review = detail.get("review_workflow", {})
+            if (review.get("status") != "passed"
+                    or not all(review.get(k) is True for k in (
+                        "historical_revision_preserved", "correction_invalidated_review",
+                        "export_verified", "reopen_verified"))):
+                raise ValueError("Rio reference review/export verification incomplete")
             cohorts[name] = {
                 "denominator": denominator,
                 "evidence_role": "reference-mask workflow, not model inference",
                 "verification_status": "passed",
+                "status_counts": detail["status_counts"],
+                "review_workflow": review,
             }
         else:
             comparison = json.loads((folder / "comparison.json").read_text())
@@ -37,13 +59,23 @@ def assemble(reports: Path) -> dict:
                 raise ValueError(f"{name}: differences remain unreviewed")
             if comparison.get("denominator") != denominator:
                 raise ValueError(f"{name}: denominator mismatch")
+            rows = comparison.get("case_transitions", [])
+            if (len(rows) != denominator
+                    or len({r["case_id"] for r in rows}) != denominator
+                    or any(r.get("accounting_changed") is not False
+                           or r.get("outside_dice_tolerance") is not False for r in rows)
+                    or payload.get("resume_verified") is not True):
+                raise ValueError(f"{name}: case accounting or resume verification incomplete")
             cohorts[name] = {
                 "denominator": denominator,
                 "evidence_role": "model inference and downstream workflow",
                 "verification_status": "passed",
                 "comparison": comparison,
             }
-        hashes[name] = hashlib.sha256(raw).hexdigest()
+        hashes[name] = {
+            p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in sorted(folder.glob("*.json"))
+        }
     return {
         "schema_version": 1, "release": RELEASE, "historical": False,
         "status": "verified", "attempted": 260, "completed": 260,

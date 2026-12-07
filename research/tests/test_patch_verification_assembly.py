@@ -1,3 +1,4 @@
+import hashlib
 import json
 
 import pytest
@@ -9,11 +10,28 @@ def reports(root):
     for name, denominator in (("bhsd", 109), ("seg-cq500", 51), ("rio-reference", 100)):
         folder = root / f"public-real-data-{name}"
         folder.mkdir()
+        spec = json.dumps({"cohort": name, "denominator": denominator,
+                           "clinical_validation": False}).encode()
+        (folder / "verification-spec.json").write_bytes(spec)
         (folder / "verification.json").write_text(json.dumps({
             "cohort": name, "status": "passed", "clinical_validation": False,
+            "verification_spec_sha256": hashlib.sha256(spec).hexdigest(),
+            "resume_verified": True,
         }))
-        detail = ({"denominator": denominator} if name == "rio-reference" else {
+        detail = ({
+            "denominator": denominator, "status": "passed",
+            "model_inference": False, "historical_swin_reproduction": False,
+            "status_counts": {"completed": denominator},
+            "records": [{"case_id": str(i), "status": "completed", "conserved": True}
+                        for i in range(denominator)],
+            "review_workflow": {"status": "passed",
+                "historical_revision_preserved": True, "correction_invalidated_review": True,
+                "export_verified": True, "reopen_verified": True},
+        } if name == "rio-reference" else {
             "status": "within_prespecified_tolerances", "denominator": denominator,
+            "case_transitions": [
+                {"case_id": str(i), "accounting_changed": False,
+                 "outside_dice_tolerance": False} for i in range(denominator)],
         })
         (folder / ("rio-reference.json" if name == "rio-reference" else "comparison.json")).write_text(json.dumps(detail))
 
@@ -34,4 +52,25 @@ def test_assembly_refuses_unfinished_or_unreviewed_reports(tmp_path):
     payload["status"] = "failed"
     path.write_text(json.dumps(payload))
     with pytest.raises(ValueError, match="successful real-data"):
+        assemble(tmp_path)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("model_inference", True), ("records", []), ("review_workflow", {}),
+])
+def test_assembly_checks_rio_role_and_every_case(tmp_path, field, value):
+    reports(tmp_path)
+    path = tmp_path / "public-real-data-rio-reference/rio-reference.json"
+    payload = json.loads(path.read_text())
+    payload[field] = value
+    path.write_text(json.dumps(payload))
+    with pytest.raises(ValueError, match="Rio reference"):
+        assemble(tmp_path)
+
+
+def test_assembly_refuses_changed_specification(tmp_path):
+    reports(tmp_path)
+    path = tmp_path / "public-real-data-bhsd/verification-spec.json"
+    path.write_text("{}")
+    with pytest.raises(ValueError, match="specification identity"):
         assemble(tmp_path)

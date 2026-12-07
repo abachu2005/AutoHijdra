@@ -145,8 +145,8 @@
       "sha256": "52c51185472f9eb28103619dbb2c61f1398da1de0d2dc36ddba300b3dd771005"
     },
     "docs/TECHNICAL_HANDOFF_0.2.1.md": {
-      "bytes": 12768,
-      "sha256": "06f604a2d73b3c7f566827130184d6fb04a3d83cda989430e514df2f19365afc"
+      "bytes": 13798,
+      "sha256": "cdaae66dc4f64f882414f99c7356c4727460ad574e588f01b9d5ad8d3d124f20"
     },
     "docs/TECHNICAL_REPRODUCIBILITY.md": {
       "bytes": 24086,
@@ -469,8 +469,8 @@
       "sha256": "bc37e4d05280901284312480dbeccd8f8c48c84636d7b6a940bb09d081adcd3a"
     },
     "research/tests/test_patch_verification_assembly.py": {
-      "bytes": 1463,
-      "sha256": "634e6e6ab30f9836a1ca271c1c38ce61da6a5e9baee80c54c976bd28f9b2e7fb"
+      "bytes": 3258,
+      "sha256": "349a6f9e0dfec531c8360a9824fb48c80d62b0f646e3b9d53359e3fe434aacd5"
     },
     "research/tests/test_public_archive_staging.py": {
       "bytes": 3847,
@@ -545,8 +545,8 @@
       "sha256": "5b3c5f30dcae24a35af88b9fe1b6e26a4b4e7231da7791d7cac7015cd465983a"
     },
     "research/tools/assemble_patch_verification.py": {
-      "bytes": 3127,
-      "sha256": "99b47702dbcb6564781945f0ef0964e677fc088805487b7197d26172df0822e6"
+      "bytes": 5201,
+      "sha256": "68c10f87b84f28bf52cc3e6b158349ab07332b1f3f1d3b6a1fb7b2cb60c77a71"
     },
     "research/tools/audit_rio_freeze.py": {
       "bytes": 3691,
@@ -746,7 +746,7 @@
     },
     "source_inventory.json": {
       "bytes": 29547,
-      "sha256": "9549435dcfc202a86ec8c9f4a5a33253d2b9fa4df52e6c8bb0fff16c38996af9"
+      "sha256": "df5e152915bc17230996a2f42bb8d93908426e8270205275e2d234d84da44151"
     },
     "src/autohijdra/__init__.py": {
       "bytes": 401,
