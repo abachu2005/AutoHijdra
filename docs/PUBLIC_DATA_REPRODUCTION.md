@@ -946,27 +946,33 @@ so they are part of what the runner freezes.
   v2 corrected rerun is a rerun on the scans that exposed the defects; no
   held-out cohort has been run, and none of the cohorts has expert regional
   Hijdra grades.
-- The inputs needed to regenerate the v2 summary and transitions file (the
-  two unredacted results archives and the v0.1.1 Río Hortega records) are
-  not in the repository. A reader can recompute the v2 figures from the
-  published per-case records and recount the transitions, as shown above,
-  but cannot check the per-case v0.1.1 states against a second public file.
-- `registration_development_summary.json` is development evidence. The runs
-  behind it and the script that summarised them are not in the repository,
-  and it was produced with a development revision of the registration
-  source, not with the released file.
-- The Río Hortega parts cannot be re-run from public material: the 0.1.1 row
+- The original unredacted worker archives remain private. In 0.2.1,
+  normalized pixel-free before/after records, reconstruction inputs and
+  original/derivative hashes are supplied in `closure-v021/`. The executable
+  `rebuild_public_evidence` command regenerates summaries and per-case
+  transition decisions without those private archives. Sanitized bytes are
+  not claimed identical to worker bytes.
+- `registration_development_summary.json` remains development evidence from
+  a development revision, not the release. The recovered summarizer and
+  normalized pixel-free inputs now rebuild its numerical tables; original
+  source hashes are retained. This does not reproduce registration pixels.
+- The historical Río Hortega inference cannot be re-run from public material: the 0.1.1 row
   audits stored results, and the 0.2.0 row replays stored predictions, that
   are not distributed. Only the audit record
   (`research/reproducibility/rio_integrity_audit.json`) and the pixel-free
-  per-case records of the replay are public.
+  per-case records of the replay are public. A separate obtainable
+  reference-mask route is executable and explicitly does not reproduce Swin
+  predictions or claim model-inference validation.
 - Seg-CQ500 has no regional result in the v2 corrected rerun; the protocol
   ran segmentation only on that cohort.
 - Run time was measured on one cloud CPU worker. No GPU run exists: a
   planned GPU re-run on a second system was not completed
   (`research/protocols/public-ct-loyola-gpu-20261203.md`).
-- The commands under "Running the evaluation" were exercised for this page
-  on synthetic stand-in data only. The published runs were driven by scripts
+- The historical page check used synthetic stand-ins. The patch adds
+  `verify_real_public_workflow` to execute the documented acquisition,
+  model/atlas setup, evaluation, resume and real-mask review/export paths
+  from an extracted public source. Its observed terminal results, not its
+  configuration, establish verification. Historical runs were driven by scripts
   under `infra/` that are not in the public repository;
   [AZURE_RESEARCH.md](AZURE_RESEARCH.md) describes that environment for the
   record, and you do not need it.

@@ -66,9 +66,14 @@ and places the result in a `licenses` folder of the bundle:
 - one folder per bundled Python distribution with the licence and notice
   files found in its installed metadata.
 
-Distributions that are never bundled (nnU-Net, PyTorch, the build tools) are
-left out. `verify_build.py` fails when `LICENSE`, `NOTICE`,
-`THIRD_PARTY_NOTICES.md` or either Qt licence text is missing. The collection
+Distributions that are never bundled (nnU-Net and PyTorch) are left out.
+Build-time tools are not attributed merely for use during building; embedded
+PyInstaller runtime hooks/loader are inventoried separately.
+The post-Analysis collector inventories actual modules, native libraries and
+runtime hooks in `BUNDLED_COMPONENTS.json`, with installed versions and
+component-specific licence-file hashes. `verify_build.py` fails on missing
+required component attribution or altered licence files, as well as missing
+`LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.md` or either Qt licence text. The collection
 is covered by `tests/test_distribution.py`. Each current native build is checked
 by `verify_build.py` in CI. These automated checks do not establish whether
 historical 0.1.1 installers contain the notices; inspect the actual bundle's

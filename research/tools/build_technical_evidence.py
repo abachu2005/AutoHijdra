@@ -42,7 +42,7 @@ PUBLIC_DOCUMENT_HOSTS = PUBLIC_HOSTS | frozenset({
     # Software, licences and community documents
     "www.apache.org", "www.gnu.org", "fsf.org", "www.fsf.org", "opensource.org", "spdx.org", "semver.org",
     "keepachangelog.com", "citation-file-format.github.io", "www.contributor-covenant.org",
-    "docs.github.com", "www.python.org", "docs.python.org", "pypi.org", "packaging.python.org",
+    "docs.github.com", "abachu2005.github.io", "www.python.org", "docs.python.org", "pypi.org", "packaging.python.org",
     "docs.astral.sh", "numpy.org", "scipy.org", "simpleitk.org", "nipy.org",
     "pydicom.github.io", "docs.pydantic.dev", "typer.tiangolo.com", "pygments.org",
     "pyinstaller.org", "pytorch.org", "download.pytorch.org", "www.pyqtgraph.org",

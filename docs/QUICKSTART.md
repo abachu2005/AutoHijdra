@@ -33,7 +33,7 @@ python -m pip install -e '.[desktop,test]'
 Leave out `desktop` if you only want the command line; processing, review and
 export do not need Qt. The source archive for a release is the asset named
 `AutoHijdra-source.zip` on the
-[verified downloads page]([endpoint-redacted]),
+[verified downloads page](https://abachu2005.github.io/AutoHijdra/),
 with its checksum in `SHA256SUMS.txt`. The same page has unsigned desktop
 installers for macOS, Windows and Linux. A 0.2.0 installer's application also
 runs the command line when it is started with arguments; the 0.1.1 installers
