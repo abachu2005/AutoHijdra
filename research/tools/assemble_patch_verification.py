@@ -71,7 +71,12 @@ def assemble(reports: Path) -> dict:
                 "evidence_role": "model inference and downstream workflow",
                 "verification_status": "passed",
                 "comparison": comparison,
+                "review_workflow": payload.get("review_workflow"),
             }
+        cohorts[name]["verification_specification"] = spec
+        cohorts[name]["runtime"] = payload["runtime"]
+        cohorts[name]["acquisition"] = payload.get("acquisition")
+        cohorts[name]["assets"] = payload.get("assets")
         hashes[name] = {
             p.name: hashlib.sha256(p.read_bytes()).hexdigest()
             for p in sorted(folder.glob("*.json"))

@@ -728,7 +728,8 @@ def extract_archive(path: Path, destination: Path) -> dict[str, Any]:
 
 def closure_name_allowed(name: str) -> bool:
     from research.tools.rebuild_public_evidence import DIRECTORY, MEMBERS
-    allowed = MEMBERS | {"registration_timing_summary.json"}
+    allowed = MEMBERS | {"registration_timing_summary.json",
+                         "public_evaluation_release_record.json"}
     return name.startswith(DIRECTORY + "/") and name[len(DIRECTORY) + 1:] in allowed
 
 
@@ -901,7 +902,8 @@ def build_technical_evidence(root: Path, destination: Path, *, verification: Pat
         if (root / name).is_file():
             members[name] = public_record_archive(root, name)
     from research.tools.rebuild_public_evidence import DIRECTORY, MEMBERS
-    for member in sorted(MEMBERS | {"registration_timing_summary.json"}):
+    for member in sorted(MEMBERS | {"registration_timing_summary.json",
+                                  "public_evaluation_release_record.json"}):
         name = f"{DIRECTORY}/{member}"
         if (root / name).is_file():
             data = checked_file(root, name).read_bytes()

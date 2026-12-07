@@ -4,6 +4,7 @@ import json
 import pytest
 
 from research.tools.assemble_patch_verification import assemble
+from research.tools.build_technical_evidence import check_closure_member, json_bytes, source_name_allowed
 
 
 def reports(root):
@@ -17,6 +18,7 @@ def reports(root):
             "cohort": name, "status": "passed", "clinical_validation": False,
             "verification_spec_sha256": hashlib.sha256(spec).hexdigest(),
             "resume_verified": True,
+            "runtime": {"python": "3.12", "system": "Linux"},
         }))
         detail = ({
             "denominator": denominator, "status": "passed",
@@ -43,6 +45,9 @@ def test_assembly_keeps_reference_and_inference_evidence_distinct(tmp_path):
     assert result["cohort_metrics_not_pooled"] is True
     assert result["independent_validation"] is False
     assert "not model inference" in result["cohorts"]["rio-reference"]["evidence_role"]
+    name = "research/reproducibility/closure-v021/public_evaluation_release_record.json"
+    assert source_name_allowed(name)
+    check_closure_member(name, json_bytes(result))
 
 
 def test_assembly_refuses_unfinished_or_unreviewed_reports(tmp_path):
