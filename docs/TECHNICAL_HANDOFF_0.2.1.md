@@ -175,6 +175,13 @@ desktop acceptance skips or required-suite deficits occurred. Source commit
 was `8132f271da4f0d3cf916a924d8cc7aa1d28bcd11`; subsequent source changes
 still require final release CI.
 
+The renewed [six-environment matrix](https://github.com/abachu2005/AutoHijdra/actions/runs/47928876435)
+passed on processing-source commit `a2cfaa1eae54c432ce54984d196abf3e0227725a`.
+Both Windows failures in the earlier matrix were a test-only macOS path
+simulation defect; the corrected test preserves production attribution rules.
+The initial macOS jobs could not acquire hosted ARM runners; their rerun passed.
+Final release-commit coverage is still required after packaging and assembly.
+
 The setup recipe uses explicit nnU-Net arguments
 `--disable_tta -npp 1 -nps 1`. Do not silently claim this is the exact
 historical v2 configuration: its recorded CPU/fold/thread configuration
@@ -188,6 +195,9 @@ deliverables asserted by this handoff.
 passed on macOS, Windows and Linux. This verifies the synthetic assisted
 review/export commands, not human usability.
 
+The renewed [three-platform clean-wheel quickstarts](https://github.com/abachu2005/AutoHijdra/actions/runs/47928876227)
+also passed at `a2cfaa1` after retrying a macOS runner-capacity cancellation.
+
 [Public real-data workflow](https://github.com/abachu2005/AutoHijdra/actions/runs/47736990892)
 completed the Río reference route: 100/100 real CT/mask pairs loaded and
 measured, volume conservation verified, and the fixed first case exercised
@@ -196,6 +206,14 @@ review invalidation, preserved historical revision, final export and saved
 case reopening. This is a geometry-only reference-mask demonstration,
 not atlas-registration validation, model inference or historical Swin replay.
 BHSD and Seg-CQ500 inference are still running; they are not counted complete.
+
+That earlier run and its successor were later cancelled; neither establishes
+completed inference verification. The renewed
+[real-data workflow](https://github.com/abachu2005/AutoHijdra/actions/runs/47928875834)
+passed the Río reference route again. Its BHSD and Seg-CQ500 branches remain
+in progress. It now checks exact estimated regional grades/totals and strict
+summary proposals, as well as failure accounting and bounded Dice differences,
+and exercises the fixed first prepared real-input review case in both cohorts.
 
 The [native installer preflight](https://github.com/abachu2005/AutoHijdra/actions/runs/47739860736)
 passed Linux AppImage, macOS DMG and Windows installer checks, plus their

@@ -8,7 +8,7 @@ import os
 import subprocess
 import sys
 import tempfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 
 def verify_attribution(folder: Path) -> list[str]:
@@ -85,6 +85,47 @@ def find_executable(app: Path) -> Path:
         if candidate.is_file():
             return candidate
     raise FileNotFoundError(f"no AutoHijdra executable found under {app}")
+
+
+def unindexed_native_artifacts(app: Path, inventory: dict) -> list[str]:
+    """Compare exact destinations after the freezer's platform relocation.
+
+    BUNDLE replaces dots in Frameworks parent directories (but not inside
+    nested .framework bundles), and cross-links binaries into Resources.
+    Resolve those links against the exact relocated Analysis path; a matching
+    basename elsewhere in the app is never sufficient evidence.
+    """
+    app = app.resolve()
+    expected = set()
+    mac_bundle = (app / "Contents" / "MacOS").is_dir()
+    for record in inventory["native_libraries"]:
+        name = record["file"].replace("\\", "/")
+        destination = PurePosixPath(name)
+        if (destination.is_absolute() or ".." in destination.parts
+                or ":" in name or not destination.parts):
+            raise ValueError(f"unsafe native destination: {name}")
+        if mac_bundle:
+            parts = list(destination.parts)
+            for index, part in enumerate(parts[:-1]):
+                if part.endswith(".framework"):
+                    break
+                parts[index] = part.replace(".", "__dot__")
+            locations = [app / "Contents" / "Frameworks" / Path(*parts)]
+        else:
+            locations = [app / destination, app / "_internal" / destination]
+        for location in locations:
+            resolved = location.resolve()
+            if resolved.is_relative_to(app):
+                expected.add(resolved)
+    extra = []
+    for candidate in app.rglob("*"):
+        if candidate.is_file() and (
+            candidate.suffix.lower() in {".dll", ".dylib", ".pyd", ".so"}
+            or ".so." in candidate.name
+        ):
+            if candidate.resolve() not in expected:
+                extra.append(candidate.relative_to(app).as_posix())
+    return sorted(set(extra))
 
 
 def _require(condition: bool, message: str) -> None:
@@ -312,16 +353,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  {error}", file=sys.stderr)
             return 1
         inventory = json.loads((folder / "BUNDLED_COMPONENTS.json").read_text(encoding="utf-8"))
-        known_native = {record["file"] for record in inventory["native_libraries"]}
         # Added native payloads must be attributed too, not just logged.
-        extra_native = []
-        for candidate in args.app.rglob("*"):
-            if candidate.is_file() and (
-                candidate.suffix.lower() in {".dll", ".dylib", ".pyd", ".so"}
-                or ".so." in candidate.name
-            ):
-                if not any(candidate.as_posix().endswith("/" + name) for name in known_native):
-                    extra_native.append(candidate.name)
+        extra_native = unindexed_native_artifacts(args.app, inventory)
         if extra_native:
             print("FAIL: native artifacts not in Analysis inventory: "
                   + ", ".join(sorted(set(extra_native))), file=sys.stderr)

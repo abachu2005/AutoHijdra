@@ -145,8 +145,8 @@
       "sha256": "52c51185472f9eb28103619dbb2c61f1398da1de0d2dc36ddba300b3dd771005"
     },
     "docs/TECHNICAL_HANDOFF_0.2.1.md": {
-      "bytes": 15078,
-      "sha256": "3c0c76be7b22ab721bdf7bcc6b070658a1a7f0874d8bd1b2f5b4750303da60af"
+      "bytes": 16295,
+      "sha256": "be93c91051ee8a46d5ea6109b3dea546e79c19284d96403533c3f97df9bfb52d"
     },
     "docs/TECHNICAL_REPRODUCIBILITY.md": {
       "bytes": 25532,
@@ -193,8 +193,8 @@
       "sha256": "2af3620b70b98c5b96a1d70499e6761b5654db686b7a2c9f9f5913408efadbc7"
     },
     "packaging/collect_licenses.py": {
-      "bytes": 44192,
-      "sha256": "0e141e8e7fbe5caddde9f2907c411e6ff287867cdea046c1ba289e68ac3a759b"
+      "bytes": 46614,
+      "sha256": "01821853d6de2ca52c307f377d98d2dd65d6642fa6494b525dddf183d5dc98a7"
     },
     "packaging/download/index.html": {
       "bytes": 13319,
@@ -249,8 +249,8 @@
       "sha256": "3373d8571898014f4249cd45ce922e1fcaae1857e1903fb1b0e796bb34b52850"
     },
     "packaging/verify_build.py": {
-      "bytes": 18343,
-      "sha256": "5afc85a3b81af72f96fb9407ed36922f627fd223fd80c60df5d746ccb6c74e6a"
+      "bytes": 19767,
+      "sha256": "b84eb51902c9b2e5e1909d2181de164f0434166b863080ef1eb11a95a87e9ff8"
     },
     "packaging/windows/installer.iss": {
       "bytes": 1421,
@@ -750,7 +750,7 @@
     },
     "source_inventory.json": {
       "bytes": 29882,
-      "sha256": "9318654b8d0b7d13fd3ee1dbd4b294b1dbd69e78c034544e2b83bae707827ed1"
+      "sha256": "da17e2f57436843657b0fac79ab93e4fc5ea71e110acb6e96b522f377a3dd699"
     },
     "src/autohijdra/__init__.py": {
       "bytes": 401,
@@ -989,8 +989,8 @@
       "sha256": "564dbd98c578b2517f86ebc469917e115a13c94486fcd00691f4cec71322d433"
     },
     "tests/test_distribution.py": {
-      "bytes": 32351,
-      "sha256": "9a767ef975881303a911587ddb41c0c3876f30e4a3e187765779966df3556917"
+      "bytes": 42673,
+      "sha256": "ee015a3a25149633bc6c7c28747b68b8cc837b6847be67fef72cf81fddbd1324"
     },
     "tests/test_domain.py": {
       "bytes": 938,

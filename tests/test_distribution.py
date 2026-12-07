@@ -438,6 +438,200 @@ def test_windows_embedded_bzip_notice_is_required(tmp_path, monkeypatch):
     assert any("/cpython-source-deps/bzip2-1.0.8/LICENSE" in url for url in requested)
 
 
+@pytest.mark.parametrize("missing", [None, "header", "license"])
+def test_windows_pyexpat_is_python_with_pinned_embedded_notice(tmp_path, monkeypatch, missing):
+    from types import SimpleNamespace
+    collector = load_module("distribution_windows_pyexpat", "packaging/collect_licenses.py")
+    monkeypatch.setattr(collector.metadata, "distributions", lambda: [])
+    monkeypatch.setattr(collector.metadata, "packages_distributions", lambda: {})
+    monkeypatch.setattr(collector.sys, "platform", "win32")
+    monkeypatch.setattr(collector.sys, "base_prefix", str(tmp_path / "python"))
+    original_get_path = collector.sysconfig.get_path
+    monkeypatch.setattr(collector.sysconfig, "get_path", lambda key: (
+        str(tmp_path / "python/Lib") if key == "stdlib" else original_get_path(key)))
+    monkeypatch.setattr(collector.platform, "python_version", lambda: "3.12.10")
+    monkeypatch.setattr(collector.ctypes, "CDLL",
+                        lambda *args: pytest.fail("CPython pyexpat has no exported Expat symbol"))
+    requested = []
+
+    def text(self, url):
+        requested.append(url)
+        if url.endswith("Modules/expat/expat.h"):
+            return "" if missing == "header" else (
+                "#define XML_MAJOR_VERSION 2\n#define XML_MINOR_VERSION 7\n"
+                "#define XML_MICRO_VERSION 1\n")
+        if url.endswith("Modules/expat/COPYING"):
+            if missing == "license":
+                raise OSError("missing embedded notice")
+            return "Copyright Expat maintainers\nPermission is hereby granted\n"
+        return "Exact CPython license and incorporated software notice\n"
+
+    monkeypatch.setattr(collector.UpstreamNotices, "text", text)
+    source = tmp_path / "python/DLLs/pyexpat.pyd"
+    assert collector._cpython_extension(source)
+    assert not collector._cpython_extension(tmp_path / "vendor/pyexpat.pyd")
+    assert not collector._cpython_extension(tmp_path / "python/Lib/site-packages/pyexpat.pyd")
+    analysis = SimpleNamespace(pure=[], binaries=[("pyexpat.pyd", str(source), "EXTENSION")],
+                               datas=[], scripts=[])
+    output = tmp_path / "attribution"
+    if missing:
+        with pytest.raises(ValueError, match="Windows embedded dependency notices unavailable"):
+            collector.collect_analysis_licenses(analysis, output)
+        assert json.loads((output / "BUNDLED_COMPONENTS.json").read_text())["required_missing"]
+        return
+    collector.collect_analysis_licenses(analysis, output)
+    inventory = json.loads((output / "BUNDLED_COMPONENTS.json").read_text())
+    assert inventory["native_libraries"] == [{"file": "pyexpat.pyd", "components": ["python"]}]
+    expat = next(item for item in inventory["components"] if item["name"] == "python-embedded-expat")
+    assert expat["version"] == "2.7.1"
+    assert expat["files"] == ["pyexpat.pyd"]
+    assert expat["license_files"] == ["python-embedded-expat/COPYING"]
+    assert expat["sources"] == [
+        "https://raw.githubusercontent.com/python/cpython/v3.12.10/Modules/expat/expat.h",
+        "https://raw.githubusercontent.com/python/cpython/v3.12.10/Modules/expat/COPYING",
+    ]
+    assert not any(url.endswith("python.props") for url in requested)
+    assert not inventory["required_missing"]
+
+
+def test_missing_native_version_symbol_remains_an_attribution_failure(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    collector = load_module("distribution_missing_native_symbol", "packaging/collect_licenses.py")
+    monkeypatch.setattr(collector.metadata, "distributions", lambda: [])
+    monkeypatch.setattr(collector.metadata, "packages_distributions", lambda: {})
+    monkeypatch.setattr(collector.sys, "platform", "win32")
+    monkeypatch.setattr(collector.ctypes, "CDLL", lambda *args: object())
+    with pytest.raises(ValueError, match="libexpat.dll: native attribution unresolved"):
+        collector.collect_analysis_licenses(SimpleNamespace(
+            pure=[], binaries=[("libexpat.dll", str(tmp_path / "libexpat.dll"), "BINARY")],
+            datas=[], scripts=[]), tmp_path / "attribution")
+    inventory = json.loads((tmp_path / "attribution/BUNDLED_COMPONENTS.json").read_text())
+    assert inventory["native_libraries"][0]["components"] == []
+    assert inventory["required_missing"] and not inventory["review_gaps"]
+
+
+def test_qt_eglfs_kms_gbm_has_exact_qtbase_coverage(monkeypatch):
+    collector = load_module("distribution_qt_gbm", "packaging/collect_licenses.py")
+    files = ["PySide6/Qt/lib/libQt6EglFsKmsGbmSupport.so.6"]
+    assert collector._qt_repositories(files) == ["qtbase"]
+    requested = []
+    def text(self, url):
+        requested.append(url)
+        if "api.github.com" in url:
+            return json.dumps({"tree": [
+                {"path": "src/3rdparty/test/qt_attribution.json", "type": "blob"},
+                {"path": "src/3rdparty/test/LICENSE", "type": "blob"},
+            ]})
+        return '{"Id": "test", "LicenseFile": "LICENSE"}' if url.endswith(".json") else "License"
+    monkeypatch.setattr(collector.UpstreamNotices, "text", text)
+    notices = collector._qt_notices("6.10.1", files, collector.UpstreamNotices(),
+                                   lambda folder, name, *_: f"{folder}/{name}")
+    assert notices and all(item["files"] == files for item in notices)
+    assert all("/qt/qtbase/" in url and "/v6.10.1" in url for url in requested)
+    with pytest.raises(ValueError, match="unmapped"):
+        collector._qt_repositories(["libQt6EglFsKmsUnknownSupport.so.6"])
+
+
+@pytest.mark.parametrize("library,owner", [
+    ("libpango-1.0.so.0", "libpango-1.0-0:amd64"),
+    ("libpangoft2-1.0.so.0", "libpangoft2-1.0-0:amd64"),
+    ("libpangocairo-1.0.so.0", "libpangocairo-1.0-0:amd64"),
+])
+def test_linux_pango_copyright_symlink_and_common_license_alias(tmp_path, monkeypatch, library, owner):
+    collector = load_module("distribution_linux_pango", "packaging/collect_licenses.py")
+    monkeypatch.setattr(collector.sys, "platform", "linux")
+    doc = tmp_path / "doc"
+    parent = doc / "libpango-parent"
+    parent.mkdir(parents=True)
+    (doc / owner.split(":")[0]).symlink_to(parent, target_is_directory=True)
+    (parent / "copyright").write_text(
+        'Copyright Pango authors\nSee /usr/share/common-licenses/Apache-2.0\'\n'
+        'and "/usr/share/common-licenses/LGPL-2.1".\n')
+    common = tmp_path / "common"
+    common.mkdir()
+    (common / "Apache-2").write_text("Complete Apache notice")
+    (common / "LGPL-2.1").write_text("Complete LGPL notice")
+    real_path = Path
+    monkeypatch.setattr(collector, "Path", lambda value: (
+        doc if str(value) == "/usr/share/doc" else
+        common if str(value) == "/usr/share/common-licenses" else real_path(value)))
+    queries = []
+    def command(args):
+        queries.append(args)
+        if args[1] == "-S":
+            return f"{owner}: {tmp_path / library}"
+        assert args[-1] == owner
+        return "1.52.1+ds-1build1\tpango1.0\t1.52.1+ds-1"
+    monkeypatch.setattr(collector, "_command", command)
+    name, version, text, sources, exceptions = collector._native_system_attribution(
+        str(tmp_path / library), library, collector.UpstreamNotices())
+    assert (name, version) == ("pango1.0", "1.52.1+ds-1build1")
+    assert all(needle in text for needle in (
+        "Copyright Pango authors", "Complete Apache notice", "Complete LGPL notice"))
+    assert "1.52.1%2Bds-1" in sources[1] and not exceptions
+    assert queries[0] == ["dpkg-query", "-S", str(tmp_path / library)]
+    (common / "Apache-2").unlink()
+    with pytest.raises(FileNotFoundError):
+        collector._debian_copyright(owner)
+    (parent / "copyright").unlink()
+    with pytest.raises(FileNotFoundError):
+        collector._debian_copyright(owner)
+
+
+def test_macos_native_inventory_maps_only_exact_relocated_destinations(tmp_path):
+    verifier = load_module("distribution_mac_relocation", "packaging/verify_build.py")
+    app = tmp_path / "AutoHijdra.app"
+    (app / "Contents/MacOS").mkdir(parents=True)
+    frameworks = app / "Contents/Frameworks"
+    resources = app / "Contents/Resources"
+    resources.mkdir()
+    destinations = [
+        "python3.12/lib-dynload/_asyncio.cpython-312-darwin.so",
+        "package.v1/native.so",
+        "vendor.v1/QtCore.framework/Versions/A/helper.dylib",
+    ]
+    for destination in destinations:
+        parts = destination.split("/")
+        for index, part in enumerate(parts[:-1]):
+            if part.endswith(".framework"):
+                break
+            parts[index] = part.replace(".", "__dot__")
+        target = frameworks.joinpath(*parts)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(b"native")
+        link = resources / destination
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.symlink_to(target)
+    inventory = {"native_libraries": [{"file": name} for name in destinations]}
+    assert verifier.unindexed_native_artifacts(app, inventory) == []
+    unexpected = frameworks / "unrelated/native.so"
+    unexpected.parent.mkdir()
+    unexpected.write_bytes(b"same basename is not attribution")
+    assert verifier.unindexed_native_artifacts(app, inventory) == [
+        "Contents/Frameworks/unrelated/native.so"]
+    # A Resource copy is not the freezer's cross-link and is not exempt.
+    link = resources / destinations[0]
+    link.unlink()
+    link.write_bytes(b"unindexed copy")
+    assert f"Contents/Resources/{destinations[0]}" in verifier.unindexed_native_artifacts(app, inventory)
+    inventory["native_libraries"].append({"file": "../native.so"})
+    with pytest.raises(ValueError, match="unsafe native"):
+        verifier.unindexed_native_artifacts(app, inventory)
+
+
+def test_onedir_native_inventory_retains_exact_subdirectories(tmp_path):
+    verifier = load_module("distribution_onedir_native", "packaging/verify_build.py")
+    target = tmp_path / "_internal/package/native.dll"
+    target.parent.mkdir(parents=True)
+    target.write_bytes(b"native")
+    inventory = {"native_libraries": [{"file": "package/native.dll"}]}
+    assert verifier.unindexed_native_artifacts(tmp_path, inventory) == []
+    extra = tmp_path / "other/native.dll"
+    extra.parent.mkdir()
+    extra.write_bytes(b"unindexed")
+    assert verifier.unindexed_native_artifacts(tmp_path, inventory) == ["other/native.dll"]
+
+
 def test_verifier_rejects_review_gaps_unowned_native_and_wrong_python_version(tmp_path, monkeypatch):
     from types import SimpleNamespace
     import shutil

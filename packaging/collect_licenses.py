@@ -224,7 +224,8 @@ _QT_MODULES = {
     "Multimedia": "qtmultimedia", "MultimediaWidgets": "qtmultimedia",
     "WaylandClient": "qtwayland", "WaylandCompositor": "qtwayland",
     "XcbQpa": "qtbase", "EglFSDeviceIntegration": "qtbase",
-    "EglFsKmsSupport": "qtbase", "ShaderTools": "qtshadertools",
+    "EglFsKmsSupport": "qtbase", "EglFsKmsGbmSupport": "qtbase",
+    "ShaderTools": "qtshadertools",
 }
 
 
@@ -310,6 +311,43 @@ def _qt_notices(version, files, upstream, emit):
     return result
 
 
+def _cpython_extension(source):
+    """Prove a stdlib extension's origin, including Windows' sibling DLLs."""
+    if not source:
+        return False
+    path = Path(source).resolve()
+    stdlib = Path(sysconfig.get_path("stdlib")).resolve()
+    if "site-packages" in path.parts or "dist-packages" in path.parts:
+        return False
+    if not (path.suffix.lower() in {".so", ".pyd", ".dylib"} or ".so." in path.name):
+        return False
+    if path.is_relative_to(stdlib):
+        return True
+    return (sys.platform == "win32" and path.suffix.lower() == ".pyd"
+            and path.parent == Path(sys.base_prefix).resolve() / "DLLs")
+
+
+def _debian_copyright(owner):
+    # Following the package's installed symlink also handles documentation
+    # shared with a parent package. Never guess a parent from the library name.
+    copyright_file = Path("/usr/share/doc") / owner.split(":")[0] / "copyright"
+    text = copyright_file.resolve(strict=True).read_text(encoding="utf-8")
+    # Some machine-readable notices spell SPDX versions (Apache-2.0, GPL-2.0)
+    # while Debian's common-licenses filenames omit the trailing ".0".
+    aliases = {"Apache-2.0": "Apache-2", "GPL-2.0": "GPL-2",
+               "GPL-3.0": "GPL-3", "LGPL-2.0": "LGPL-2"}
+    for reference in sorted(set(re.findall(
+            r"/usr/share/common-licenses/([A-Za-z0-9.+-]+)", text))):
+        filename = reference.rstrip(".")
+        path = Path("/usr/share/common-licenses") / filename
+        if not path.is_file() and filename in aliases:
+            path = path.with_name(aliases[filename])
+        text += "\n" + path.read_text(encoding="utf-8")
+    if not text.strip():
+        raise ValueError("empty Debian package copyright")
+    return text
+
+
 def _native_system_attribution(source, destination, upstream):
     """Return evidence, never infer an OS exception from the basename alone."""
     path = Path(source).resolve()
@@ -329,7 +367,7 @@ def _native_system_attribution(source, destination, upstream):
         ("zlib", "zlibVersion", "zlib", "https://raw.githubusercontent.com/madler/zlib/v{}/LICENSE"),
     )
     for needle, symbol, name, template in queries:
-        if needle not in basename or sys.platform == "linux":
+        if needle not in basename or sys.platform == "linux" or _cpython_extension(path):
             continue
         library = ctypes.CDLL(str(path))
         function = getattr(library, symbol)
@@ -390,13 +428,7 @@ def _native_system_attribution(source, destination, upstream):
                            owner]).split("\t")
         version, package, source_version = fields
         package = package or owner.split(":")[0]
-        copyright_file = Path("/usr/share/doc") / owner.split(":")[0] / "copyright"
-        text = copyright_file.read_text(encoding="utf-8")
-        # Debian machine-readable copyright often incorporates these by path.
-        for license_name in sorted(set(re.findall(
-                r"/usr/share/common-licenses/([A-Za-z0-9.+-]+)", text))):
-            text += "\n" + (Path("/usr/share/common-licenses") /
-                           license_name.rstrip(".")).read_text(encoding="utf-8")
+        text = _debian_copyright(owner)
         return package, version, text, [
             f"https://launchpad.net/ubuntu/+source/{quote(package)}/{quote(source_version or version)}",
             f"https://sources.debian.org/src/{quote(package)}/{quote(source_version or version)}/",
@@ -542,12 +574,32 @@ def collect_analysis_licenses(analysis, output: Path):
     # Windows CPython statically links these into extension modules, so there
     # may be no standalone DLL in Analysis from which to collect attribution.
     if sys.platform == "win32" and any(
-        Path(item["file"]).name.startswith(("_bz2.", "_lzma.", "_ctypes."))
+        Path(item["file"]).name.startswith(("_bz2.", "_lzma.", "_ctypes.", "pyexpat."))
         for item in native
     ):
         try:
+            expat_files = [item["file"] for item in native
+                           if Path(item["file"]).name.startswith("pyexpat.")
+                           and _cpython_extension(item["_source"])]
+            if expat_files:
+                header_url = python_base + "Modules/expat/expat.h"
+                header = upstream.text(header_url)
+                parts = [re.search(rf"^#define XML_{part}_VERSION\s+(\d+)\s*$",
+                                   header, re.MULTILINE)
+                         for part in ("MAJOR", "MINOR", "MICRO")]
+                if not all(parts):
+                    raise ValueError("CPython embedded Expat source version absent")
+                url = python_base + "Modules/expat/COPYING"
+                entry = component("python-embedded-expat")
+                entry.update(kind="embedded-source-attribution",
+                             version=".".join(part.group(1) for part in parts),
+                             license="MIT", sources=[header_url, url], files=expat_files)
+                entry["license_files"].append(add_text(
+                    entry["name"], "COPYING", upstream.text(url), url))
             props_url = python_base + "PCbuild/python.props"
-            props = upstream.text(props_url)
+            props = (upstream.text(props_url) if any(
+                Path(item["file"]).name.startswith(("_bz2.", "_lzma.", "_ctypes."))
+                for item in native) else "")
             for module, dependency, filename in (
                 ("_bz2", "bzip2", "LICENSE"), ("_lzma", "xz", "COPYING"),
                 ("_ctypes", "libffi", "LICENSE"),
@@ -708,15 +760,11 @@ def collect_analysis_licenses(analysis, output: Path):
 
     # Standard-library extensions belong to this interpreter, not arbitrary
     # wheel/native code. Incorporated-code notices come from this CPython tag.
-    stdlib = Path(sysconfig.get_path("stdlib")).resolve()
     for item in native:
         source = Path(item["_source"]) if item["_source"] else None
         if item["file"] in python["files"]:
             item["components"] = sorted(set(item["components"]) | {"python"})
-        elif (not item["components"] and source and source.is_relative_to(stdlib)
-              and "site-packages" not in source.parts
-              and (source.suffix.lower() in {".so", ".pyd", ".dylib"}
-                   or ".so." in source.name)):
+        elif not item["components"] and _cpython_extension(source):
             item["components"] = ["python"]
             python["files"].append(item["file"])
         if item["file"] in openssl_files and not item["components"]:
@@ -738,7 +786,7 @@ def collect_analysis_licenses(analysis, output: Path):
                     entry["license_files"].append(add_text(
                         name, "OS-COMPONENT-EXCEPTION.txt", "\n".join(exceptions + sources) + "\n"))
                 item["components"] = [name]
-            except (OSError, ValueError, subprocess.SubprocessError, KeyError) as exc:
+            except (OSError, ValueError, AttributeError, subprocess.SubprocessError, KeyError) as exc:
                 # Keep published diagnostics free of private machine paths.
                 gaps.append(f"{item['file']}: native attribution unresolved "
                             f"({type(exc).__name__}); require package copyright or "
