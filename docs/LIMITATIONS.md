@@ -1,11 +1,17 @@
 # Limitations
 
-Status: research software, release 0.2.0. Not a medical device.
+Status: research software. Published baseline: 0.2.0; 0.2.1 closure candidate
+is work in progress, not released. Not a medical device.
 
-This page lists in one place what AutoHijdra 0.2.0 is known to do badly, what
+This page lists in one place what the published AutoHijdra 0.2.0 baseline is known to do badly, what
 it refuses, what has not been measured, and what its public-data evidence
 cannot show. Each item gives the measurement behind it and the file that
 records it. Where another page is shorter, this page is the reference.
+
+The frozen v2 measurements below remain unchanged. Candidate-specific
+differences are labelled explicitly; final patch verification is pending in
+[TECHNICAL_HANDOFF_0.2.1.md](TECHNICAL_HANDOFF_0.2.1.md). A source fix does
+not remeasure historical evidence.
 
 AutoHijdra has not been validated. Nothing here or elsewhere in the project
 establishes diagnostic accuracy, agreement with expert readers, time savings
@@ -463,7 +469,7 @@ reported as Hijdra scores.
 
 ### 5.3 A grid rotated in-plane by exactly 45 degrees may get no estimate
 
-The estimated mode names each voxel axis after the world axis it lies
+Historical v0.2.0 behavior. The estimated mode names each voxel axis after the world axis it lies
 closest to. On an orthogonal grid rotated in-plane by exactly 45 degrees
 the two in-plane voxel axes are equally close to two world axes. Whether the
 software then assigns the axes, or withholds all fourteen estimates with the
@@ -475,6 +481,14 @@ same as on the unrotated grid or absent. No scan of the three cohorts gave
 this reason. The rule was not changed for 0.2.0, so that the released source
 is the source that produced the v2 corrected rerun. Checked by
 `tests/test_estimated_scoring.py`.
+
+Candidate v0.2.1 source now detects ties between dominant normalized
+direction cosines within `1e-12` and deterministically withholds estimates
+with an explicit tie reason. Tests cover exact ties represented with
+floating-point roundoff, different planes and reordered/flipped axes, plus
+nearby non-tie angles. Final integrated cross-platform results are pending.
+This removes the platform-dependent decision from the candidate source;
+it does not make the exactly tied grid estimable or change frozen v2 results.
 
 ## 6. Run time was measured on one machine, on CPU only
 
@@ -493,6 +507,24 @@ repeated, and they will differ on other hardware. They are not comparable
 with the times published for release 0.1.1, which ran on 4 virtual CPUs. No
 GPU run, no desktop-hardware run and no timing of a reviewer exist. Recorded
 in the summary under `cohorts.<cohort>.runtime_seconds_completed`.
+
+### 6.1 Recovered historical registration-only timing samples
+
+Separate development evidence, not a new inference run:
+`research/reproducibility/closure-v021/registration_timing_summary.json`
+contains six verified terminal samples, new/old registration modes for
+three cohorts, with 8/8 completed cases per sample. Selection was the first
+eight cases in each development manifest. Median observed seconds, new
+versus old: BHSD 16.471/11.707, Seg-CQ500 23.585/60.725, Río Hortega
+15.388/7.290. The timing JSON names the latter cohorts `cq500` and `rio`.
+
+The samples record four CPUs, one registration thread, ITK environment
+threads 4, NumPy 2.4.6, SimpleITK 2.5.6 and source/status hashes.
+Sequential execution was requested, but no independent utilization trace
+was retained. These small convenience samples are registration/localization
+only, not controlled CT-only throughput or reader-time measurements. They
+do not establish general speedup, clinical efficiency or reader-time savings.
+The frozen v2 whole-pipeline timings above remain separate.
 
 ## 7. Licences restrict what the optional routes may be used for
 
@@ -523,3 +555,22 @@ of conflicting or archived statements. The details and the evidence are in
 - Segmentation on a GPU, and any effect of hardware on the predictions.
 - Whether the public scans overlap the training data of either segmentation
   model.
+
+## 9. Closure candidate status and excluded replication
+
+Final 0.2.1 integrated CI, real upstream model acquisition/real-data checks,
+public-source/evidence rebuild, platform packaging and site checks are
+pending parent verification; source files or configured workflows alone
+do not establish successful runs. The pixel-free bridge rebuilds historical
+summaries/decisions but does not supply unpublished Río Swin inputs or
+independently reconstruct that historical inference.
+
+Zenodo publication is user-deferred. Valkyrie is excluded with no connection
+or job action in this closure. Historical Slurm job `11625` was submitted
+for v0.1.1 replication, not v2 or the patch; its present state, execution
+and results are unverified. The bounded future artifact intake described
+in [TECHNICAL_HANDOFF_0.2.1.md](TECHNICAL_HANDOFF_0.2.1.md) requires
+source/configuration/model/data hashes, CPU/GPU differences, separate
+cohort denominators and failure accounting, with no exact-match promise.
+These two exceptions do not excuse any other in-scope closure deliverable.
+PyPI, signing and clinical work are outside scope.

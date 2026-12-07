@@ -3,6 +3,13 @@
   "model": {
     "device": "cpu",
     "executable": "nnUNetv2_predict",
+    "extra_args": [
+      "--disable_tta",
+      "-npp",
+      "1",
+      "-nps",
+      "1"
+    ],
     "id": "charite-asah-multiclass-3d",
     "nnunet_results": "~/.autohijdra/models",
     "threads": 4,

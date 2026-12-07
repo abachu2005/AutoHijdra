@@ -2,7 +2,9 @@
 """PyInstaller onedir build for the AutoHijdra desktop reviewer."""
 import os
 import sys
+from pathlib import Path
 
+from PyInstaller.config import CONF
 from PyInstaller.utils.hooks import collect_all, collect_data_files
 
 ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
@@ -11,7 +13,7 @@ APP_NAME = "AutoHijdra"
 
 sys.path.insert(0, SPECPATH)
 try:
-    from collect_licenses import license_datas
+    from collect_licenses import license_datas, collect_analysis_licenses
     from sync_version import read_version
     APP_VERSION = read_version(ROOT)
 finally:
@@ -71,6 +73,9 @@ a = Analysis(
     excludes=excludes,
     noarchive=False,
 )
+# Hooks may select packages and native libraries not in the declared dependency
+# graph. Attribute the actual TOCs after Analysis, including runtime hooks.
+a.datas += collect_analysis_licenses(a, Path(CONF["workpath"]) / "attribution")
 pyz = PYZ(a.pure)
 exe = EXE(
     pyz,

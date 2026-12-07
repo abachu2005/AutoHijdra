@@ -38,9 +38,25 @@ the component's own distribution at build time.
 | packaging | Apache-2.0 OR BSD-2-Clause | https://github.com/pypa/packaging |
 | Python runtime and standard library | PSF-2.0 | https://www.python.org |
 | PyInstaller bootloader | GPL-2.0-or-later with an exception that permits distributing the bundled application under any licence | https://pyinstaller.org |
+| PyInstaller and contributed runtime hooks | Apache-2.0 (separate from build-time hook licensing) | https://github.com/pyinstaller/pyinstaller, https://github.com/pyinstaller/pyinstaller-hooks-contrib |
+| OpenSSL, when native libssl/libcrypto libraries are bundled | Apache-2.0 for 3.x; older versions have different terms | https://openssl-library.org |
 
-The exact set and versions are whatever the build resolved; the `licenses`
-folder of the installer you have is authoritative for that installer.
+The exact selected components, versions, native-library filenames and runtime
+hooks are recorded in `licenses/BUNDLED_COMPONENTS.json`, generated after
+PyInstaller's analysis on each OS. It records public source URLs, bundle-relative
+paths and SHA-256 digests of the included licence texts, not build-machine paths.
+Missing optional packages do not require attribution. Native libraries without
+an identified wheel owner remain explicit review gaps rather than guessed
+licence assignments. Wheel licence texts retain their vendored-library notices.
+`licenses/SOURCES.md` documents licence-text provenance.
+
+Python has a dedicated `licenses/Python/LICENSE.txt` copied from the build
+interpreter, including its historical licence agreements. The complete Python
+text in typing-extensions is not used as a substitute for runtime attribution.
+OpenSSL 3.x, when selected, has a dedicated licence and version/source notice.
+PyInstaller's installed `COPYING.txt` preserves the bootloader exception; it
+does not impose a distribution restriction on AutoHijdra. Selected runtime
+hooks have their separate Apache-2.0 text and attribution.
 
 ### Qt for Python (LGPL-3.0)
 
@@ -55,9 +71,12 @@ under the GNU Lesser General Public License, version 3.
   `PySide6` and `shiboken6` folders of the application directory. You may
   replace them with your own compatible builds of the same libraries.
 - Source code for Qt and for Qt for Python is available from the Qt Project:
-  https://download.qt.io/official_releases/qt/ and
-  https://download.qt.io/official_releases/QtForPython/ (the PySide6 version
-  in an installer is named by its `PySide6` package metadata).
+  https://download.qt.io/archive/qt/ and
+  https://code.qt.io/cgit/pyside/pyside-setup.git/. The generated
+  `licenses/Qt-PySide6/NOTICE.txt` and component inventory identify the actual
+  Qt runtime version independently of the PySide6 distribution version and
+  provide matching versioned source archives/tags. PySide6 `.dist-info`
+  metadata need not exist in the frozen application.
 - AutoHijdra's own code remains under the Apache License 2.0.
 
 The command line, pipeline, review and export code do not use Qt.

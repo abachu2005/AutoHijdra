@@ -1,0 +1,43 @@
+{
+  "after_archive_sha256": "cb99caf29b7a54809c0998c91a0f69875f54a1ee72d9e8c020d7a67ded336da2",
+  "after_members": {
+    "bhsd-evaluation/records.json": "2036683af8262ba4421ba5757230af3e6444293aa348bdb1933cc8248166eeb9",
+    "bhsd-evaluation/run_spec.json": "0825109bee1cab7938b1a89b709c6e9d54ceb22890199be4900408d3f154beb9",
+    "bhsd-evaluation/summary.json": "aceffccf9f83138c9de5f85cae36ff2c1ec70c11d101f96d0d6d13c8bc974b69",
+    "preparation.json": "d23d984ed3c811cd5b641610f5f363daed76eac309edbcc2c91eb3d50cac581a",
+    "rio-downstream/records.json": "edea39e3000dd9b6df2eff1b680ea023c81cb03b3577f01b51945c64b7955df5",
+    "rio-downstream/run_spec.json": "f52de4d0d5307cc44ad38fb746778d3976348f93569276d635f2615eaaa06b0a",
+    "rio-downstream/summary.json": "2dd07aa27d0a918eb07970636a2f465a44c98ea07f41c3a00c8d39d79741f973",
+    "rio-estimates/records.json": "8c34ca27616dcea476e266cd5a9d5c29a6e97d60c3f3bd90a6a72cfa3134c784",
+    "rio-estimates/run_spec.json": "4efb4a14a43bbe42f3e5d2c67f6684305dc93ea77b6db866cfa02e71133bfdde",
+    "rio-estimates/summary.json": "ed72dce5911f02b2a09b9895ba54cd4d6aa8b6a849bea05032ee6c5f92375db0",
+    "seg-cq500-evaluation/records.json": "71cbd7cc6df8e6c70eacb6826288b89b3991ef669c8971c11d8fa81021ec6ffb",
+    "seg-cq500-evaluation/run_spec.json": "636fae973452942b406a7c30548db1bed3a822d86100c894f3b4565e3433ce25",
+    "seg-cq500-evaluation/summary.json": "41a0a3ec5fb1e7babfcb54c225124056c65c338633a459b1acd28e9b924e0240"
+  },
+  "before_archive_sha256": "501e5265699d5a3e3df8ceb84c376f4a098feeb8dbe7440cd445d1b892b34f4c",
+  "before_members": {
+    "bhsd-evaluation-corrected/records.json": "a80a16a47e13fc27bd1bf4ac493bd33a6de16f812a5d803bd38e08e327e392db",
+    "bhsd-evaluation-corrected/run_spec.json": "ab36ff07a63e28dfc774c2a644912f36ade593c885aa78151d71c387341db0b9",
+    "bhsd-evaluation-corrected/summary.json": "7eb9a428de5fc7881a5cbaab9317cd2b2e2e3ef1cd3e0690d8775b69444d0bf3",
+    "seg-cq500-evaluation-corrected/records.json": "3e8d3e35f3aa217c3d0875ce7e6846f89192720b6e4432f2b1ce2d6d26622e41",
+    "seg-cq500-evaluation-corrected/run_spec.json": "4400f090a78efbeb727dd599e770ec2505cc302ed741d4b3aa469d85b493a992",
+    "seg-cq500-evaluation-corrected/summary.json": "6170c782ed19675e3b95b5ac07e5ba1166fb57dbb171de9f524e0ad2074957a5"
+  },
+  "historical": true,
+  "new_inference_run": false,
+  "normalization": "Paths/endpoints normalized; numerical values and public case IDs retained. Original SHA256 values do not hash normalized bytes.",
+  "normalized_members_sha256": {
+    "frozen_model_registry.json": "5f228aff9a077ac7acc3fd4c7b164ad6be9496d280d424c0db1b8b1d4bd3fb4d",
+    "frozen_source_maps.json": "befaab781f26ecc6176e19363bb1dde82510131d9b1a85797f60a81a06d42cf9",
+    "inputs.json": "3e0490fb74bb9f497dcd920d014c13be6ef5c39db397cbff232069b2fa39b7f1",
+    "rebuilt_summary.json": "508ddbf247e7488952184f8d8cd527a809771ae1f1c474d5127f6a4ab527ad17",
+    "rebuilt_transitions.json": "391539b21ef4dd044740b6105b5421ca28d78d01de118bf1b25081435bd3dd46",
+    "registration_inputs.json": "33407ba26ff0c180b3f5e4d67d12f2b60887b4999330fade4434a80cad701a29",
+    "registration_summarizer.py": "61b5ca2d0ca6d063e4a09e4b27d66d93754353ed880ac3644bc01b1617c05966",
+    "registration_summary.json": "f71862850cbc49333a07e667f3f53a4f31decb1db3a8bdfb9ea85f480872b69a",
+    "source_verification.json": "e46c255404b34d8522d0d53f55770b2f7aaf7ab64f7b3318be83b2bca1da628b"
+  },
+  "registration_summarizer_original_sha256": "61b5ca2d0ca6d063e4a09e4b27d66d93754353ed880ac3644bc01b1617c05966",
+  "rio_before_sha256": "a51d4b36d531e8925f20e2ebd26dd62e851f069424972afc0a5a83f44bab84b0"
+}

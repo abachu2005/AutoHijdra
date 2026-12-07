@@ -225,7 +225,7 @@ def test_axis_aligned_geometry_block_and_limitation_text():
     assert "resampled by nearest neighbour onto an orthogonal working grid" in limitations
 
 
-@pytest.mark.parametrize("degrees", [30.0, 40.0])
+@pytest.mark.parametrize("degrees", [30.0, 40.0, 44.999, 45.001, 50.0, -44.999, -45.001])
 def test_oblique_orthogonal_grid_is_estimated_like_its_axis_aligned_twin(degrees):
     """Rotating an orthogonal grid changes no voxel-space morphology."""
     image, blood, labels = _case()
@@ -249,32 +249,42 @@ def test_oblique_orthogonal_grid_is_estimated_like_its_axis_aligned_twin(degrees
     json.dumps(result, allow_nan=False)
 
 
-def test_in_plane_rotation_of_exactly_45_degrees_estimates_or_abstains_never_misgrades():
-    """A tie: both in-plane voxel axes are equally close to world x and y.
-
-    Whether the two cosines compare equal depends on the platform's rounding,
-    so the estimator either assigns the axes (and must then agree with the
-    axis-aligned twin) or abstains with its stated reason. It may not grade
-    differently.
-    """
+@pytest.mark.parametrize("plane", [(0, 1), (0, 2), (1, 2)])
+@pytest.mark.parametrize("representation", ["equal", "trigonometric", "ulp_below", "ulp_above", "float32"])
+@pytest.mark.parametrize("permuted_flipped", [False, True])
+def test_exact_45_degree_orientation_ties_always_abstain(
+        plane, representation, permuted_flipped):
+    """Both possible rounding directions, equal cosines and stored float32
+    affines must yield one decision, including SI ties and reordered axes."""
     image, blood, labels = _case()
-    expected = _estimate(image, blood, labels)
-    angle = np.radians(45.0)
+    cosine = float(np.sqrt(0.5))
+    sine = cosine
+    if representation == "trigonometric":
+        cosine, sine = float(np.cos(np.pi / 4)), float(np.sin(np.pi / 4))
+    elif representation == "ulp_below":
+        sine = float(np.nextafter(cosine, 0.0))
+    elif representation == "ulp_above":
+        sine = float(np.nextafter(cosine, 1.0))
+    elif representation == "float32":
+        cosine = sine = float(np.float32(cosine))
     affine = np.eye(4)
-    affine[:2, :2] = [[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]]
+    affine[np.ix_(plane, plane)] = [[cosine, -sine], [sine, cosine]]
+    if permuted_flipped:
+        affine[:3, :3] = affine[:3, [2, 0, 1]] * [-0.7, 1.2, -2.0]
     result = _estimate(Volume(image.data, affine), blood, labels)
     assert result["geometry"]["grid_kind"] == "oblique"
-    if result["geometry"]["slice_axis"] is None:
-        reasons = {slot["reason"] for slot in result["regions"].values()}
-        assert len(reasons) == 1
-        assert reasons.pop().startswith("Grid is too oblique to identify a slice axis")
-        assert all(slot["grade"] is None for slot in result["regions"].values())
-        assert result["totals"] == {"cistern": None, "ventricle": None, "total": None}
-    else:
-        assert result["geometry"]["slice_axis"] == 2
-        assert result["totals"] == expected["totals"]
-        for name, slot in expected["regions"].items():
-            assert result["regions"][name]["grade"] == slot["grade"]
+    assert result["geometry"]["slice_axis"] is None
+    reasons = {slot["reason"] for slot in result["regions"].values()}
+    assert reasons == {
+        "Grid is too oblique to identify a slice axis: voxel-axis dominant world "
+        "directions are tied within 1e-12 (direction cosines; "
+        "largest angle from a world axis: 45.0 degrees)."
+    }
+    assert all(slot["grade"] is None and slot["method"] == "unavailable"
+               for slot in result["regions"].values())
+    assert result["estimated_region_count"] == 0
+    assert result["totals"] == {"cistern": None, "ventricle": None, "total": None}
+    assert result == _estimate(Volume(image.data, affine), blood, labels)
     json.dumps(result, allow_nan=False)
 
 

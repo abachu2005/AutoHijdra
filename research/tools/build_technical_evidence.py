@@ -19,7 +19,7 @@ from typing import Any, Mapping, Sequence
 from urllib.parse import urlsplit
 import zipfile
 
-RELEASE = "v0.2.0"
+RELEASE = "v0.2.1"
 #: Release in which the public Rio demo configuration was pinned. The file
 #: is part of the frozen v0.1.1 record and is not rewritten for later
 #: releases, so its own label is checked against this constant.
@@ -46,7 +46,8 @@ PUBLIC_DOCUMENT_HOSTS = PUBLIC_HOSTS | frozenset({
     "docs.astral.sh", "numpy.org", "scipy.org", "simpleitk.org", "nipy.org",
     "pydicom.github.io", "docs.pydantic.dev", "typer.tiangolo.com", "pygments.org",
     "pyinstaller.org", "pytorch.org", "download.pytorch.org", "www.pyqtgraph.org",
-    "doc.qt.io", "download.qt.io", "www.qt.io", "jrsoftware.org", "appimage.org",
+    "doc.qt.io", "download.qt.io", "www.qt.io", "code.qt.io",
+    "openssl-library.org", "jrsoftware.org", "appimage.org",
     "nifti.nimh.nih.gov", "www.dicomstandard.org", "dicom.nema.org", "www.slicer.org",
     "www.itksnap.org",
 })
@@ -184,6 +185,7 @@ SOURCE_TREES = (
 #: each is refused if it contains machine-specific text.
 VERBATIM_PUBLIC_JSON_PREFIXES = (
     "research/protocols/public_ct_v2/", "research/reproducibility/v2/",
+    "research/reproducibility/closure-v021/",
 )
 # These tests need private manuscript builders or prebuilt spreadsheet binaries.
 # Runtime and research-tool tests remain runnable without publishing those inputs.
@@ -201,6 +203,8 @@ REQUIRED_SOURCE_MEMBERS = frozenset({
     "LICENSE", "README.md", "pyproject.toml",
     "research/__init__.py", "research/tools/__init__.py",
     "research/tools/build_technical_evidence.py", "research/tools/technical_demo.py",
+    "research/tools/rebuild_public_evidence.py",
+    "research/tests/test_public_evidence_rebuild.py",
     "research/tools/verify_assisted_workflow.py",
     "research/tools/run_public_ct_evaluation.py", "research/tools/public_dataset_ingest.py",
     "research/tests/test_technical_evidence.py",
@@ -492,6 +496,8 @@ def _public_json_member(root: Path, name: str) -> bytes:
     if name.startswith(VERBATIM_PUBLIC_JSON_PREFIXES):
         from research.tools.build_v2_evidence import require_public_text
         require_public_text(payload)
+        if name.startswith("research/reproducibility/closure-v021/"):
+            check_closure_member(name, path.read_bytes())
         return path.read_bytes()
     if name == "research/reproducibility/rio_demo.json":
         # Public upstream archive names are configuration, not local patient
@@ -641,6 +647,7 @@ def validate_archive(path: Path, *, max_bytes: int = 128 * 1024 * 1024) -> dict[
                          "current/synthetic_demo.json", "current/source_manifest.json"}
                 or (name.startswith("historical/") and name.endswith(".json"))
                 or name in PUBLIC_RECORD_ARCHIVES
+                or closure_name_allowed(name)
                 or (name not in SOURCE_EXCLUDED and any(
                     name.startswith(prefix + "/") and name.endswith(suffix)
                     for prefix, suffix in EVIDENCE_DOCUMENT_TREES))
@@ -651,6 +658,8 @@ def validate_archive(path: Path, *, max_bytes: int = 128 * 1024 * 1024) -> dict[
             data = archive.read(name)
             if len(data) != entry["bytes"] or hashlib.sha256(data).hexdigest() != entry["sha256"]:
                 raise ValueError("member checksum mismatch")
+            if closure_name_allowed(name):
+                check_closure_member(name, data)
             if name.endswith(".zip"):
                 if name not in PUBLIC_RECORD_ARCHIVES:
                     raise ValueError("nested archive outside positive allowlist")
@@ -676,6 +685,12 @@ def validate_archive(path: Path, *, max_bytes: int = 128 * 1024 * 1024) -> dict[
                         if name != "source_inventory.json"}
             if recorded != expected:
                 raise ValueError("source inventory does not match archive manifest")
+        closure = {name for name in inventory if name.startswith(
+            "research/reproducibility/closure-v021/")}
+        if closure:
+            from research.tools.rebuild_public_evidence import DIRECTORY, MEMBERS
+            if not {f"{DIRECTORY}/{name}" for name in MEMBERS}.issubset(closure):
+                raise ValueError("incomplete closure reproduction members")
     return manifest
 
 
@@ -699,8 +714,29 @@ def extract_archive(path: Path, destination: Path) -> dict[str, Any]:
     return manifest
 
 
+def closure_name_allowed(name: str) -> bool:
+    from research.tools.rebuild_public_evidence import DIRECTORY, MEMBERS
+    allowed = MEMBERS | {"registration_timing_summary.json"}
+    return name.startswith(DIRECTORY + "/") and name[len(DIRECTORY) + 1:] in allowed
+
+
+def check_closure_member(name: str, data: bytes) -> None:
+    """Do not redact reproducible inputs; refuse sensitive text instead."""
+    from research.tools.build_v2_evidence import require_public_text
+    if not closure_name_allowed(name):
+        raise ValueError("closure member outside positive allowlist")
+    text = data.decode("utf-8")
+    require_public_text(json.loads(text) if name.endswith(".json") else text)
+    if (_BARE_PRIVATE_HOST.search(text) or _PRIVATE_IPV4.search(text)
+            or _CONNECTION_STRING.search(text)
+            or any(not url_is_public(url) for url in document_urls(text))):
+        raise ValueError("sensitive closure reproduction text")
+
+
 def source_name_allowed(name: str) -> bool:
     safe_relative_name(name)
+    if name.startswith("research/reproducibility/closure-v021/"):
+        return closure_name_allowed(name)
     if name in SOURCE_EXCLUDED:
         return False
     return name in SOURCE_EXACT or name == "source_inventory.json" or any(
@@ -725,6 +761,11 @@ def build_public_source_archive(root: Path, destination: Path, *,
     for prefix, suffix in SOURCE_TREES:
         names.update(path.relative_to(root).as_posix() for path in (root / prefix).rglob("*")
                      if path.is_file() and path.name.endswith(suffix))
+    from research.tools.rebuild_public_evidence import DIRECTORY, MEMBERS
+    names.update(f"{DIRECTORY}/{name}" for name in MEMBERS if (root / DIRECTORY / name).is_file())
+    timing = f"{DIRECTORY}/registration_timing_summary.json"
+    if (root / timing).is_file():
+        names.add(timing)
     names = {name for name in names if source_name_allowed(name)}
     if not REQUIRED_SOURCE_MEMBERS.issubset(names):
         raise ValueError("required source files missing")
@@ -741,6 +782,8 @@ def build_public_source_archive(root: Path, destination: Path, *,
             members[name] = public_record_archive(root, name)
         else:
             members[name] = path.read_bytes()
+        if closure_name_allowed(name):
+            check_closure_member(name, members[name])
     members[".gitignore"] = PUBLIC_GITIGNORE
     # Dataset metadata is derived, never copy internal storage endpoints.
     dataset = checked_file(root, "resources/datasets.json")
@@ -845,6 +888,13 @@ def build_technical_evidence(root: Path, destination: Path, *, verification: Pat
     for name in sorted(PUBLIC_RECORD_ARCHIVES):
         if (root / name).is_file():
             members[name] = public_record_archive(root, name)
+    from research.tools.rebuild_public_evidence import DIRECTORY, MEMBERS
+    for member in sorted(MEMBERS | {"registration_timing_summary.json"}):
+        name = f"{DIRECTORY}/{member}"
+        if (root / name).is_file():
+            data = checked_file(root, name).read_bytes()
+            check_closure_member(name, data)
+            members[name] = data
     provenance = []
     for index, name in enumerate(historical_files):
         if name not in HISTORICAL_FILES:

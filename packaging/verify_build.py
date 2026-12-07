@@ -2,11 +2,52 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import os
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+
+def verify_attribution(folder: Path) -> list[str]:
+    """Validate component requirements, not merely matching notice basenames."""
+    errors = []
+    path = folder / "BUNDLED_COMPONENTS.json"
+    if not path.is_file():
+        return ["BUNDLED_COMPONENTS.json missing: actual component inventory required"]
+    try:
+        inventory = json.loads(path.read_text(encoding="utf-8"))
+        if inventory["schema_version"] != 1:
+            return ["unsupported attribution inventory schema"]
+        errors.extend(inventory["required_missing"])
+        indexed = {}
+        for record in inventory["license_files"]:
+            name = record["file"]
+            target = (folder / name).resolve()
+            if not target.is_relative_to(folder.resolve()):
+                errors.append(f"unsafe license destination: {name}")
+                continue
+            indexed[name] = record
+            if not target.is_file():
+                errors.append(f"missing license file: {name}")
+            elif hashlib.sha256(target.read_bytes()).hexdigest() != record["sha256"]:
+                errors.append(f"changed license file: {name}")
+        for component in inventory["components"]:
+            name = component["name"]
+            required = component["license_files"]
+            if not required:
+                errors.append(f"{name}: no required attribution specified")
+            for filename in required:
+                if filename not in indexed:
+                    errors.append(f"{name}: attribution not indexed: {filename}")
+        # Review gaps are transparent evidence, not invented licence restrictions.
+        for gap in inventory.get("review_gaps", []):
+            print(f"REVIEW: {gap}")
+    except (ValueError, KeyError, TypeError) as exc:
+        errors.append(f"invalid attribution inventory: {exc}")
+    return sorted(set(errors))
 
 
 def find_executable(app: Path) -> Path:
@@ -69,6 +110,30 @@ def main(argv: list[str] | None = None) -> int:
         print(f"FAIL: licence notices missing from the bundle: {', '.join(absent)}", file=sys.stderr)
         return 1
     print(f"OK: licence notices included ({len(found)} files)")
+    inventories = [folder for folder in licence_folders
+                   if (folder / "BUNDLED_COMPONENTS.json").is_file()]
+    if not inventories:
+        print("FAIL: BUNDLED_COMPONENTS.json missing from bundle", file=sys.stderr)
+        return 1
+    for folder in inventories:
+        errors = verify_attribution(folder)
+        if errors:
+            print("FAIL: required component attribution:", file=sys.stderr)
+            for error in errors:
+                print(f"  {error}", file=sys.stderr)
+            return 1
+        inventory = json.loads((folder / "BUNDLED_COMPONENTS.json").read_text(encoding="utf-8"))
+        known_native = {record["file"] for record in inventory["native_libraries"]}
+        # Detect additions to the artifact since Analysis. These are evidence
+        # gaps, not an invented license obligation for an unidentified binary.
+        for candidate in args.app.rglob("*"):
+            if candidate.is_file() and (
+                candidate.suffix.lower() in {".dll", ".dylib", ".pyd", ".so"}
+                or ".so." in candidate.name
+            ):
+                if not any(candidate.as_posix().endswith("/" + name) for name in known_native):
+                    print(f"REVIEW: native artifact not in Analysis inventory: {candidate.name}")
+    print("OK: component inventory and attribution digests verified")
 
     if args.launch:
         env = {**os.environ, "QT_QPA_PLATFORM": "offscreen"}

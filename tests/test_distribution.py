@@ -89,10 +89,110 @@ def test_installer_collects_licence_texts_for_everything_it_bundles():
     # Model and training frameworks are never part of an installer.
     assert not bundled & {"torch", "nnunetv2"}
     spec = repository_file("packaging/autohijdra.spec").read_text(encoding="utf-8")
-    assert "license_datas()" in spec
+    assert "license_datas()" in spec and "collect_analysis_licenses(a," in spec
     verifier = repository_file("packaging/verify_build.py").read_text(encoding="utf-8")
     for name in ("LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "LGPL-3.0.txt", "GPL-3.0.txt"):
         assert f'"{name}"' in verifier
+
+
+def test_analysis_inventory_is_deterministic_and_component_specific(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    collector = load_module("distribution_inventory", "packaging/collect_licenses.py")
+    verifier = load_module("distribution_verifier", "packaging/verify_build.py")
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "module.py").write_text("value = 1\n")
+    license_path = source / "example-1.2.3.dist-info/LICENSE"
+    license_path.parent.mkdir()
+    license_path.write_text("Example permissive license\n")
+
+    class Distribution:
+        version = "1.2.3"
+        files = [Path("example/module.py"), Path("example-1.2.3.dist-info/LICENSE")]
+        metadata = {"Name": "Example"}
+
+        def locate_file(self, entry):
+            if not str(entry):
+                return source
+            return source / "module.py" if entry.name == "module.py" else license_path
+
+    monkeypatch.setattr(collector.metadata, "distributions", lambda: [Distribution()])
+    monkeypatch.setattr(collector.metadata, "packages_distributions", lambda: {"example": ["Example"]})
+    analysis = SimpleNamespace(
+        pure=[("example", str(source / "module.py"), "PYMODULE")],
+        binaries=[], datas=[], scripts=[])
+    first = collector.collect_analysis_licenses(analysis, tmp_path / "first")
+    collector.collect_analysis_licenses(analysis, tmp_path / "second")
+    raw = (tmp_path / "first/BUNDLED_COMPONENTS.json").read_text()
+    assert raw == (tmp_path / "second/BUNDLED_COMPONENTS.json").read_text()
+    assert str(tmp_path) not in raw
+    inventory = json.loads(raw)
+    by_name = {item["name"]: item for item in inventory["components"]}
+    assert set(by_name) == {"example", "python"}
+    assert by_name["example"]["version"] == "1.2.3"
+    assert "example/LICENSE" in by_name["example"]["license_files"]
+    bundle = tmp_path / "bundle"
+    import shutil
+    for destination, path, _ in first:
+        target = bundle / Path(destination).relative_to("licenses")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, target)
+    assert verifier.verify_attribution(bundle) == []
+    (bundle / "example/LICENSE").unlink()
+    assert "missing license file: example/LICENSE" in verifier.verify_attribution(bundle)
+
+
+def test_license_collection_rejects_traversal_and_ignores_absent_packages(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    collector = load_module("distribution_safe_collector", "packaging/collect_licenses.py")
+    monkeypatch.setattr(collector.metadata, "distributions", lambda: [])
+    monkeypatch.setattr(collector.metadata, "packages_distributions", lambda: {})
+    analysis = SimpleNamespace(pure=[], binaries=[], datas=[], scripts=[])
+    collector.collect_analysis_licenses(analysis, tmp_path / "licenses")
+    inventory = json.loads((tmp_path / "licenses/BUNDLED_COMPONENTS.json").read_text())
+    assert not inventory["required_missing"]
+    assert "pyinstaller" not in {item["name"] for item in inventory["components"]}
+    analysis.binaries = [("../escape.dll", "", "BINARY")]
+    with pytest.raises(ValueError, match="unsafe"):
+        collector.collect_analysis_licenses(analysis, tmp_path / "unsafe")
+
+
+def test_missing_python_text_is_not_hidden_by_other_notices(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    collector = load_module("distribution_missing_python", "packaging/collect_licenses.py")
+    monkeypatch.setattr(collector.metadata, "distributions", lambda: [])
+    monkeypatch.setattr(collector.metadata, "packages_distributions", lambda: {})
+    monkeypatch.setattr(collector, "_python_license", lambda: None)
+    collector.collect_analysis_licenses(
+        SimpleNamespace(pure=[], binaries=[], datas=[], scripts=[]), tmp_path)
+    inventory = json.loads((tmp_path / "BUNDLED_COMPONENTS.json").read_text())
+    assert "python: full interpreter LICENSE.txt missing" in inventory["required_missing"]
+
+
+def test_openssl_compiled_into_python_gets_its_own_notice(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    collector = load_module("distribution_embedded_openssl", "packaging/collect_licenses.py")
+    monkeypatch.setattr(collector.metadata, "distributions", lambda: [])
+    monkeypatch.setattr(collector.metadata, "packages_distributions", lambda: {})
+    monkeypatch.setattr(collector.sys, "builtin_module_names", ("_ssl",))
+    collector.collect_analysis_licenses(SimpleNamespace(
+        pure=[], binaries=[("libpython3.11.dylib", "", "BINARY")],
+        datas=[], scripts=[]), tmp_path)
+    inventory = json.loads((tmp_path / "BUNDLED_COMPONENTS.json").read_text())
+    openssl = next(item for item in inventory["components"] if item["name"] == "openssl")
+    assert openssl["files"] == ["libpython3.11.dylib"]
+    assert "OpenSSL/OpenSSL-3-LICENSE.txt" in openssl["license_files"]
+
+
+def test_verifier_does_not_accept_unrelated_license_basename(tmp_path):
+    verifier = load_module("distribution_precise_verifier", "packaging/verify_build.py")
+    (tmp_path / "LICENSE").write_text("unrelated")
+    assert verifier.verify_attribution(tmp_path) == [
+        "BUNDLED_COMPONENTS.json missing: actual component inventory required"]
 
 
 # ------------------------------------------------------------ model registry

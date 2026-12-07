@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="robots" content="noindex, nofollow">
   <title>AutoHijdra — Download</title>
   <style>
     :root { color-scheme: dark; --bg:#09111d; --card:#121d2b; --line:#26384b; --text:#edf5f4; --muted:#9eb0bd; --accent:#56c2b6; --warn:#f1c66d; }
     * { box-sizing:border-box }
+    [hidden] { display:none !important }
     body { margin:0; background:radial-gradient(circle at 50% 0,#162a3b 0,var(--bg) 48%); color:var(--text); font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; }
     main { width:min(780px,calc(100% - 32px)); margin:0 auto; padding:52px 0; }
     h1 { margin:0; font-size:clamp(30px,6vw,48px); letter-spacing:-.035em; }
@@ -23,22 +23,27 @@
     .setup { margin-top:30px; }
     .setup ol { color:var(--muted); padding-left:22px; }
     code { color:var(--text); background:#070d14; border-radius:5px; padding:2px 5px; }
+    a { color:var(--accent) }
+    .checksum { display:block; overflow-wrap:anywhere; margin-top:8px; font-size:12px; color:var(--muted); }
+    .eyebrow { color:var(--accent); letter-spacing:.1em; text-transform:uppercase; font-size:12px; }
+    .docs { display:flex; flex-wrap:wrap; gap:12px; }
     footer { margin-top:30px; font-size:12px; text-align:center; }
     @media(max-width:560px){ .card{align-items:flex-start;flex-direction:column} a.button{width:100%;text-align:center} }
   </style>
 </head>
 <body>
 <main>
+  <p class="eyebrow">Open research software · local processing</p>
   <h1>AutoHijdra</h1>
-  <p class="lead">Local-capable, physician-in-the-loop research software for assisted Hijdra scoring from noncontrast head CT.</p>
-  <span class="version" id="version">Version 0.2.0</span>
+  <p class="lead">Study subarachnoid blood on noncontrast head CT with assisted Hijdra scoring, editable region grades, and traceable research exports.</p>
+  <span class="version" id="version">Release verification pending</span>
 
   <section class="notice">
-    <strong>Research use only.</strong> AutoHijdra is not a medical device and does not replace clinical judgment. Automated localization and grades are unvalidated proposals that require physician review.
+    <strong>Research use only, not clinical care.</strong> Researchers can install and use AutoHijdra without a clinician account or required clinician participation. Automated localization and grades are unvalidated research proposals; inspect and document them before analysis. AutoHijdra is not a medical device and must not guide diagnosis or treatment.
   </section>
 
   <section class="notice" id="release-status">
-    <strong>Downloads are not published.</strong> Source/evidence and native installer availability are reported separately. Only verified published assets receive links.
+    <strong>Downloads are not verified.</strong> This repository page and its version.json are templates. The deployed site enables downloads only after checking the adjacent published manifest against the release verified during site preparation.
   </section>
 
   <section class="card"><div><h2>Source software</h2><p>Pixel-free source archive with dependency metadata and reproducibility tools.</p></div><a class="button" id="download-source" hidden>Download source</a></section>
@@ -48,49 +53,137 @@
   <section class="card"><div><h2>Linux</h2><p>x86_64 AppImage; make it executable before launch.</p></div><a class="button" id="download-linux" hidden>Download AppImage</a></section>
 
   <section class="setup">
-    <h2>Local research model setup</h2>
-    <p>The installers do <strong>not</strong> contain nnU-Net or Charité model weights. The registered Charité models are CC-BY-NC-4.0 and marked non-redistributable, so obtain authorized weights separately from their official research source.</p>
+    <h2>Choose your research workflow</h2>
+    <p>Manual CT-only review needs no atlas, model, or inference runtime. Imported blood masks need an anatomy atlas but no segmentation model. Automated CT-only inference needs the atlas, model weights, both companion metadata files, and a separate nnU-Net v2/PyTorch runtime.</p>
+  </section>
+  <section class="setup">
+    <h2>Set up local atlas and model assets</h2>
+    <p>Installers and source archives do not bundle the third-party atlas, model weights, nnU-Net, or PyTorch. The atlas is CC BY-NC-SA 4.0 and the registered weights are CC BY-NC 4.0. Read the versioned setup and asset-license guides before acknowledging their noncommercial terms.</p>
     <ol>
-      <li>Install a compatible local nnU-Net v2 runtime outside AutoHijdra.</li>
-      <li>Store the authorized weight file in a protected local research directory.</li>
-      <li>Calculate its SHA-256 digest (for example, <code>shasum -a 256 model-file</code>).</li>
-      <li>Run the AutoHijdra CLI with <code>--model-file</code>, <code>--model-sha256</code>, and, if needed, <code>--nnunet-executable</code>. Imported blood masks remain usable without model weights.</li>
+      <li>Build the atlas: <code>autohijdra atlas build --accept-noncommercial-license</code>, then <code>autohijdra atlas verify</code>. The default directory is <code>~/.autohijdra/atlas</code>; use <strong>Atlas setup</strong> in the desktop to select another directory.</li>
+      <li>For CT-only inference, create a separate Python environment and install the runtime with <code>python -m pip install torch nnunetv2</code> using that environment's Python. This installs dependencies, not AutoHijdra. Follow the setup guide for platform-specific executable paths and CPU/GPU options.</li>
+      <li>Fetch all registered model files: <code>autohijdra models fetch --accept-noncommercial-license</code>, then <code>autohijdra models verify</code>. This downloads pinned weights plus <code>plans.json</code> and <code>dataset.json</code> into <code>~/.autohijdra/models</code> and checks their hashes. A checkpoint alone is insufficient.</li>
+      <li>Use <code>autohijdra doctor</code> to check readiness. On the CLI, use <code>--nnunet-executable</code> for the separate runtime. In the desktop, open a model profile with <strong>Model setup</strong>, select an atlas, then choose <strong>Run configured local model</strong> when opening a CT.</li>
     </ol>
-    <p>Do not place model files in the application directory or redistribute them with these installers. Follow your institution's data-governance and model-license requirements.</p>
+    <p>For custom model profiles, provide the checkpoint SHA-256 and both companion-file hashes in <code>companion_sha256</code>; registered models use pinned companion hashes. Keep these assets outside the application directory and do not redistribute them with installers. The derived atlas compartments have not been reviewed by an anatomist.</p>
+  </section>
+  <section class="setup">
+    <h2>Documentation for this release</h2>
+    <p id="docs-status">Versioned documentation links appear after release verification.</p>
+    <nav class="docs" aria-label="Release documentation">
+      <a id="doc-quickstart" hidden>Quickstart</a>
+      <a id="doc-setup" hidden>Atlas &amp; model setup</a>
+      <a id="doc-assets" hidden>Third-party licenses</a>
+      <a id="doc-limitations" hidden>Limitations</a>
+      <a id="doc-reproduction" hidden>Public-data evaluation</a>
+    </nav>
+  </section>
+  <section class="setup">
+    <h2>Verify your download</h2>
+    <p>Compare the downloaded file's SHA-256 with its displayed checksum: <code>shasum -a 256 FILE</code> on macOS, <code>sha256sum FILE</code> on Linux, or <code>Get-FileHash FILE -Algorithm SHA256</code> in Windows PowerShell. Hash verification confirms release bytes, not clinical validity.</p>
+    <p class="docs"><a id="checksums" hidden>Published SHA256SUMS.txt</a><a id="attestation" hidden>Publication attestation</a><a id="release" hidden>GitHub release</a></p>
+    <p id="provenance" class="checksum"></p>
   </section>
 
   <footer>AutoHijdra desktop distribution · no patient data or research model weights are included</footer>
 </main>
 <script>
-  fetch("version.json", {cache:"no-store"}).then(r => r.ok ? r.json() : null).then(data => {
-    if (!data) return;
-    if (data.version) document.getElementById("version").textContent = "Version " + data.version;
-    if (data.status !== "published") return;
-    let installers = 0;
-    ["macos","windows","linux","source","evidence"].forEach(kind => {
-      const link = document.getElementById("download-" + kind);
+  // Only the preparer replaces this marker after validating published assets.
+  // The repository manifest alone must never activate a link.
+  const SITE = null;
+  const NAMES = {
+    macos:"AutoHijdra-macos.dmg", windows:"AutoHijdra-windows-setup.exe",
+    linux:"AutoHijdra-linux-x86_64.AppImage", source:"AutoHijdra-source.zip",
+    evidence:"AutoHijdra-technical-evidence.zip"
+  };
+  async function digest(bytes) {
+    return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+      value => value.toString(16).padStart(2,"0")).join("");
+  }
+  async function verifiedFile(name, expected) {
+    const response = await fetch(name, {cache:"no-store"});
+    if (!response.ok || response.redirected) throw new Error("Unavailable release metadata");
+    const bytes = await response.arrayBuffer();
+    if (await digest(bytes) !== expected) throw new Error("Release metadata checksum mismatch");
+    return new TextDecoder("utf-8", {fatal:true}).decode(bytes);
+  }
+  async function loadRelease() {
+    if (!SITE || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(SITE.repository) ||
+        !/^v[0-9]+\.[0-9]+\.[0-9]+$/.test(SITE.tag) ||
+        !/^[0-9a-f]{40}$/.test(SITE.source_commit) ||
+        !["manifest_sha256","checksums_sha256","attestation_sha256"].every(
+          key => /^[0-9a-f]{64}$/.test(SITE[key]))) return;
+    const [manifestText, sumsText, attestationText] = await Promise.all([
+      verifiedFile("version.json", SITE.manifest_sha256),
+      verifiedFile("SHA256SUMS.txt", SITE.checksums_sha256),
+      verifiedFile("publication-attestation.json", SITE.attestation_sha256)
+    ]);
+    const data = JSON.parse(manifestText);
+    const attested = JSON.parse(attestationText);
+    const releaseURL = "https://github.com/" + SITE.repository + "/releases/tag/" + SITE.tag;
+    const assetBase = "https://github.com/" + SITE.repository + "/releases/download/" + SITE.tag + "/";
+    if (data.status !== "published" || data.version !== SITE.tag.slice(1) ||
+        data.release_url !== releaseURL || attested.release !== SITE.tag ||
+        attested.release_url !== releaseURL || attested.source_commit !== SITE.source_commit) return;
+    const sums = {};
+    for (const line of sumsText.trimEnd().split("\n")) {
+      const match = /^([0-9a-f]{64})  ([A-Za-z0-9_.-]+)$/.exec(line);
+      if (!match || Object.hasOwn(sums, match[2])) return;
+      sums[match[2]] = match[1];
+    }
+    if (sums["version.json"] !== SITE.manifest_sha256 ||
+        sums["publication-attestation.json"] !== SITE.attestation_sha256) return;
+    const valid = [];
+    for (const kind of Object.keys(NAMES)) {
       const assets = ["source","evidence"].includes(kind) ? data.release_assets : data.downloads;
       const asset = assets && assets[kind];
-      if (!link || !asset || !/^[0-9a-f]{64}$/.test(asset.sha256) ||
-          !Number.isSafeInteger(asset.size_bytes) || asset.size_bytes <= 0) return;
-      try {
-        const url = new URL(asset.url);
-        const release = new URL(data.release_url);
-        if (release.protocol !== "https:" || release.host !== "github.com" ||
-            release.search || release.hash ||
-            !release.pathname.endsWith("/releases/tag/v" + data.version) ||
-            url.protocol !== "https:" || url.host !== "github.com" || url.search || url.hash ||
-            !url.pathname.startsWith(release.pathname.replace("/tag/", "/download/") + "/")) return;
-        link.href = url.href;
-        link.title = "SHA-256: " + asset.sha256 + " · " + asset.size_bytes + " bytes";
-        link.hidden = false;
-        if (["macos","windows","linux"].includes(kind)) installers++;
-      } catch (_) {}
-    });
-    if (installers === 3) document.getElementById("release-status").hidden = true;
-    else document.getElementById("release-status").textContent =
-      "Source/evidence availability is shown below. Native installers are not published; no installer download is enabled.";
-  }).catch(() => {});
+      if (!asset) continue;
+      const name = NAMES[kind];
+      const proof = attested.assets && attested.assets[name];
+      if (!proof || asset.url !== assetBase + name || !/^[0-9a-f]{64}$/.test(asset.sha256) ||
+          sums[name] !== asset.sha256 || proof.sha256 !== asset.sha256 ||
+          !Number.isSafeInteger(asset.size_bytes) || asset.size_bytes <= 0 ||
+          proof.size_bytes !== asset.size_bytes) return;
+      valid.push([kind, asset]);
+    }
+    if (!valid.length) return;
+    // Activate only after all manifest entries have passed, preventing partial trust.
+    let installers = 0;
+    for (const [kind, asset] of valid) {
+      const link = document.getElementById("download-" + kind);
+      link.href = asset.url;
+      link.title = "SHA-256: " + asset.sha256 + " · " + asset.size_bytes + " bytes";
+      link.hidden = false;
+      const checksum = document.createElement("span");
+      checksum.className = "checksum";
+      checksum.textContent = link.title;
+      link.parentElement.appendChild(checksum);
+      if (["macos","windows","linux"].includes(kind)) installers++;
+    }
+    document.getElementById("version").textContent = "Version " + data.version;
+    document.getElementById("release-status").textContent = installers === 3 ?
+      "All three native installers and the listed release archives are verified published assets." :
+      "Only the listed downloads are verified. Other native installers are not published.";
+    const docs = {quickstart:"QUICKSTART.md", setup:"MODEL_AND_ATLAS_SETUP.md",
+      assets:"THIRD_PARTY_ASSETS.md", limitations:"LIMITATIONS.md", reproduction:"PUBLIC_DATA_REPRODUCTION.md"};
+    for (const [id, file] of Object.entries(docs)) {
+      const link = document.getElementById("doc-" + id);
+      link.href = "https://github.com/" + SITE.repository + "/blob/" + SITE.source_commit + "/docs/" + file;
+      link.hidden = false;
+    }
+    for (const [id, url] of Object.entries({checksums:assetBase + "SHA256SUMS.txt",
+        attestation:assetBase + "publication-attestation.json", release:releaseURL})) {
+      const link = document.getElementById(id);
+      link.href = url;
+      link.hidden = false;
+    }
+    document.getElementById("docs-status").textContent = "Documentation pinned to the published release's source commit.";
+    document.getElementById("provenance").textContent = "Verified " + SITE.tag + " · source commit " + SITE.source_commit;
+  }
+  loadRelease().catch(() => {
+    document.getElementById("release-status").textContent =
+      "Release metadata verification failed. Downloads remain disabled; reload or consult the repository maintainers.";
+  });
 </script>
 </body>
 </html>

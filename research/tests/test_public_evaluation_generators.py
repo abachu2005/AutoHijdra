@@ -86,6 +86,9 @@ def workspace(tmp_path):
                                  "dataset.json": sha(fold.parent / "dataset.json")},
             "dataset": "900", "device": "cpu", "threads": 2,
             "executable": "nnUNetv2_predict",
+            "extra_args": json.loads(
+                (REPOSITORY / "research/examples/public_evaluation_model.example.json")
+                .read_text())["model"]["extra_args"],
         },
     }))
     return {"root": root, "model": description, "atlas": atlas, "results": results}
@@ -110,7 +113,8 @@ def test_bhsd_generator_writes_a_configuration_the_runner_accepts(workspace, mon
     assert config["geometry"] == {"header_policy": "strict"}
     assert config["output"] == str(run.resolve() / "bhsd-evaluation")
     assert config["model"]["id"] == "synthetic-test-model"
-    assert config["model"]["config"]["extra_args"] == ["-device", "cpu"]
+    assert config["model"]["config"]["extra_args"] == [
+        "-device", "cpu", "--disable_tta", "-npp", "1", "-nps", "1"]
     assert config["model"]["config"]["environment"] == {
         "nnUNet_results": str(workspace["results"].resolve()),
         "OMP_NUM_THREADS": "2", "MKL_NUM_THREADS": "2",
@@ -209,6 +213,8 @@ def test_seg_cq500_generator_runs_and_reruns_without_the_bhsd_configuration(
     assert (run / "seg-cq500-manifest.json").read_bytes() == first
     capsys.readouterr()
     config = json.loads((run / "seg-cq500-config.json").read_text())
+    assert config["model"]["config"]["extra_args"] == [
+        "-device", "cpu", "--disable_tta", "-npp", "1", "-nps", "1"]
     assert config["geometry"] == {"header_policy": "qform"}
     assert config["allow_partial_target_overlap"] is True
     assert config["downstream"] == {"enabled": False, "estimate": False}
@@ -277,6 +283,7 @@ def test_shipped_example_matches_what_the_generators_read():
         (REPOSITORY / "research/examples/public_evaluation_model.example.json").read_text())
     assert set(example) == {"atlas_directory", "model"}
     assert example["model"]["id"] == "charite-asah-multiclass-3d"
+    assert example["model"]["extra_args"] == ["--disable_tta", "-npp", "1", "-nps", "1"]
     # Placeholders only: nothing machine-specific is shipped.
     text = json.dumps(example)
     assert "/Users/" not in text and "/mnt/" not in text and "/home/" not in text

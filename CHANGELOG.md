@@ -5,7 +5,29 @@ device; no entry here is a claim of clinical accuracy.
 
 ## Unreleased
 
-Nothing yet.
+### 0.2.1 closure candidate — work in progress
+
+Not released. Final source identity, integrated CI, real-data verification,
+public archive rebuild, packaging and site publication checks are pending
+parent integration. See [docs/RELEASE_NOTES_0.2.1.md](docs/RELEASE_NOTES_0.2.1.md)
+and the engineering [technical handoff](docs/TECHNICAL_HANDOFF_0.2.1.md).
+
+- Candidate estimator detects dominant-direction ties within `1e-12` and
+  deterministically withholds estimates at exact 45 degrees. The v0.2.0
+  issue below remains a historical record, not a current patch bug claim.
+- Separate pixel-free closure bridge retains historical source/configuration
+  hashes and rebuild inputs; final public-archive checks remain pending.
+  Frozen `research/reproducibility/v2/` evidence and v0.1.1 figures are
+  unchanged; no new public-cohort inference result is implied.
+- Six verified historical registration-development timing samples (eight
+  cases each, three cohorts × new/old modes) are recorded separately from
+  whole-pipeline run times; no reader-time savings claim.
+- Setup guidance is being aligned with explicit nnU-Net
+  `--disable_tta -npp 1 -nps 1` arguments; actual real-data CI results are
+  pending, not inferred from workflow configuration.
+- Zenodo is user-deferred; Valkyrie is excluded with historical v0.1.1 job
+  `11625` unverified and no connections. Those are the only completion
+  exceptions; PyPI, signing and clinical work are outside scope.
 
 ## 0.2.0 — 2026-12-05
 
@@ -281,7 +303,7 @@ head CT. The full description is in `docs/METHODS.md`.
   `run_swin_replication.py`, a historical upload script for that account, is
   no longer published and remains in the 0.1.1 source.
 
-### Known issue
+### Known issue in the historical 0.2.0 release
 
 - On a grid rotated in-plane by exactly 45 degrees the estimated mode either
   estimates as on the unrotated grid or withholds all estimates ("Grid is
@@ -289,6 +311,8 @@ head CT. The full description is in `docs/METHODS.md`.
   rounding; Windows withholds, Linux and macOS estimate. No grade differs.
   Left unchanged so that the released source is the source of the v2
   corrected rerun ([docs/LIMITATIONS.md](docs/LIMITATIONS.md), section 5.3).
+  The unreleased 0.2.1 candidate changes this to deterministic abstention;
+  it does not change the historical source or evidence.
 
 ### Release process
 

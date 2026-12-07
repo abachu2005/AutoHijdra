@@ -36,6 +36,10 @@ from autohijdra.volume import Volume
 # regions can be individually unavailable. Axis-aligned results are unchanged.
 ESTIMATE_VERSION = "hybrid-estimated-hijdra-research-v2"
 REGION_QC_REASON = "Localization QC did not pass for this region."
+# Compare normalized direction cosines, not platform-dependent argmax ties.
+# This covers floating-point roundoff at 45 degrees without rejecting ordinary
+# non-tie oblique orientations.
+_DIRECTION_TIE_ATOL = 1e-12
 # Fail closed if the strict scorer's contract changes. Do not infer eligibility
 # from fuzzy reason substrings: missing measurements must never become estimates.
 _STRICT_VERSION = "source-linked-hijdra-v2"
@@ -179,7 +183,8 @@ def _geometry(
         if not np.isfinite(spacing).all() or np.any(spacing <= 0) or not 0 < voxel_mm3 < math.inf:
             return "Affine spacing is singular or non-finite.", None, None
     direction = grid.working_affine[:3, :3] / spacing
-    axes = np.argmax(np.abs(direction), axis=0)
+    absolute_direction = np.abs(direction)
+    axes = np.argmax(absolute_direction, axis=0)
     geometry: dict[str, Any] = {
         "grid_kind": grid.kind,
         "mode": grid.mode,
@@ -189,9 +194,17 @@ def _geometry(
         "working_spacing_mm": [float(value) for value in spacing],
         "label_interpolation_order": 0,
     }
+    ordered = np.sort(absolute_direction, axis=0)
+    dominant = ordered[-1]
+    angle = float(np.degrees(np.arccos(np.clip(dominant.min(), 0.0, 1.0))))
+    if np.any(ordered[-1] - ordered[-2] <= _DIRECTION_TIE_ATOL):
+        return (
+            "Grid is too oblique to identify a slice axis: voxel-axis dominant world "
+            "directions are tied within 1e-12 (direction cosines; "
+            f"largest angle from a world axis: {angle:.1f} degrees).",
+            None, geometry,
+        )
     if len(set(axes.tolist())) != 3:
-        dominant = np.abs(direction[axes, np.arange(3)])
-        angle = float(np.degrees(np.arccos(np.clip(dominant.min(), 0.0, 1.0))))
         return (
             "Grid is too oblique to identify a slice axis: two voxel axes share the same "
             f"dominant world axis (largest angle from a world axis: {angle:.1f} degrees).",

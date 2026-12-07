@@ -96,7 +96,7 @@ jobs:
           python -m research.tools.build_technical_evidence evidence \
             --verification .research-cache/release-verification/attestation.json \
             --source-manifest .research-cache/release-verification/source_manifest.json \
-            --public-evaluation research/reproducibility/v2/public_ct_v2_release_record.json \
+            --public-evaluation research/reproducibility/closure-v021/public_evaluation_release_record.json \
             --synthetic-demo .research-cache/release-synthetic/synthetic_demo.json \
             --output release-assets/AutoHijdra-technical-evidence.zip
           python -m research.tools.build_technical_evidence validate release-assets/AutoHijdra-source.zip
@@ -317,7 +317,7 @@ jobs:
       - name: Require the test matrix and the quickstart to have passed on this commit
         shell: bash
         run: |
-          for workflow in test quickstart; do
+          for workflow in test quickstart public-data-verification.yml; do
             url=""
             for attempt in $(seq 1 60); do
               url=$(gh run list --workflow "$workflow" --commit "$GITHUB_SHA" --status success \
@@ -326,7 +326,11 @@ jobs:
               sleep 30
             done
             [[ -n "$url" ]] || { echo "no successful $workflow run for $GITHUB_SHA" >&2; exit 1; }
-            echo "${workflow}_run=$url" >> "$GITHUB_ENV"
+            if [[ "$workflow" == "public-data-verification.yml" ]]; then
+              echo "public_data_run=$url" >> "$GITHUB_ENV"
+            else
+              echo "${workflow}_run=$url" >> "$GITHUB_ENV"
+            fi
           done
       - name: Assemble assets, download manifest, attestation and checksums
         shell: bash
@@ -368,6 +372,7 @@ jobs:
               "release_run": f"{server}/actions/runs/{os.environ['GITHUB_RUN_ID']}",
               "test_matrix_run": os.environ["test_run"],
               "quickstart_run": os.environ["quickstart_run"],
+              "real_public_data_run": os.environ["public_data_run"],
               "assets": {name: entry(root / name) for name in sorted(expected)},
               "built_from": "this commit, by the release workflow; nothing is uploaded by hand",
               "archival_deposit": {"status": "none_at_publication", "doi": None},

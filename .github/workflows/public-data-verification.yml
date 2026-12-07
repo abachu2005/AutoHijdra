@@ -1,0 +1,77 @@
+name: Public real-data verification
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-real-data-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  public-data:
+    # Independent cohorts: no six-hour serial CPU evaluation, Azure or Valkyrie.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        cohort: [bhsd, seg-cq500, rio-reference]
+    env:
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "2"
+      NUMEXPR_NUM_THREADS: "2"
+      ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS: "1"
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Prepare clean public source
+        shell: bash
+        run: |
+          python -m pip install .
+          python -m research.tools.build_technical_evidence source --output "$RUNNER_TEMP/public-source.zip"
+          python -m research.tools.build_technical_evidence extract "$RUNNER_TEMP/public-source.zip" "$RUNNER_TEMP/public-source"
+          cd "$RUNNER_TEMP/public-source"
+          python -m pip install '.[test]'
+          python -m pytest research/tests/test_real_public_workflow.py
+      - name: Install public evaluation dependencies
+        shell: bash
+        run: |
+          if [ "${{ matrix.cohort }}" = "rio-reference" ]; then
+            sudo apt-get update
+            sudo apt-get install -y unar
+            python -m pip install 'rarfile==4.2'
+          else
+            python -m pip install 'torch==2.14.0' --index-url https://download.pytorch.org/whl/cpu
+            python -m pip install 'nnunetv2==2.8.1'
+            nnUNetv2_predict --help
+          fi
+      - name: Execute literal public researcher workflow
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/public-source"
+          python -m research.tools.verify_real_public_workflow \
+            --cohort "${{ matrix.cohort }}" \
+            --root "$RUNNER_TEMP/private-${{ matrix.cohort }}" \
+            --report "$RUNNER_TEMP/reports-${{ matrix.cohort }}" \
+            --threads 2 --accept-dataset-terms --accept-noncommercial-license
+      - name: Retain only positively constructed pixel-free evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: public-real-data-${{ matrix.cohort }}
+          path: |
+            ${{ runner.temp }}/reports-${{ matrix.cohort }}/verification-spec.json
+            ${{ runner.temp }}/reports-${{ matrix.cohort }}/verification.json
+            ${{ runner.temp }}/reports-${{ matrix.cohort }}/comparison.json
+            ${{ runner.temp }}/reports-${{ matrix.cohort }}/rio-reference.json
+          if-no-files-found: warn
+          retention-days: 30

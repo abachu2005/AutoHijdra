@@ -1,7 +1,7 @@
 ; AutoHijdra Windows installer. Build from the repository root with ISCC.
 #define AppName "AutoHijdra"
 ; Synced with package and download metadata by packaging/sync_version.py.
-#define AppVersion "0.2.0"
+#define AppVersion "0.2.1"
 #define AppPublisher "AutoHijdra"
 #define AppExeName "AutoHijdra.exe"
 

@@ -12,9 +12,15 @@ proposals, keep an audit trail and export the result.
 > no evidence that it is accurate, that it agrees with expert readers, that it
 > saves time, or that its output predicts outcome.
 
-This page describes release 0.2.0.
+Published baseline: [v0.2.0](https://github.com/abachu2005/AutoHijdra/releases/tag/v0.2.0).
+The working tree is a **0.2.1 closure candidate, not released**.
+Final integrated CI, real-data verification, public archive rebuild,
+packaging and site checks remain pending parent verification.
+[Technical handoff](docs/TECHNICAL_HANDOFF_0.2.1.md) maps version-specific
+claims to artifacts; [candidate release notes](docs/RELEASE_NOTES_0.2.1.md)
+describe the patch without claiming release.
 [docs/RELEASE_NOTES_0.2.0.md](docs/RELEASE_NOTES_0.2.0.md) summarises the
-release, [CHANGELOG.md](CHANGELOG.md) lists what changed since 0.1.1, and
+published baseline, [CHANGELOG.md](CHANGELOG.md) lists versioned changes, and
 [docs/LIMITATIONS.md](docs/LIMITATIONS.md) lists what the software is known
 not to do well and what has not been measured. AutoHijdra has not been
 validated. The source code is under the Apache License 2.0. The
@@ -134,7 +140,7 @@ stored locally; nothing is uploaded.
 
 ## Evidence
 
-Each release comes with a technical evaluation on three public cohorts. It
+The published v0.1.1 and v0.2.0 evidence covers three public cohorts. It
 measures whether the pipeline runs and how well a third-party segmentation
 model's blood masks overlap public reference masks. No expert Hijdra grades
 exist for these cohorts, so the evaluation says nothing about scoring
@@ -145,6 +151,13 @@ traced to a cause, and the software was corrected. Release 0.2.0 was then
 run on the same cohorts with the same case lists (the "v2 corrected rerun").
 That rerun is post-correction evidence on cohorts that were used to find the
 defects. It is not an untouched test and not clinical validation.
+
+The 0.2.1 candidate does not replace or rerun that frozen evidence.
+Its pixel-free historical reconstruction bridge and six recovered
+registration-only timing samples are separate reproducibility/development
+artifacts, not new inference, expert grading accuracy or reader-time savings.
+The candidate's deterministic exact-45-degree abstention fixes a source
+decision; it does not retroactively change the v0.2.0 results.
 
 Release 0.2.0 (v2 corrected rerun):
 
@@ -197,6 +210,8 @@ How to read the tables:
   [docs/TECHNICAL_REPRODUCIBILITY.md](docs/TECHNICAL_REPRODUCIBILITY.md)
 - Machine-readable records: `research/reproducibility/` (0.1.1) and
   `research/reproducibility/v2/` (0.2.0)
+- Candidate closure bridge and historical timing:
+  `research/reproducibility/closure-v021/`; final public-archive checks pending.
 
 ## Documentation
 
@@ -207,6 +222,8 @@ How to read the tables:
 | [docs/MODEL_AND_ATLAS_SETUP.md](docs/MODEL_AND_ATLAS_SETUP.md) | Building the atlas; fetching the model; installing nnU-Net |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Error messages and what to do |
 | [docs/LIMITATIONS.md](docs/LIMITATIONS.md) | Known limitations, each with its measurement |
+| [docs/TECHNICAL_HANDOFF_0.2.1.md](docs/TECHNICAL_HANDOFF_0.2.1.md) | Candidate closure status, cohort-separated claim/artifact map, historical identities and pending verification |
+| [docs/RELEASE_NOTES_0.2.1.md](docs/RELEASE_NOTES_0.2.1.md) | Patch candidate changes; not a release or new clinical evidence |
 | [docs/RELEASE_NOTES_0.2.0.md](docs/RELEASE_NOTES_0.2.0.md) | What release 0.2.0 fixed, its results beside those of 0.1.1, and behaviour changes |
 | [docs/PUBLIC_DATA_REPRODUCTION.md](docs/PUBLIC_DATA_REPRODUCTION.md) | The public-data evaluations, how to check them and how to repeat them |
 | [docs/VALIDATION_REPORT.md](docs/VALIDATION_REPORT.md) | Chronological record of what was tested, including failed experiments |
@@ -222,10 +239,18 @@ How to read the tables:
 
 ## How to cite
 
-There is no DOI yet. Until there is one, cite the release:
+There is no project DOI; Zenodo publication is user-deferred. Cite the
+published version actually used, not the unreleased patch candidate:
 
 > Abhinav Bachu. AutoHijdra, version 0.2.0 (2026).
 > https://github.com/abachu2005/AutoHijdra/releases/tag/v0.2.0
+
+For immutable historical source/evidence references, use
+[v0.2.0 commit `f540757`](https://github.com/abachu2005/AutoHijdra/tree/f540757e4a5c79da49de0485d94e861f1eed3945)
+or [v0.1.1 commit `2963131`](https://github.com/abachu2005/AutoHijdra/tree/2963131ce1f2d0a62344b1c5df8967f2dbf71ea0);
+the handoff links their cohort artifacts directly. Historical v0.1.1 use
+should cite [its release](https://github.com/abachu2005/AutoHijdra/releases/tag/v0.1.1),
+not v0.2.0.
 
 [CITATION.cff](CITATION.cff) has the same information in machine-readable
 form. If you use the third-party model, atlas or datasets, cite them as well;
@@ -256,6 +281,12 @@ the reading this project applies where a dataset's licence statements
 conflict are in [docs/THIRD_PARTY_ASSETS.md](docs/THIRD_PARTY_ASSETS.md).
 
 ## Contributing and support
+
+The approved closure excludes Valkyrie: historical v0.1.1 replication job
+`11625` has unverified current state/results, with no cluster connections
+or actions in this closure. Together with user-deferred Zenodo, these are
+the only completion exceptions. PyPI, signing and clinical work are
+outside scope; other in-scope verification remains pending, not waived.
 
 Bug reports and questions go to the
 [issue tracker](https://github.com/abachu2005/AutoHijdra/issues). Never attach

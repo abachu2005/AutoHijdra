@@ -1,0 +1,162 @@
+{
+  "clinical_validation": false,
+  "cohort_metrics_not_pooled": true,
+  "cohorts": {
+    "bhsd": {
+      "new": {
+        "case_status_counts": {
+          "completed": 8
+        },
+        "cpu_count": 4,
+        "denominator": 8,
+        "itk_environment_threads": "4",
+        "localization_sha256": "f158bb0734f0dbb1df2d6b01a93216864913f12af33f8f05633eec163c11404a",
+        "numpy": "2.4.6",
+        "registration_threads": 1,
+        "sample_source_sha256": "b2c81e50bf0a7cd3803f145c1861971f4410d04c901eb37bfbaa7d25c2d3d26d",
+        "seconds_total_observed": {
+          "max": 19.91250746599985,
+          "median": 16.471339948000093,
+          "min": 11.212468833000003,
+          "n": 8,
+          "sum": 130.26151162500025
+        },
+        "selection": "first eight cases in the development manifest",
+        "simpleitk": "2.5.6",
+        "status_source_sha256": "753d9280c05f4460b14d99119a5f98dd5a3fd6f5a95dcddc66f005c69a7f4a5d",
+        "terminal_status": "completed",
+        "worker_elapsed_seconds": 131.16229605674744
+      },
+      "old": {
+        "case_status_counts": {
+          "completed": 8
+        },
+        "cpu_count": 4,
+        "denominator": 8,
+        "itk_environment_threads": "4",
+        "localization_sha256": "f158bb0734f0dbb1df2d6b01a93216864913f12af33f8f05633eec163c11404a",
+        "numpy": "2.4.6",
+        "registration_threads": 1,
+        "sample_source_sha256": "faa7143a53cf0af82472449d4d944381539dc8dc363e07c0aa0197a905884d10",
+        "seconds_total_observed": {
+          "max": 22.3629010369998,
+          "median": 11.706766759999937,
+          "min": 8.637598604999994,
+          "n": 8,
+          "sum": 105.20048462599993
+        },
+        "selection": "first eight cases in the development manifest",
+        "simpleitk": "2.5.6",
+        "status_source_sha256": "aba888c473c3a11d9672bec062c00d1dd12bf2d6a336fe717c487ac9ef8a2f98",
+        "terminal_status": "completed",
+        "worker_elapsed_seconds": 105.55204939842224
+      }
+    },
+    "cq500": {
+      "new": {
+        "case_status_counts": {
+          "completed": 8
+        },
+        "cpu_count": 4,
+        "denominator": 8,
+        "itk_environment_threads": "4",
+        "localization_sha256": "f158bb0734f0dbb1df2d6b01a93216864913f12af33f8f05633eec163c11404a",
+        "numpy": "2.4.6",
+        "registration_threads": 1,
+        "sample_source_sha256": "996068fb12f89c711217612da1c4760744783cf3ee41804773647b76d2bd7da4",
+        "seconds_total_observed": {
+          "max": 40.33905912199998,
+          "median": 23.585496439499934,
+          "min": 11.236902713999825,
+          "n": 8,
+          "sum": 212.52713547599978
+        },
+        "selection": "first eight cases in the development manifest",
+        "simpleitk": "2.5.6",
+        "status_source_sha256": "55ada2518e2c863dae2fb3d582ff5e86a7356604543a170db84f3b097ffbeb09",
+        "terminal_status": "completed",
+        "worker_elapsed_seconds": 212.90317702293396
+      },
+      "old": {
+        "case_status_counts": {
+          "completed": 8
+        },
+        "cpu_count": 4,
+        "denominator": 8,
+        "itk_environment_threads": "4",
+        "localization_sha256": "f158bb0734f0dbb1df2d6b01a93216864913f12af33f8f05633eec163c11404a",
+        "numpy": "2.4.6",
+        "registration_threads": 1,
+        "sample_source_sha256": "dbd2cf7ee8a7fa62d1d5da2eb2dd2e8e7f17b95fdbc3c8bcfe0fcbb660d28482",
+        "seconds_total_observed": {
+          "max": 157.63195542800008,
+          "median": 60.72530227200002,
+          "min": 5.477281042999948,
+          "n": 8,
+          "sum": 525.5387348709999
+        },
+        "selection": "first eight cases in the development manifest",
+        "simpleitk": "2.5.6",
+        "status_source_sha256": "8985ef32e1ee189c19e330f8febff9d28146ebb4badbe6c9bde713da52d642b6",
+        "terminal_status": "completed",
+        "worker_elapsed_seconds": 525.9418604373932
+      }
+    },
+    "rio": {
+      "new": {
+        "case_status_counts": {
+          "completed": 8
+        },
+        "cpu_count": 4,
+        "denominator": 8,
+        "itk_environment_threads": "4",
+        "localization_sha256": "f158bb0734f0dbb1df2d6b01a93216864913f12af33f8f05633eec163c11404a",
+        "numpy": "2.4.6",
+        "registration_threads": 1,
+        "sample_source_sha256": "dc772d03737dd5df2c42944b5993835a9a57a117d3c6ffe89750a17fef09375e",
+        "seconds_total_observed": {
+          "max": 20.452601222999988,
+          "median": 15.388184086499962,
+          "min": 12.835157644999981,
+          "n": 8,
+          "sum": 126.76866652599995
+        },
+        "selection": "first eight cases in the development manifest",
+        "simpleitk": "2.5.6",
+        "status_source_sha256": "55db2343b168062e11d3befb83b43760d702337b587815e0d7039636ce65a11c",
+        "terminal_status": "completed",
+        "worker_elapsed_seconds": 127.70336937904358
+      },
+      "old": {
+        "case_status_counts": {
+          "completed": 8
+        },
+        "cpu_count": 4,
+        "denominator": 8,
+        "itk_environment_threads": "4",
+        "localization_sha256": "f158bb0734f0dbb1df2d6b01a93216864913f12af33f8f05633eec163c11404a",
+        "numpy": "2.4.6",
+        "registration_threads": 1,
+        "sample_source_sha256": "052cf23969aa7d943beb045fc0489797a359f42c1fd916f62138d9ed3f6233e8",
+        "seconds_total_observed": {
+          "max": 10.178129173999878,
+          "median": 7.290333821499985,
+          "min": 6.537113126999884,
+          "n": 8,
+          "sum": 60.982202686999926
+        },
+        "selection": "first eight cases in the development manifest",
+        "simpleitk": "2.5.6",
+        "status_source_sha256": "88319abbe958fbed42eabc3d9bab8e0389283554360f2fa90cea465d191970e4",
+        "terminal_status": "completed",
+        "worker_elapsed_seconds": 61.35204195976257
+      }
+    }
+  },
+  "concurrency": "sequential execution requested by original launcher; no independent utilization trace retained",
+  "reader_time_savings": false,
+  "schema_version": 1,
+  "scope": "registration/localization only, not CT-only inference throughput",
+  "status": "verified",
+  "study_role": "historical registration development timing sample"
+}

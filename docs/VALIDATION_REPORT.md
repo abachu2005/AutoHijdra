@@ -1,13 +1,13 @@
 # AutoHijdra validation report
 
-Status: research software, release 0.2.0. Not a medical device. Not
-validated.
+Status: research software. Published baseline: 0.2.0; 0.2.1 closure candidate
+is work in progress, not released. Not a medical device. Not validated.
 
 This page is a chronological record of what was tested during development,
 including experiments that failed or were stopped. Dates are as recorded at
 the time. It is kept because the negative results matter; the earlier
 sections describe the software as it was at their dates and are not a
-summary of the current release. The last section,
+summary of the current source. The historical section,
 [v2 corrected rerun of the public cohorts](#v2-corrected-rerun-of-the-public-cohorts-2026-12-04),
 reports the evaluation of release 0.2.0 beside that of release 0.1.1. For
 how to check either evaluation see
@@ -16,6 +16,10 @@ how to check either evaluation see
 consolidated limitations see [LIMITATIONS.md](LIMITATIONS.md). Nothing here
 establishes clinical accuracy, agreement with expert readers, time savings or
 outcome prediction.
+
+The final section records the 0.2.1 closure candidate and explicit pending
+verification facts. Historical result counts below are not substitutes for
+fresh integrated patch verification.
 
 Some records named below are not in the public repository:
 `research/assisted_workflow_verification.md`, `research/aans/evidence/`, and
@@ -449,3 +453,78 @@ Everything under "Not established" above still holds for release 0.2.0. The
 atlas has not been reviewed by an anatomist, no proposed grade has been
 compared with an expert reference, the estimated mode is uncalibrated, and
 no reader study has been done. See [LIMITATIONS.md](LIMITATIONS.md).
+
+## Non-Valkyrie closure candidate (2026-12-06)
+
+This is an engineering/reproducibility closure record, not a new clinical
+evaluation or a released v0.2.1 result. See
+[TECHNICAL_HANDOFF_0.2.1.md](TECHNICAL_HANDOFF_0.2.1.md) for the complete
+cohort-separated claim-to-artifact map and
+[RELEASE_NOTES_0.2.1.md](RELEASE_NOTES_0.2.1.md) for candidate changes.
+
+Historical source identities resolved on GitHub:
+[v0.1.1 commit `2963131`](https://github.com/abachu2005/AutoHijdra/tree/2963131ce1f2d0a62344b1c5df8967f2dbf71ea0)
+and [v0.2.0 commit `f540757`](https://github.com/abachu2005/AutoHijdra/tree/f540757e4a5c79da49de0485d94e861f1eed3945).
+The v0.1.1 evidence and all five frozen v2 files remain unchanged.
+The frozen v2 cohort numbers still describe v0.2.0, not patched-source
+inference. Development-used cohorts, unknown training overlap and lack of
+expert regional Hijdra labels remain the same limitations.
+
+### Recovered registration timing evidence
+
+`research/reproducibility/closure-v021/registration_timing_summary.json`
+records six retrieved, verified historical development samples: new/old
+registration modes on BHSD, Seg-CQ500 and Río Hortega, each 8/8 completed.
+Median observed registration/localization seconds, new versus old:
+BHSD 16.471/11.707; Seg-CQ500 23.585/60.725; Río Hortega 15.388/7.290.
+These are first-eight development-manifest samples on a four-CPU worker,
+not a random cohort benchmark or CT-only throughput. Registration threads
+1, environment ITK threads 4, NumPy 2.4.6 and SimpleITK 2.5.6 are recorded
+along with sample/status hashes. Sequential execution was requested;
+independent utilization was not recorded. No reader-time savings follow.
+
+### Source changes and public reconstruction
+
+The candidate estimator explicitly detects tied dominant direction cosines
+within `1e-12` and withholds estimates at exact 45 degrees. The historical
+v0.2.0 cross-platform tie issue is preserved in the record; final integrated
+patch cross-platform results are pending, even though regression tests
+are present in source.
+
+The separate pixel-free `closure-v021/` bridge supplies normalized
+historical inputs, source/configuration maps, original/normalized digest
+distinctions and recovered registration summarizer for rebuilding summaries
+and decisions. Its stored `source_verification.json` reports historical
+processing-source comparisons to public v0.2.0, with parsed JSON equality
+for the registry. Final clean public-archive validation remains pending.
+Unpublished Río upstream input/prediction artifacts are not supplied;
+summary reconstruction is not independent Swin inference replication.
+
+### Pending final patch verification
+
+- **PENDING:** final source/version/commit, installed-wheel and
+  cross-platform CI run links, actual passed/failed/skipped counts and
+  deterministic-tie regression results.
+- **PENDING:** real upstream model download/verification and bounded
+  real-data CI terminal results, source/model/configuration hashes, case
+  denominators, output checks and failure accounting.
+- **PENDING:** clean public-source/evidence rebuild and historical-source
+  comparison, unchanged frozen v2 digest verification, final artifact
+  manifests/checksums, platform packaging and site/link/download checks.
+- **PENDING:** parent integration of authoritative cloud cost/state
+  responses and final closure decision. The coordinator reported
+  `$52.5523772118 ActualCost` for the research resource group over
+  `2026-09-30` through `2026-12-07`, worker deallocated, no compute restarted.
+  This is a windowed observation, not a final invoice or a new query here.
+
+Do not replace these pending facts with historical test counts or a
+workflow's configuration. Only observed results from the integrated source
+support completion.
+
+Zenodo publication is user-deferred. Valkyrie is excluded with no connection
+or job action; historical v0.1.1 replication job `11625` has unverified
+current state, execution and results. Those are the only completion
+exceptions; PyPI, signing and clinical work are outside scope. Future
+Valkyrie artifact intake must reconcile hashes, CPU/GPU settings, separate
+BHSD 109/Seg-CQ500 51 denominators and failures without promising exact
+hardware-independent matches.

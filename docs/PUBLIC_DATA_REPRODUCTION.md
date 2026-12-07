@@ -1,5 +1,198 @@
 # Reproducing the public-data evaluation
 
+## Current executable real-data verification route
+
+This section freezes the commands for new public verification. The remaining
+sections document the historical v0.1.1/v2 runs and their original reproduction
+instructions; they are not claims that the new CI route has completed.
+Frozen v2 evidence is never overwritten. A new run is separately labeled
+`real-public-workflow-v1`; new hardware differences remain visible.
+
+The current CI is `.github/workflows/public-data-verification.yml`: three
+independent Ubuntu 24.04 jobs for BHSD, Seg-CQ500 and Río reference masks.
+It runs after publication or manual dispatch, first builds/extracts the
+positively allowlisted public source and executes from that extracted checkout.
+No private `infra/` script is needed. No Azure compute is started: confirmed
+resource-group spend was US$52.55, above the US$25 ceiling. Valkyrie is not
+contacted and is not part of this verification.
+
+### Install from a clean public source checkout
+
+Run these literal commands from the extracted source root, using Python 3.12:
+
+```bash
+python3.12 -m venv "$HOME/autohijdra-real-env"
+source "$HOME/autohijdra-real-env/bin/activate"
+python -m pip install '.[test]'
+python -m pip install 'torch==2.14.0' --index-url https://download.pytorch.org/whl/cpu
+python -m pip install 'nnunetv2==2.8.1'
+nnUNetv2_predict --help
+python -m pytest research/tests/test_real_public_workflow.py
+```
+
+AutoHijdra is installed from this source, not from PyPI. CPU PyTorch and
+nnU-Net are separate third-party runtime dependencies, not distributed weights.
+Pinned versions reproduce the published runtime choice; installation and
+launcher failures are failures, not reasons to silently select another version.
+The report records actual installed versions.
+
+For the Río RAR route also install `unar` and `rarfile` on Ubuntu:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y unar
+python -m pip install 'rarfile==4.2'
+```
+
+Terms have been accepted for this project. Anyone independently running these
+commands must read [THIRD_PARTY_ASSETS.md](THIRD_PARTY_ASSETS.md) and accept
+the applicable dataset/model/atlas terms. Downloads remain private working
+copies; neither patient pixels nor third-party weights are uploaded.
+
+### Literal cohort commands
+
+Use separate private roots and report directories outside the checkout:
+
+```bash
+python -m research.tools.verify_real_public_workflow \
+  --cohort bhsd \
+  --root "$HOME/autohijdra-private-bhsd" \
+  --report "$HOME/autohijdra-reports-bhsd" \
+  --threads 2 --accept-dataset-terms --accept-noncommercial-license
+
+python -m research.tools.verify_real_public_workflow \
+  --cohort seg-cq500 \
+  --root "$HOME/autohijdra-private-seg-cq500" \
+  --report "$HOME/autohijdra-reports-seg-cq500" \
+  --threads 2 --accept-dataset-terms --accept-noncommercial-license
+
+python -m research.tools.verify_real_public_workflow \
+  --cohort rio-reference \
+  --root "$HOME/autohijdra-private-rio-reference" \
+  --report "$HOME/autohijdra-reports-rio-reference" \
+  --threads 2 --accept-dataset-terms --accept-noncommercial-license
+```
+
+Each command freezes `verification-spec.json` before downloading or processing.
+Only `--threads 1` through `--threads 4` are supported; CI uses two threads.
+nnU-Net receives `-device cpu --disable_tta -npp 1 -nps 1` and a per-case
+timeout of 1800 seconds. OMP, MKL, OpenBLAS, NumExpr and Torch thread variables
+are bounded to the requested count; SimpleITK registration is single-threaded.
+On Linux the launcher also restricts its CPU affinity (inherited by inference
+subprocesses) to at most the requested count.
+These are real launcher options, not placeholders, and regression tests enforce
+them.
+
+For BHSD and Seg-CQ500 the launcher:
+
+- Downloads the immutable public archives and checks their pinned upstream
+  SHA-256/MD5; interrupted HTTP transfers resume with Range when supported,
+  otherwise restart. Corrupt complete objects are replaced only after a fresh
+  verified transfer. Extraction uses the published archive-staging checks.
+- Fetches the registered Charité 3D checkpoint and both pinned companion files,
+  calls `autohijdra models fetch` and `models verify`, downloads all five pinned
+  atlas source files, then calls `autohijdra atlas build --source` and
+  `atlas verify`. A staged atlas is promoted only after the build succeeds.
+- Calls `prepare_public_worker_evaluation --expect-bhsd-cases 192` or
+  `prepare_seg_cq500_evaluation --expect-pairs 51`, with the unchanged v2 BHSD
+  header policies and descriptive flags. It additionally asserts exactly
+  109 selected BHSD cases or all 51 Seg-CQ500 pairs, before inference.
+- Calls `run_public_ct_evaluation` on the generated configuration, rebuilds
+  cohort metric summaries with the public v2 evidence functions, compares
+  per-case states against the pinned public v2 records, then calls the runner
+  again to verify terminal-record resume without repeating inference.
+- On the first fixed BHSD eligible case, imports its real reference blood mask,
+  inspects regenerated regional evidence, enters fourteen scripted grades,
+  finalizes, edits a real foreground voxel with brush undo/redo, applies the
+  correction, verifies review invalidation and preservation of the old finalized
+  revision, enters new grades, finalizes, verifies the export, and reopens the
+  saved case with artifact integrity checks.
+
+The review is automated software evidence. The entered grades are deliberately
+scripted exercise values, not expert Hijdra ratings or accuracy measurements.
+The reference CT and mask are never edited; corrections are immutable new
+artifacts. The example does not select a case by Dice or regional success.
+
+### Prespecified comparison and failure policy
+
+Before any inference, the launcher fixes absolute per-case union Dice tolerance
+at **0.005**, absolute cohort mean Dice tolerance at **0.001**, and accounting
+tolerance at **zero**. These tolerances recognize small CPU/runtime numerical
+differences; they are engineering agreement thresholds, not clinical margins.
+Case IDs must match exactly, and available frozen CT hashes must agree.
+Completion, segmentation availability, downstream status, estimated-total
+availability and available-region counts are compared exactly; refusal and
+abstention remain in the original denominators. Each difference is reported.
+
+The sole refused frozen BHSD record has no input artifact hash. For that record
+only, identity is established by its unchanged case ID and the checksum-pinned
+public dataset archive, not a nonexistent historical per-case CT hash. The
+report explicitly discloses this provenance limitation.
+
+Exit 0 means the requested workflow passed and, for inference cohorts, its
+comparison was inside the prespecified tolerances. Exit 2 means terminal
+inference results exist but numerical/accounting differences require review.
+Exit 1 means acquisition, preparation, processing or review failed. Hardware
+differences are not rewritten as identical results or automatically accepted.
+Failures do not overwrite frozen v2 results and are not silently retried.
+
+### Public Río reference-mask route, distinct from Swin
+
+The Río command obtains the immutable Zenodo 8228847
+`subarachnoid_hemorrhage_rhuh.rar` (648502298 bytes; upstream MD5
+`a67bf358ebb326f156071864c318ab42`). All RAR members are validated before
+extraction, with a 4 GiB extracted-size ceiling. It audits the fixed
+`sah_rhuh_001`–`sah_rhuh_100` CT/mask pairs, their hashes, binary reference
+semantics, same-grid geometry and region-volume conservation.
+
+These are skull-stripped, normalized images, not native HU CT. This route
+uses `ProvisionalNormalizedAtlas`, a deterministic geometry-only scaffold
+for evidence navigation and correction; it does **not** run HU-dependent
+registration, nnU-Net or a Swin model. The route explicitly records
+`model_inference: false` and `historical_swin_reproduction: false`.
+The fixed first pair exercises the same immutable correction, grading,
+finalization, export and reopening checks. The full 100-case reference
+measurement route is reproducible from these public assets.
+
+This is separate new reference-mask workflow evidence. It cannot reproduce
+or replace the historical Swin predictions, historical Dice, v2 Río replay,
+registration counts or estimated-score availability. Those stored predictions
+remain undistributed; the historical limitations below still apply.
+
+### Outputs, resume and resource limits
+
+Do not upload the private roots. They hold CTs, reference masks, models, atlas,
+predictions, case documents, exports and unrestricted subprocess logs.
+Only the separate report directory is publishable: the CI upload step names
+four possible JSON files explicitly, never a wildcard over working outputs.
+Reports are positively constructed from counts, hashes, declared settings,
+metrics and comparable state fields; arbitrary exception text is omitted.
+No screenshot or pixel array is produced as a public artifact.
+
+Repeat an identical command with the same root to reuse verified downloads
+and hash-verified terminal cases. If source/settings change, use a new root.
+Failed cases stay terminal rather than being automatically retried; a new run
+root is required for a genuinely new inference attempt. A completed review
+receipt is reused only after export and saved-case hashes are verified;
+an interrupted review transaction is retained separately before a fresh demo.
+Interrupted atlas staging is rebuilt; it cannot be mistaken for a complete atlas.
+Different roots can run independently; do not concurrently write one root.
+
+Allow roughly 20 GiB free disk for one inference job, including environment,
+archive, extracted data, model and retained per-case outputs; check actual
+space for your platform. Published historical CPU timings are described below,
+not guarantees for GitHub hardware. Each CI job has a 360-minute wall-clock
+limit; splitting BHSD and CQ500 avoids their serial sum, but slower hardware
+can still exceed that limit. A timed-out job is incomplete evidence, not a
+successful run. Persistent roots on a sufficiently provisioned Ubuntu machine
+can resume; GitHub-hosted fresh jobs do not retain private pixels/weights.
+
+Implementation tests include synthetic acquisition interruption/corruption and
+correction fixtures plus pixel-free comparisons of the real frozen records.
+They are not real-image inference evidence. Successful CI artifacts from the
+published checkout are required before claiming this new real-data route has
+been executed end to end. No new cohort outcome is claimed by this document.
+
 Two public-data evaluations exist. The first was run with release 0.1.1
 (the "v0.1.1 run"). The second, the "v2 corrected rerun", ran the source of
 release 0.2.0 on the same three cohorts with the same case lists, after the

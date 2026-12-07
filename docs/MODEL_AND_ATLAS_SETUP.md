@@ -10,7 +10,7 @@ licence, and each checks every file against a pinned SHA-256.
 | --- | --- | --- | --- | --- |
 | Anatomy atlas | Any processing of a blood mask: imported masks and CT-only | CC BY-NC-SA 4.0 | under 1 MB | `autohijdra atlas build` |
 | Segmentation model | CT-only processing | Weights CC BY-NC 4.0 | 349 MB | `autohijdra models fetch` |
-| nnU-Net v2 and PyTorch | CT-only processing | Apache-2.0; BSD-3-Clause | several hundred MB to several GB | `pip install 'autohijdra[nnunet]'` |
+| nnU-Net v2 and PyTorch | CT-only processing | Apache-2.0; BSD-3-Clause | several hundred MB to several GB | `python -m pip install torch nnunetv2` in a separate environment, or `python -m pip install -e '.[nnunet]'` from this checkout |
 
 Manual CT-only review in the desktop needs none of them.
 
@@ -18,7 +18,11 @@ Read [THIRD_PARTY_ASSETS.md](THIRD_PARTY_ASSETS.md) before using either asset.
 Passing the acknowledgement flag means accepting the upstream terms:
 noncommercial use, attribution, and share-alike for the atlas.
 
-This page describes release 0.2.0. Release 0.1.1 has none of these commands.
+This page describes the provisional 0.2.1 package, retaining the asset setup
+commands introduced in 0.2.0. Release 0.1.1 has none of these commands.
+AutoHijdra is not published on PyPI: install AutoHijdra from the source checkout,
+a locally built wheel, or a verified release installer. The installers exclude
+nnU-Net and PyTorch, so their users need the separate runtime environment below.
 
 `autohijdra doctor` shows at any time which of the pieces below are in place.
 
@@ -89,12 +93,14 @@ a model profile (below) can name one.
 *Run on 2026-12-04:* `atlas build` with the real download, `atlas build
 --source`, `atlas verify`, and processing with the resulting atlas.
 
-## Segmentation model (optional)
+## Segmentation model (required for CT-only inference)
 
 CT-only processing runs the Charité multiclass aSAH nnU-Net on your machine
 through an nnU-Net v2 installation. Only the 3D full-resolution checkpoint is
 supported. The 2D checkpoint is listed in the registry without a SHA-256,
 because none has been verified by this project; `models fetch` refuses it.
+Imported-mask processing does not need a segmentation model, but it still
+requires a usable anatomy atlas.
 
 The model's measured behaviour on public data under release 0.1.1 is in
 [PUBLIC_DATA_REPRODUCTION.md](PUBLIC_DATA_REPRODUCTION.md). Read that before
@@ -111,6 +117,8 @@ written from the code and from the records of the 0.1.1 evaluation.
 
 ### 1. Install nnU-Net v2
 
+From the root of a source checkout, in the environment used for AutoHijdra:
+
 ```bash
 python -m pip install -e '.[nnunet]'
 ```
@@ -124,6 +132,10 @@ program's path with `--nnunet-executable`:
 python3 -m venv ~/nnunet-env
 ~/nnunet-env/bin/python -m pip install torch nnunetv2
 ```
+
+On Windows, create the environment with `py -3.12 -m venv nnunet-env`,
+install with `nnunet-env\Scripts\python.exe -m pip install torch nnunetv2`,
+and pass `nnunet-env\Scripts\nnUNetv2_predict.exe` as the executable.
 
 Notes from the project's own records:
 
@@ -143,7 +155,9 @@ autohijdra models verify
 ```
 
 `models fetch` downloads three files into `~/.autohijdra/models`
-(`--destination DIR` for another place) in the layout nnU-Net expects:
+(`--destination DIR` for another place) in the layout nnU-Net expects.
+The checkpoint alone is insufficient: both `plans.json` and `dataset.json`
+must be present beside `fold_0`, with their expected SHA-256 values.
 
 ```text
 ~/.autohijdra/models/
@@ -195,7 +209,9 @@ autohijdra run scan.nii.gz --case-id study-002 --output cases
 
 `scan.nii.gz` may also be a directory holding one conventional single-frame
 CT DICOM series. With the atlas and the model in their default locations no
-further option is needed. The options are:
+further asset-path option is needed, provided `nnUNetv2_predict` is available
+on `PATH`. Build and verify the atlas as above before running this command;
+fetching the model does not install an atlas. The options are:
 
 | Option | Meaning | Default |
 | --- | --- | --- |
@@ -229,7 +245,10 @@ in the [quickstart](QUICKSTART.md).
 
 In the desktop, **Model setup** opens a JSON profile, verifies the checkpoint
 and metadata hashes, and remembers the model for that session. After that,
-**Open CT** offers **Run configured local model**.
+**Open CT** offers **Run configured local model**. A usable atlas must also
+be built and selected through **Atlas setup**, found in its default location,
+or named by `atlas_directory` in the profile. Selecting a model does not
+create the atlas.
 
 ```json
 {
@@ -247,8 +266,12 @@ and metadata hashes, and remembers the model for that session. After that,
 ```
 
 The first eight keys are required. `atlas_directory`, `extra_args`,
-`environment`, `trainer`, `plans`, `companion_sha256` and `timeout_seconds`
-(default 7200) are optional. `checkpoint`, `nnunet_results`,
+`environment`, `trainer`, `plans` and `timeout_seconds` (default 7200) are
+optional. `companion_sha256` can be omitted only for the registered checkpoint,
+whose companion hashes are pinned by AutoHijdra. For an unregistered checkpoint,
+provide both `plans.json` and `dataset.json` hashes in `companion_sha256`;
+the two files must exist in the results tree in either case.
+`checkpoint`, `nnunet_results`,
 `atlas_directory` and `executable` may start with `~`. Without
 `atlas_directory` the profile uses the atlas the desktop already has. The
 profile does not choose a device by itself: without `-device` in

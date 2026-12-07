@@ -1,0 +1,1104 @@
+{
+  "accounted_cases": 260,
+  "claim_boundaries": [
+    "Post-correction evidence on cohorts that were used to find the defects; not an untouched test.",
+    "Not clinical validation. No expert regional Hijdra grades exist for these cohorts, so regional grades are reported as available or unavailable, never as correct.",
+    "Cohorts and targets are never pooled.",
+    "Seg-CQ500 overlap is on an incomplete task: the model has no epidural class.",
+    "Rio Hortega results replay stored blood predictions; no new segmentation was run there.",
+    "A complete estimated total is not evidence of Hijdra grading accuracy, reader agreement, time savings or outcome prediction."
+  ],
+  "clinical_validation": false,
+  "cohorts": {
+    "bhsd": {
+      "benchmark_id": "PUBLIC-BHSD-SAH-20261204-v2",
+      "class_confusion": {
+        "cases": 108,
+        "dice_over_cases_with_reference_class": {
+          "IPH": {
+            "cases": 76,
+            "mean": 0.4627758952055333,
+            "median": 0.5231439039012011
+          },
+          "IVH": {
+            "cases": 61,
+            "mean": 0.47076705710855393,
+            "median": 0.5847701149425287
+          },
+          "SAH": {
+            "cases": 108,
+            "mean": 0.16745173829134674,
+            "median": 0.08065366367949395
+          },
+          "SDH": {
+            "cases": 45,
+            "mean": 0.07789219431250692,
+            "median": 0.0
+          },
+          "all_blood": {
+            "cases": 108,
+            "mean": 0.43819888984133876,
+            "median": 0.40053854995005866
+          }
+        },
+        "interpretation": "Descriptive voxel counts of predicted against reference classes on the native grid. Secondary to the prespecified target metric: classes are matched by documented name only, and a class absent from one label set has no matched metric.",
+        "predicted_classes": [
+          "background",
+          "SAH",
+          "IVH",
+          "ventricle",
+          "ICH",
+          "aneurysm",
+          "SDH"
+        ],
+        "reference_classes": [
+          "background",
+          "EDH",
+          "IPH",
+          "IVH",
+          "SAH",
+          "SDH"
+        ],
+        "voxel_counts_rows_predicted_columns_reference": [
+          [
+            936463700,
+            38995,
+            301906,
+            78941,
+            368696,
+            551437
+          ],
+          [
+            954712,
+            1970,
+            91851,
+            18308,
+            392175,
+            73482
+          ],
+          [
+            67731,
+            70,
+            25507,
+            238529,
+            781,
+            0
+          ],
+          [
+            5632517,
+            0,
+            3440,
+            18255,
+            591,
+            8
+          ],
+          [
+            185470,
+            4162,
+            1047122,
+            92627,
+            23564,
+            38834
+          ],
+          [
+            6564,
+            25,
+            4240,
+            0,
+            24,
+            3
+          ],
+          [
+            31161,
+            3661,
+            4320,
+            0,
+            1401,
+            97348
+          ]
+        ]
+      },
+      "compared_with_v0_1_1": {
+        "after": {
+          "completed": 108,
+          "downstream_completed": 101,
+          "estimate_complete": 99,
+          "estimate_partial": 2,
+          "failed": 1,
+          "segmentation_scored": 108
+        },
+        "before": {
+          "completed": 106,
+          "downstream_completed": 104,
+          "estimate_complete": 14,
+          "estimate_partial": 90,
+          "failed": 3,
+          "segmentation_scored": 106
+        },
+        "improved_cases": 85,
+        "regressed_cases": [
+          {
+            "accepted_reason": "Stated in the protocol before the run, from development measurements: the header gives a 2.5 mm slice spacing under which the whole cranial cavity spans 80.0 mm, and the atlas fits only with a 1.79 stretch along the slice axis, outside the stated bound of 1.5, so registration is rejected and no region is produced. In v0.1.1 localization counted as completed for this scan on an atlas placement compressed along one axis (smallest scale 0.52 to 0.66 over the six such files when the v0.1.1 registration is replayed); the strict rule graded 0 of 14 regions on that placement, the estimator graded none, and no total was reported.",
+            "after_reason": "registration rejected as anatomically implausible: scale singular values (1.013, 1.066, 1.788) leave the plausible range [0.667, 1.500] (intracranial mask of the scan: 668 mL spanning 122 x 162 x 82 mm; 100% of the template brain lies inside the scan field of view)",
+            "before_reason": "Localization QC did not pass.",
+            "case_id": "ID_199b0a56_ID_09e623e993",
+            "regressions": [
+              "downstream_lost"
+            ]
+          },
+          {
+            "accepted_reason": "Stated in the protocol before the run, from development measurements: the header gives a 2.5 mm slice spacing under which the whole cranial cavity spans 93.9 mm, and the atlas fits only with a 1.74 stretch along the slice axis, outside the stated bound of 1.5, so registration is rejected and no region is produced. In v0.1.1 localization counted as completed for this scan on an atlas placement compressed along one axis (smallest scale 0.52 to 0.66 over the six such files when the v0.1.1 registration is replayed); the strict rule graded 11 of 14 regions on that placement, the estimator graded none, and no total was reported.",
+            "after_reason": "registration rejected as anatomically implausible: scale singular values (0.972, 1.010, 1.741) leave the plausible range [0.667, 1.500] (intracranial mask of the scan: 749 mL spanning 132 x 164 x 98 mm; 100% of the template brain lies inside the scan field of view)",
+            "before_reason": "Unsupported oblique or sheared affine; axis-aligned geometry is required.",
+            "case_id": "ID_3bda60be_ID_067209cc9a",
+            "regressions": [
+              "downstream_lost"
+            ]
+          },
+          {
+            "accepted_reason": "Stated in the protocol before the run, from development measurements: the header gives a 2.5 mm slice spacing under which the whole cranial cavity spans 86.7 mm, and the atlas fits only with a 1.72 stretch along the slice axis, outside the stated bound of 1.5, so registration is rejected and no region is produced. In v0.1.1 localization counted as completed for this scan on an atlas placement compressed along one axis (smallest scale 0.52 to 0.66 over the six such files when the v0.1.1 registration is replayed); the strict rule graded 9 of 14 regions on that placement, the estimator graded none, and no total was reported.",
+            "after_reason": "registration rejected as anatomically implausible: scale singular values (1.057, 1.094, 1.719) leave the plausible range [0.667, 1.500] (intracranial mask of the scan: 674 mL spanning 126 x 158 x 92 mm; 100% of the template brain lies inside the scan field of view)",
+            "before_reason": "Unsupported oblique or sheared affine; axis-aligned geometry is required.",
+            "case_id": "ID_3be7cc35_ID_cf2643c5a8",
+            "regressions": [
+              "downstream_lost"
+            ]
+          },
+          {
+            "accepted_reason": "Stated in the protocol before the run, from development measurements: the header gives a 2.5 mm slice spacing under which the whole cranial cavity spans 97.1 mm, and the atlas fits only with a 1.66 stretch along the slice axis, outside the stated bound of 1.5, so registration is rejected and no region is produced. In v0.1.1 localization counted as completed for this scan on an atlas placement compressed along one axis (smallest scale 0.52 to 0.66 over the six such files when the v0.1.1 registration is replayed); the strict rule graded 12 of 14 regions on that placement, the estimator graded none, and no total was reported.",
+            "after_reason": "registration rejected as anatomically implausible: scale singular values (0.853, 0.963, 1.657) leave the plausible range [0.667, 1.500] (intracranial mask of the scan: 902 mL spanning 138 x 176 x 102 mm; 100% of the template brain lies inside the scan field of view)",
+            "before_reason": "Unsupported oblique or sheared affine; axis-aligned geometry is required.",
+            "case_id": "ID_8d914da6_ID_b4eb9c8234",
+            "regressions": [
+              "downstream_lost"
+            ]
+          },
+          {
+            "accepted_reason": "Stated in the protocol before the run, from development measurements: the header gives a 2.5 mm slice spacing under which the whole cranial cavity spans 86.1 mm, and the atlas fits only with a 1.54 stretch along the slice axis, outside the stated bound of 1.5, so registration is rejected and no region is produced. In v0.1.1 localization counted as completed for this scan on an atlas placement compressed along one axis (smallest scale 0.52 to 0.66 over the six such files when the v0.1.1 registration is replayed); the strict rule graded 11 of 14 regions on that placement, the estimator graded none, and no total was reported.",
+            "after_reason": "registration rejected as anatomically implausible: scale singular values (0.868, 1.032, 1.538) leave the plausible range [0.667, 1.500] (intracranial mask of the scan: 944 mL spanning 126 x 186 x 94 mm; 100% of the template brain lies inside the scan field of view)",
+            "before_reason": "Unsupported oblique or sheared affine; axis-aligned geometry is required.",
+            "case_id": "ID_9ba3be10_ID_1c4e9f3c40",
+            "regressions": [
+              "downstream_lost"
+            ]
+          },
+          {
+            "accepted_reason": "Stated in the protocol before the run: the scan is not in Hounsfield units (76.0% of voxels above 3071 HU) and is refused before inference. In v0.1.1 it was processed and counted as completed with union Dice 0 and 13.9 mL of predicted blood against 0.11 mL in the reference.",
+            "after_reason": "Intensities are not in Hounsfield units: 76.0% of voxels exceed 3071 HU (at most 5% is plausible). Re-export the scan with its rescale slope and intercept applied.",
+            "before_reason": "Unsupported oblique or sheared affine; axis-aligned geometry is required.",
+            "case_id": "ID_a429fd9a_ID_2eabc43f3d",
+            "regressions": [
+              "completed_to_failed",
+              "segmentation_lost",
+              "downstream_lost"
+            ]
+          },
+          {
+            "accepted_reason": "Stated in the protocol before the run, from development measurements: the header gives a 2.5 mm slice spacing under which the whole cranial cavity spans 98.4 mm, and the atlas fits only with a 1.85 stretch along the slice axis, outside the stated bound of 1.5, so registration is rejected and no region is produced. In v0.1.1 localization counted as completed for this scan on an atlas placement compressed along one axis (smallest scale 0.52 to 0.66 over the six such files when the v0.1.1 registration is replayed); the strict rule graded 9 of 14 regions on that placement, the estimator graded none, and no total was reported.",
+            "after_reason": "registration rejected as anatomically implausible: scale singular values (1.002, 1.039, 1.854) leave the plausible range [0.667, 1.500] (intracranial mask of the scan: 660 mL spanning 130 x 156 x 100 mm; 100% of the template brain lies inside the scan field of view)",
+            "before_reason": "Unsupported oblique or sheared affine; axis-aligned geometry is required.",
+            "case_id": "ID_c1e1c4ef_ID_521bc36497",
+            "regressions": [
+              "downstream_lost"
+            ]
+          }
+        ],
+        "regression_counts": {
+          "completed_to_failed": 1,
+          "downstream_lost": 7,
+          "estimate_lost": 0,
+          "overlap_changed": 0,
+          "segmentation_lost": 1
+        },
+        "transitions": {
+          "complete estimate -> complete estimate": 14,
+          "failed -> complete estimate": 3,
+          "partial estimate -> complete estimate": 81,
+          "partial estimate -> failed": 1,
+          "partial estimate -> partial estimate": 2,
+          "partial estimate -> segmentation only (downstream failed)": 6,
+          "segmentation only (downstream failed) -> complete estimate": 1,
+          "segmentation only (downstream failed) -> segmentation only (downstream failed)": 1
+        },
+        "unaccepted_regressions": 0
+      },
+      "completed": 108,
+      "declared_case_header_policies": {
+        "ID_727c946e_ID_e1fd84171a": {
+          "header_policy": "qform",
+          "rationale": "qform is orthogonal and agrees with the header voxel sizes (pixdim); the sform implies different voxel spacings; the dataset's reference mask for this scan is stored with a qform only, so qform puts image and annotation on the grid the annotation was released on"
+        },
+        "ID_88dbe13f_ID_01c5078fbf": {
+          "header_policy": "qform",
+          "rationale": "qform is orthogonal and agrees with the header voxel sizes (pixdim); the sform implies different voxel spacings; the dataset's reference mask for this scan is stored with a qform only, so qform puts image and annotation on the grid the annotation was released on"
+        },
+        "ID_cb4c887c_ID_ec2a4643f3": {
+          "header_policy": "qform",
+          "rationale": "qform is orthogonal and agrees with the header voxel sizes (pixdim); the sform implies different voxel spacings; the dataset's reference mask for this scan is stored with a qform only, so qform puts image and annotation on the grid the annotation was released on"
+        }
+      },
+      "denominator": 109,
+      "downstream": {
+        "estimate_available_region_grades": 1412,
+        "estimate_complete": 99,
+        "estimate_partial": 2,
+        "estimator_versions": [
+          "hybrid-estimated-hijdra-research-v2"
+        ],
+        "localization_completed": 101,
+        "localization_not_completed": 7,
+        "regions": {
+          "fourth_ventricle": {
+            "available": 100,
+            "methods": {
+              "morphology_estimate": 17,
+              "strict_preserved": 83
+            },
+            "unavailable": 1,
+            "unavailable_reasons": {
+              "Anatomy territory is too small for estimation.": 1
+            }
+          },
+          "interhemispheric_fissure": {
+            "available": 101,
+            "methods": {
+              "morphology_estimate": 8,
+              "strict_preserved": 93
+            },
+            "unavailable": 0,
+            "unavailable_reasons": {}
+          },
+          "left_ambient_cistern": {
+            "available": 101,
+            "methods": {
+              "morphology_estimate": 82,
+              "strict_preserved": 19
+            },
+            "unavailable": 0,
+            "unavailable_reasons": {}
+          },
+          "left_basal_sylvian_fissure": {
+            "available": 101,
+            "methods": {
+              "morphology_estimate": 47,
+              "strict_preserved": 54
+            },
+            "unavailable": 0,
+            "unavailable_reasons": {}
+          },
+          "left_lateral_sylvian_fissure": {
+            "available": 101,
+            "methods": {
+              "morphology_estimate": 22,
+              "strict_preserved": 79
+            },
+            "unavailable": 0,
+            "unavailable_reasons": {}
+          },
+          "left_lateral_ventricle": {
+            "available": 101,
+            "methods": {
+              "morphology_estimate": 17,
+              "strict_preserved": 84
+            },
+            "unavailable": 0,
+            "unavailable_reasons": {}
+          },
+          "left_suprasellar_cistern": {
+            "available": 101,
+            "methods": {
+              "morphology_estimate": 64,
+              "strict_preserved": 37
+            },
+            "unavailable": 0,
+            "unavailable_reasons": {}
+          },
+          "quadrigeminal_cistern": {
+            "available": 101,
+            "methods": {
+              "morphology_estimate": 53,
+              "strict_preserved": 48
+            },
+            "unavailable": 0,
+            "unavailable_reasons": {}
+          },
+          "right_ambient_cistern": {
+            "available": 101,
+            "methods": {
+              "morphology_estimate": 84,
+              "strict_preserved": 17
+            },
+            "unavailable": 0,
+            "unavailable_reasons": {}
+          },
+          "right_basal_sylvian_fissure": {
+            "available": 101,
+            "methods": {
+              "morphology_estimate": 47,
+              "strict_preserved": 54
+            },
+            "unavailable": 0,
+            "unavailable_reasons": {}
+          },
+          "right_lateral_sylvian_fissure": {
+            "available": 101,
+            "methods": {
+              "morphology_estimate": 22,
+              "strict_preserved": 79
+            },
+            "unavailable": 0,
+            "unavailable_reasons": {}
+          },
+          "right_lateral_ventricle": {
+            "available": 101,
+            "methods": {
+              "morphology_estimate": 19,
+              "strict_preserved": 82
+            },
+            "unavailable": 0,
+            "unavailable_reasons": {}
+          },
+          "right_suprasellar_cistern": {
+            "available": 101,
+            "methods": {
+              "morphology_estimate": 61,
+              "strict_preserved": 40
+            },
+            "unavailable": 0,
+            "unavailable_reasons": {}
+          },
+          "third_ventricle": {
+            "available": 100,
+            "methods": {
+              "morphology_estimate": 15,
+              "strict_preserved": 85
+            },
+            "unavailable": 1,
+            "unavailable_reasons": {
+              "Anatomy territory is too small for estimation.": 1
+            }
+          }
+        },
+        "registration": {
+          "accepted": 101,
+          "accepted_measurements": {
+            "largest_scale": {
+              "count": 101,
+              "maximum": 1.2885695344071624,
+              "mean": 1.140953048065556,
+              "median": 1.1437819857222553,
+              "minimum": 0.9925916918295948
+            },
+            "rotation_degrees": {
+              "count": 101,
+              "maximum": 52.01331434411738,
+              "mean": 21.43406938352026,
+              "median": 20.807613907155613,
+              "minimum": 2.4514789328055655
+            },
+            "smallest_scale": {
+              "count": 101,
+              "maximum": 1.0763523179380088,
+              "mean": 0.9005556444627854,
+              "median": 0.9150374314850495,
+              "minimum": 0.7169329157759463
+            },
+            "template_to_intracranial_mask_dice": {
+              "count": 101,
+              "maximum": 0.965151095092875,
+              "mean": 0.9402057764938453,
+              "median": 0.9481630902438044,
+              "minimum": 0.8426067302984034
+            }
+          },
+          "cases_with_a_registration_record": 108,
+          "cases_without_a_registration_record": 0,
+          "rejected": 7,
+          "rejected_measurements": {
+            "largest_scale": {
+              "count": 7,
+              "maximum": 1.854345133398337,
+              "mean": 1.6415597222039608,
+              "median": 1.7189530304115814,
+              "minimum": 1.19371273633378
+            },
+            "rotation_degrees": {
+              "count": 7,
+              "maximum": 31.41058820870108,
+              "mean": 20.729956431109308,
+              "median": 29.176719876327763,
+              "minimum": 3.666199046814469
+            },
+            "smallest_scale": {
+              "count": 7,
+              "maximum": 1.0567878233976298,
+              "mean": 0.9621706807928726,
+              "median": 0.9719926038040505,
+              "minimum": 0.8529216366004274
+            },
+            "template_to_intracranial_mask_dice": {
+              "count": 7,
+              "maximum": 0.9257723152091908,
+              "mean": 0.866446125376778,
+              "median": 0.9083200072073695,
+              "minimum": 0.6101905550952775
+            }
+          },
+          "rejection_reasons": {
+            "scale singular values (...) leave the plausible range [...]": 6,
+            "warped template brain overlaps the intracranial mask with Dice N, below N": 1
+          },
+          "threads": [
+            1
+          ],
+          "ventricle_refinement": {
+            "cases_refined_from_the_segmentation": 101,
+            "share_of_cistern_territory_reassigned_to_ventricles": {
+              "interhemispheric_fissure": {
+                "cases_above_0.5": 68,
+                "cases_entirely_reassigned": 0,
+                "count": 101,
+                "maximum": 0.9835897435897436,
+                "mean": 0.6007497996433836,
+                "median": 0.6674801708358755,
+                "minimum": 0.0
+              },
+              "left_ambient_cistern": {
+                "cases_above_0.5": 0,
+                "cases_entirely_reassigned": 0,
+                "count": 101,
+                "maximum": 0.21871624310648702,
+                "mean": 0.07288228863297279,
+                "median": 0.06361002645169417,
+                "minimum": 0.0010718113612004287
+              },
+              "left_basal_sylvian_fissure": {
+                "cases_above_0.5": 0,
+                "cases_entirely_reassigned": 0,
+                "count": 101,
+                "maximum": 0.009234828496042216,
+                "mean": 0.0002788047979298936,
+                "median": 0.0,
+                "minimum": 0.0
+              },
+              "left_lateral_sylvian_fissure": {
+                "cases_above_0.5": 0,
+                "cases_entirely_reassigned": 0,
+                "count": 101,
+                "maximum": 0.2521551724137931,
+                "mean": 0.08295503867074737,
+                "median": 0.05457227138643068,
+                "minimum": 0.0
+              },
+              "left_suprasellar_cistern": {
+                "cases_above_0.5": 0,
+                "cases_entirely_reassigned": 0,
+                "count": 101,
+                "maximum": 0.32786657400972896,
+                "mean": 0.0809433067222387,
+                "median": 0.06807602792862684,
+                "minimum": 0.0
+              },
+              "quadrigeminal_cistern": {
+                "cases_above_0.5": 0,
+                "cases_entirely_reassigned": 0,
+                "count": 101,
+                "maximum": 0.3541495480690222,
+                "mean": 0.09616330034619405,
+                "median": 0.0819341840161182,
+                "minimum": 0.0
+              },
+              "right_ambient_cistern": {
+                "cases_above_0.5": 0,
+                "cases_entirely_reassigned": 0,
+                "count": 101,
+                "maximum": 0.16311051841973662,
+                "mean": 0.057140778686771115,
+                "median": 0.05912464806757103,
+                "minimum": 0.0
+              },
+              "right_basal_sylvian_fissure": {
+                "cases_above_0.5": 0,
+                "cases_entirely_reassigned": 0,
+                "count": 101,
+                "maximum": 0.025034770514603615,
+                "mean": 0.003047825089558133,
+                "median": 0.002304147465437788,
+                "minimum": 0.0
+              },
+              "right_lateral_sylvian_fissure": {
+                "cases_above_0.5": 0,
+                "cases_entirely_reassigned": 0,
+                "count": 101,
+                "maximum": 0.26737967914438504,
+                "mean": 0.06602166435207296,
+                "median": 0.028662420382165606,
+                "minimum": 0.0
+              },
+              "right_suprasellar_cistern": {
+                "cases_above_0.5": 0,
+                "cases_entirely_reassigned": 0,
+                "count": 101,
+                "maximum": 0.26200873362445415,
+                "mean": 0.07752290554445766,
+                "median": 0.08153040309724437,
+                "minimum": 0.0
+              }
+            }
+          }
+        },
+        "strict_available_region_grades": 856,
+        "strict_complete": 3
+      },
+      "failed": 1,
+      "flags": {
+        "header_policy_declared": [
+          "ID_727c946e_ID_e1fd84171a",
+          "ID_88dbe13f_ID_01c5078fbf",
+          "ID_cb4c887c_ID_ec2a4643f3"
+        ],
+        "model_demonstration_scan": [
+          "ID_02b882cc_ID_a4892e60ae",
+          "ID_0c6b97a9_ID_6011bb9ce8",
+          "ID_5adb32dc_ID_35dd6d3d56"
+        ]
+      },
+      "geometry": {
+        "grid_kind": {
+          "axis_aligned": 44,
+          "oblique": 65
+        },
+        "header_policy": {
+          "auto (declared for the run)": 106,
+          "qform (declared for the case)": 3
+        },
+        "reference_grid_match_basis": {
+          "corner_displacement": 109
+        },
+        "working_grid_mode": {
+          "identity": 108,
+          "not_run": 1
+        }
+      },
+      "input_check_refusals": 1,
+      "provenance": {
+        "manifest_sha256": "a59240d555614d37917dd1f0a633882a791dcdbc695aa3f2f402dd1ddfae73c2",
+        "model_sha256": "277a1a5096a56bc368a67ab51caba716c0f03d34bcbf17fb4ae14b82c48aecaf",
+        "package_versions": {
+          "SimpleITK": "2.5.6",
+          "nibabel": "5.4.2",
+          "numpy": "2.4.6",
+          "pydantic": "2.13.5",
+          "scipy": "1.17.1"
+        },
+        "records_sha256": "2036683af8262ba4421ba5757230af3e6444293aa348bdb1933cc8248166eeb9",
+        "run_spec_sha256": "7facf16d0d5e92fecb89538b24e72dd923ec3b66fe122230d58bd42c9d44fb56",
+        "source_sha256": "040e2984cd0de736e63351efcd7734f21004e2cd5f45cfc7e5c9e548cbfeecc4"
+      },
+      "reasons": {
+        "completed_cases_without_a_full_result": {
+          "Anatomy territory is too small for estimation.": 2,
+          "registration rejected as anatomically implausible: scale singular values (...) leave the plausible range [...] (...)": 6,
+          "registration rejected as anatomically implausible: warped template brain overlaps the intracranial mask with Dice N, below N (...)": 1
+        },
+        "failed_cases": {
+          "Intensities are not in Hounsfield units: N of voxels exceed N HU (...). Re-export the scan with its rescale slope and intercept applied.": 1
+        }
+      },
+      "route": "nnunet_inference",
+      "runtime_seconds_completed": {
+        "count": 108,
+        "maximum": 209.1670345859966,
+        "mean": 107.54939223111096,
+        "median": 101.84342021300108,
+        "minimum": 44.866197424002166
+      },
+      "segmentation": {
+        "all_scored_cases": {
+          "cases_scored": 108,
+          "metrics": {
+            "absolute_volume_error_ml": {
+              "count": 108,
+              "maximum": 61.43450736999512,
+              "mean": 9.886772555302988,
+              "median": 5.829771702012347,
+              "minimum": 0.0773542594909668
+            },
+            "dice": {
+              "count": 108,
+              "maximum": 0.7010373638264886,
+              "mean": 0.2429317637500031,
+              "median": 0.2113287146725859,
+              "minimum": 0.0
+            },
+            "precision": {
+              "count": 108,
+              "maximum": 0.8106719228467847,
+              "mean": 0.20911110521756643,
+              "median": 0.14439768574874448,
+              "minimum": 0.0
+            },
+            "recall": {
+              "count": 108,
+              "maximum": 0.9496197718631179,
+              "mean": 0.37248403173571193,
+              "median": 0.4031089001912071,
+              "minimum": 0.0
+            },
+            "relative_volume_error": {
+              "count": 108,
+              "maximum": 182.53333333333333,
+              "mean": 4.941584211648905,
+              "median": 1.0967116611171543,
+              "minimum": -0.9583970113771438
+            },
+            "volume_error_ml": {
+              "count": 108,
+              "maximum": 51.0055226546337,
+              "mean": 7.165774069757107,
+              "median": 4.557953878592419,
+              "minimum": -61.43450736999512
+            }
+          }
+        },
+        "prediction_target": "SAH_IVH",
+        "without_model_demonstration_scans": {
+          "cases_scored": 105,
+          "excluded_cases": [
+            "ID_02b882cc_ID_a4892e60ae",
+            "ID_0c6b97a9_ID_6011bb9ce8",
+            "ID_5adb32dc_ID_35dd6d3d56"
+          ],
+          "metrics": {
+            "absolute_volume_error_ml": {
+              "count": 105,
+              "maximum": 61.43450736999512,
+              "mean": 9.926229560434791,
+              "median": 5.7622598499475455,
+              "minimum": 0.0773542594909668
+            },
+            "dice": {
+              "count": 105,
+              "maximum": 0.7010373638264886,
+              "mean": 0.2359998779305954,
+              "median": 0.20267031838411503,
+              "minimum": 0.0
+            },
+            "precision": {
+              "count": 105,
+              "maximum": 0.8106719228467847,
+              "mean": 0.20064837094120833,
+              "median": 0.14412253686190074,
+              "minimum": 0.0
+            },
+            "recall": {
+              "count": 105,
+              "maximum": 0.9496197718631179,
+              "mean": 0.36921847633934124,
+              "median": 0.39983482165900996,
+              "minimum": 0.0
+            },
+            "relative_volume_error": {
+              "count": 105,
+              "maximum": 182.53333333333333,
+              "mean": 5.081496857517759,
+              "median": 1.1341201716738198,
+              "minimum": -0.9583970113771438
+            },
+            "volume_error_ml": {
+              "count": 105,
+              "maximum": 51.0055226546337,
+              "mean": 7.270463503352237,
+              "median": 4.490817455328439,
+              "minimum": -61.43450736999512
+            }
+          }
+        }
+      }
+    },
+    "rio-hortega": {
+      "compared_with_v0_1_1": {
+        "after": {
+          "completed": 100,
+          "downstream_completed": 100,
+          "estimate_complete": 100,
+          "estimate_partial": 0,
+          "failed": 0,
+          "segmentation_scored": 0
+        },
+        "before": {
+          "completed": 96,
+          "downstream_completed": 96,
+          "estimate_complete": 96,
+          "estimate_partial": 0,
+          "failed": 4,
+          "segmentation_scored": 0
+        },
+        "improved_cases": 4,
+        "regressed_cases": [],
+        "regression_counts": {
+          "completed_to_failed": 0,
+          "downstream_lost": 0,
+          "estimate_lost": 0,
+          "overlap_changed": 0,
+          "segmentation_lost": 0
+        },
+        "transitions": {
+          "complete estimate -> complete estimate": 96,
+          "failed -> complete estimate": 4
+        },
+        "unaccepted_regressions": 0
+      },
+      "completed": 100,
+      "denominator": 100,
+      "downstream": {
+        "estimate_available_region_grades": 1400,
+        "estimate_complete": 100,
+        "estimate_partial": 0,
+        "estimator_versions": [
+          "hybrid-estimated-hijdra-research-v2"
+        ],
+        "localization_completed": 100,
+        "localization_not_completed": 0,
+        "regions": {
+          "fourth_ventricle": {
+            "available": 100,
+            "methods": {
+              "morphology_estimate": 17,
+              "strict_preserved": 83
+            },
+            "unavailable": 0,
+            "unavailable_reasons": {}
+          },
+          "interhemispheric_fissure": {
+            "available": 100,
+            "methods": {
+              "morphology_estimate": 16,
+              "strict_preserved": 84
+            },
+            "unavailable": 0,
+            "unavailable_reasons": {}
+          },
+          "left_ambient_cistern": {
+            "available": 100,
+            "methods": {
+              "morphology_estimate": 80,
+              "strict_preserved": 20
+            },
+            "unavailable": 0,
+            "unavailable_reasons": {}
+          },
+          "left_basal_sylvian_fissure": {
+            "available": 100,
+            "methods": {
+              "morphology_estimate": 67,
+              "strict_preserved": 33
+            },
+            "unavailable": 0,
+            "unavailable_reasons": {}
+          },
+          "left_lateral_sylvian_fissure": {
+            "available": 100,
+            "methods": {
+              "morphology_estimate": 43,
+              "strict_preserved": 57
+            },
+            "unavailable": 0,
+            "unavailable_reasons": {}
+          },
+          "left_lateral_ventricle": {
+            "available": 100,
+            "methods": {
+              "morphology_estimate": 13,
+              "strict_preserved": 87
+            },
+            "unavailable": 0,
+            "unavailable_reasons": {}
+          },
+          "left_suprasellar_cistern": {
+            "available": 100,
+            "methods": {
+              "morphology_estimate": 89,
+              "strict_preserved": 11
+            },
+            "unavailable": 0,
+            "unavailable_reasons": {}
+          },
+          "quadrigeminal_cistern": {
+            "available": 100,
+            "methods": {
+              "morphology_estimate": 38,
+              "strict_preserved": 62
+            },
+            "unavailable": 0,
+            "unavailable_reasons": {}
+          },
+          "right_ambient_cistern": {
+            "available": 100,
+            "methods": {
+              "morphology_estimate": 79,
+              "strict_preserved": 21
+            },
+            "unavailable": 0,
+            "unavailable_reasons": {}
+          },
+          "right_basal_sylvian_fissure": {
+            "available": 100,
+            "methods": {
+              "morphology_estimate": 62,
+              "strict_preserved": 38
+            },
+            "unavailable": 0,
+            "unavailable_reasons": {}
+          },
+          "right_lateral_sylvian_fissure": {
+            "available": 100,
+            "methods": {
+              "morphology_estimate": 36,
+              "strict_preserved": 64
+            },
+            "unavailable": 0,
+            "unavailable_reasons": {}
+          },
+          "right_lateral_ventricle": {
+            "available": 100,
+            "methods": {
+              "morphology_estimate": 15,
+              "strict_preserved": 85
+            },
+            "unavailable": 0,
+            "unavailable_reasons": {}
+          },
+          "right_suprasellar_cistern": {
+            "available": 100,
+            "methods": {
+              "morphology_estimate": 86,
+              "strict_preserved": 14
+            },
+            "unavailable": 0,
+            "unavailable_reasons": {}
+          },
+          "third_ventricle": {
+            "available": 100,
+            "methods": {
+              "morphology_estimate": 32,
+              "strict_preserved": 68
+            },
+            "unavailable": 0,
+            "unavailable_reasons": {}
+          }
+        },
+        "registration": {
+          "accepted": 100,
+          "accepted_measurements": {
+            "largest_scale": {
+              "count": 100,
+              "maximum": 0.9279696299366911,
+              "mean": 0.9150238715527391,
+              "median": 0.9150280548398169,
+              "minimum": 0.9058118616402306
+            },
+            "rotation_degrees": {
+              "count": 100,
+              "maximum": 7.916529762006478,
+              "mean": 2.9767246586565403,
+              "median": 2.9742744634270197,
+              "minimum": 1.8807347428969445
+            },
+            "smallest_scale": {
+              "count": 100,
+              "maximum": 0.888570205977583,
+              "mean": 0.8543757013716329,
+              "median": 0.8575314177336255,
+              "minimum": 0.8265432312193229
+            },
+            "template_to_intracranial_mask_dice": {
+              "count": 100,
+              "maximum": 0.9782815731908752,
+              "mean": 0.9732600576516859,
+              "median": 0.9740884950471713,
+              "minimum": 0.9350553458559034
+            }
+          },
+          "cases_with_a_registration_record": 100,
+          "cases_without_a_registration_record": 0,
+          "rejected": 0,
+          "rejected_measurements": {
+            "largest_scale": null,
+            "rotation_degrees": null,
+            "smallest_scale": null,
+            "template_to_intracranial_mask_dice": null
+          },
+          "rejection_reasons": {},
+          "threads": [
+            1
+          ],
+          "ventricle_refinement": {
+            "cases_refined_from_the_segmentation": 0,
+            "share_of_cistern_territory_reassigned_to_ventricles": {}
+          }
+        },
+        "strict_complete": 2
+      },
+      "failed": 0,
+      "provenance": {
+        "downstream_records_sha256": "edea39e3000dd9b6df2eff1b680ea023c81cb03b3577f01b51945c64b7955df5",
+        "downstream_run_spec_sha256": "d6a4c290f1cdc1b3c85d8e720ef2e264e0ea977f1a442a0e9cce0a33ad15b6c8",
+        "estimates_records_sha256": "8c34ca27616dcea476e266cd5a9d5c29a6e97d60c3f3bd90a6a72cfa3134c784"
+      },
+      "reasons": {
+        "completed_cases_without_a_full_result": {},
+        "failed_cases": {}
+      },
+      "route": "imported_model_output_replay"
+    },
+    "seg-cq500": {
+      "benchmark_id": "PUBLIC-SEGCQ500-PARTIAL-TRANSFER-20261204-v2",
+      "class_confusion": null,
+      "compared_with_v0_1_1": {
+        "after": {
+          "completed": 51,
+          "downstream_completed": 0,
+          "estimate_complete": 0,
+          "estimate_partial": 0,
+          "failed": 0,
+          "segmentation_scored": 51
+        },
+        "before": {
+          "completed": 19,
+          "downstream_completed": 0,
+          "estimate_complete": 0,
+          "estimate_partial": 0,
+          "failed": 32,
+          "segmentation_scored": 19
+        },
+        "improved_cases": 32,
+        "regressed_cases": [],
+        "regression_counts": {
+          "completed_to_failed": 0,
+          "downstream_lost": 0,
+          "estimate_lost": 0,
+          "overlap_changed": 0,
+          "segmentation_lost": 0
+        },
+        "transitions": {
+          "completed -> completed": 19,
+          "failed -> completed": 32
+        },
+        "unaccepted_regressions": 0
+      },
+      "completed": 51,
+      "declared_case_header_policies": {},
+      "denominator": 51,
+      "downstream": {
+        "status": "not_requested"
+      },
+      "failed": 0,
+      "flags": {},
+      "geometry": {
+        "grid_kind": {
+          "axis_aligned": 19,
+          "sheared": 32
+        },
+        "header_policy": {
+          "auto (declared for the run)": 51
+        },
+        "reference_grid_match_basis": {
+          "corner_displacement": 43,
+          "quaternion_storage_of_sheared_grid": 8
+        },
+        "working_grid_mode": {
+          "identity": 19,
+          "resampled": 32
+        }
+      },
+      "input_check_refusals": 0,
+      "provenance": {
+        "manifest_sha256": "07bdf86c394ba343ce7de920b7aceb4337def432f67ec5691e14d6f7a762cae4",
+        "model_sha256": "277a1a5096a56bc368a67ab51caba716c0f03d34bcbf17fb4ae14b82c48aecaf",
+        "package_versions": {
+          "SimpleITK": "2.5.6",
+          "nibabel": "5.4.2",
+          "numpy": "2.4.6",
+          "pydantic": "2.13.5",
+          "scipy": "1.17.1"
+        },
+        "records_sha256": "71cbd7cc6df8e6c70eacb6826288b89b3991ef669c8971c11d8fa81021ec6ffb",
+        "run_spec_sha256": "93f6240314a58284eba569b573a15698877e766798d7efbcf83e7f57bef74e7b",
+        "source_sha256": "040e2984cd0de736e63351efcd7734f21004e2cd5f45cfc7e5c9e548cbfeecc4"
+      },
+      "reasons": {
+        "completed_cases_without_a_full_result": {},
+        "failed_cases": {}
+      },
+      "route": "nnunet_inference",
+      "runtime_seconds_completed": {
+        "count": 51,
+        "maximum": 247.57149333300185,
+        "mean": 142.45602668988224,
+        "median": 131.6844439910019,
+        "minimum": 82.99105304200202
+      },
+      "segmentation": {
+        "all_scored_cases": {
+          "cases_scored": 51,
+          "metrics": {
+            "absolute_volume_error_ml": {
+              "count": 51,
+              "maximum": 441.32155967492514,
+              "mean": 20.879011665770424,
+              "median": 4.586697742882907,
+              "minimum": 0.05021719941705961
+            },
+            "dice": {
+              "count": 51,
+              "maximum": 0.90417729130425,
+              "mean": 0.44873186114680164,
+              "median": 0.48828135201909667,
+              "minimum": 0.0
+            },
+            "precision": {
+              "count": 51,
+              "maximum": 0.9210197049498206,
+              "mean": 0.443093654298402,
+              "median": 0.5021489091727723,
+              "minimum": 0.0
+            },
+            "recall": {
+              "count": 51,
+              "maximum": 0.9769596402345306,
+              "mean": 0.5523257771170178,
+              "median": 0.6698984420966463,
+              "minimum": 0.0
+            },
+            "relative_volume_error": {
+              "count": 51,
+              "maximum": 21.696969696969695,
+              "mean": 1.2483906489321102,
+              "median": 0.04308229074727438,
+              "minimum": -0.9977498902142778
+            },
+            "volume_error_ml": {
+              "count": 51,
+              "maximum": 27.1769470045524,
+              "mean": -12.963793645172025,
+              "median": 0.7750393242973473,
+              "minimum": -441.32155967492514
+            }
+          }
+        },
+        "prediction_target": "ICH_PARTIAL_COVERAGE"
+      }
+    }
+  },
+  "cohorts_not_pooled": true,
+  "experiment": "v2 corrected rerun of the v0.1.1 public cohorts",
+  "independent_validation": false,
+  "protocol": "research/protocols/public_ct_v2_corrected_rerun.md",
+  "protocol_sha256": "b4d086a11861ed76070bb8f8a5878177c6a7abaffa629d7e5b2c5182a0bc05a5",
+  "protocol_sha256_frozen_with_run": "b4d086a11861ed76070bb8f8a5878177c6a7abaffa629d7e5b2c5182a0bc05a5",
+  "results_archive_sha256": "cb99caf29b7a54809c0998c91a0f69875f54a1ee72d9e8c020d7a67ded336da2",
+  "schema_version": "public-ct-v2-evidence-v1",
+  "source_archive_sha256": "18ea2e37179eaf7fa9d231759f1546067733a1cfe29918439c6f1e568154bbc5",
+  "unaccepted_regressions": 0
+}

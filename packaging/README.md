@@ -7,6 +7,9 @@ Charité research-model weights.
 
 ## Versioning
 
+The next package version is provisionally 0.2.1; publication and installer
+availability are established by verified release assets, not by this document.
+
 `src/autohijdra/__init__.py` is the source version. Keep the project metadata,
 Windows installer, and static download metadata synchronized:
 
@@ -41,12 +44,13 @@ Then package on the target operating system:
 Check the generated app bundle before packaging:
 
 ```bash
-python packaging/verify_build.py --app packaging/dist/AutoHijdra --launch
+python packaging/verify_build.py --app packaging/dist/AutoHijdra --launch --command-line
 ```
 
 On macOS, pass `packaging/dist/AutoHijdra.app`. Verification checks the desktop
 executable, the resource registry and the licence notices, rejects common
-model-weight file extensions, and can perform a short offscreen GUI launch. It
+model-weight file extensions, and can perform a short offscreen GUI launch and
+run/verify the synthetic demonstration through the bundled command line. It
 does not validate clinical behavior, signing, notarization, or installation on
 a clean machine.
 
@@ -65,9 +69,10 @@ and places the result in a `licenses` folder of the bundle:
 Distributions that are never bundled (nnU-Net, PyTorch, the build tools) are
 left out. `verify_build.py` fails when `LICENSE`, `NOTICE`,
 `THIRD_PARTY_NOTICES.md` or either Qt licence text is missing. The collection
-is covered by `tests/test_distribution.py`. As of 2026-12-04 no installer has
-been built with it, because PyInstaller is not available in the development
-environment; open the `licenses` folder of the first build and check it.
+is covered by `tests/test_distribution.py`. Each current native build is checked
+by `verify_build.py` in CI. These automated checks do not establish whether
+historical 0.1.1 installers contain the notices; inspect the actual bundle's
+`licenses` folder when auditing a specific release.
 
 ## Command line inside the installed application
 
@@ -86,8 +91,9 @@ AutoHijdra models verify
 The executable is `AutoHijdra.app/Contents/MacOS/AutoHijdra` on macOS and
 `AutoHijdra.exe` on Windows. The Windows build is a windowed application, so
 its console output may not appear in the terminal that started it. The
-dispatch is tested from source (`tests/test_distribution.py`), not from a
-built bundle.
+dispatch is tested from source (`tests/test_distribution.py`) and in current
+native builds by `verify_build.py --command-line`, which runs and verifies
+the synthetic demo. The release workflow repeats packaged-artifact checks.
 
 ## Research model setup
 
@@ -97,19 +103,26 @@ bundles them.
 
 Authorized researchers must separately:
 
-1. install a compatible nnU-Net v2 runtime locally (it is not in the bundle);
-2. obtain the weights from the official model source and accept its terms,
+1. build the anatomy atlas with
+   `autohijdra atlas build --accept-noncommercial-license` and verify it with
+   `autohijdra atlas verify` (the atlas is not in the bundle);
+2. install a compatible nnU-Net v2 and PyTorch runtime in a separate environment
+   (neither is in the bundle; AutoHijdra is not published on PyPI);
+3. obtain the checkpoint and its required `plans.json` and `dataset.json`
+   companions from the official sources and accept their terms,
    either by hand or with
    `autohijdra models fetch --accept-noncommercial-license`, which downloads
    to the researcher's machine and verifies the checksums;
-3. check the files with `autohijdra models verify`; and
-4. run `autohijdra run`, with `--nnunet-executable` when nnU-Net is not on
-   `PATH`.
+4. check all three files with `autohijdra models verify`; and
+5. run `autohijdra run`, with `--nnunet-executable` when nnU-Net is not on
+   `PATH`, and `--atlas-directory` if the atlas is outside its default location.
 
 The full procedure is in
 [docs/MODEL_AND_ATLAS_SETUP.md](../docs/MODEL_AND_ATLAS_SETUP.md).
 
-Imported-mask workflows do not require weights. Keep weights outside the app
+Imported-mask workflows require the atlas but not model weights or nnU-Net.
+Manual CT-only desktop review needs neither the atlas nor model runtime.
+Keep weights outside the app
 bundle and follow institutional governance for both model files and CT data.
 
 ## CI behavior
@@ -120,15 +133,18 @@ app, packages it, uploads short-lived GitHub Actions artifacts, and completes
 only after a final job has downloaded all three native artifacts and verified
 their recorded SHA-256 checksums.
 
-On version tags, the independent software/evidence job creates the GitHub
-Release after public-profile clean-wheel verification and attaches validated
-positive-allowlist source and pixel-free evidence archives, the protocol, and
-checksums. It requires the committed terminal public-cohort summary. Optional
-native installer builds do not block this software/evidence publication; the
-installer job attaches binaries only after all native checks pass.
+On version tags, publication depends on both the software/evidence job and
+the all-three-native-installers gate. It also requires successful test and
+quickstart workflows for the same commit. The workflow assembles validated
+positive-allowlist source and pixel-free evidence archives, native installers,
+version metadata, citation metadata, verification and publication attestations,
+and checksums. It uploads them to a draft, verifies every uploaded digest,
+and only then publishes the release. A failed native build blocks publication;
+native installers are not optional in this workflow.
 
 The workflow uses the scoped GitHub Actions token. It does not deploy the static
-page, sign binaries, or promote a `latest` download.
+page or perform developer signing/notarization. Once uploaded assets pass
+verification it publishes the release with `--latest`.
 `packaging/download/version.json` remains `"status": "unpublished"` until the
 referenced assets are published and verified. Source/evidence availability does
 not imply native installer availability. The page uses the hashed `downloads`
@@ -138,9 +154,9 @@ After publishing matching local archive bytes at the versioned GitHub release:
 
 ```bash
 python packaging/update_download_manifest.py \
-  --release-url https://github.com/OWNER/REPOSITORY/releases/tag/v0.1.1 \
+  --release-url https://github.com/OWNER/REPOSITORY/releases/tag/v0.2.1 \
   --assets release-assets --source-evidence
-python packaging/sync_version.py --check --expect 0.1.1
+python packaging/sync_version.py --check --expect 0.2.1
 ```
 
 This mode requires `AutoHijdra-source.zip` and
