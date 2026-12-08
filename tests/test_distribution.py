@@ -708,7 +708,9 @@ def test_windows_sdk_ucrt_exact_source_and_license(tmp_path, monkeypatch, layout
     requested.clear()
     result = collector._native_system_attribution(
         str(source), source.name, collector.UpstreamNotices())
-    assert result[2] == installed.read_text() and not requested
+    # The notice deliberately preserves installed CRLF bytes; read_text()
+    # performs universal-newline conversion on Windows.
+    assert result[2] == installed.read_bytes().decode("utf-8") and not requested
     installed.write_text(terms, encoding="utf-16")
     assert collector._native_system_attribution(
         str(source), source.name, collector.UpstreamNotices())[2] == terms
