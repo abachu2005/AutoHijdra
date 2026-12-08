@@ -510,10 +510,14 @@ def test_missing_native_version_symbol_remains_an_attribution_failure(tmp_path, 
     assert inventory["required_missing"] and not inventory["review_gaps"]
 
 
-def test_qt_eglfs_kms_gbm_has_exact_qtbase_coverage(monkeypatch):
+@pytest.mark.parametrize("module,repository", [
+    ("EglFsKmsGbmSupport", "qtbase"),
+    ("WlShellIntegration", "qtwayland"),
+])
+def test_qt_platform_helpers_have_exact_repository_notice_coverage(monkeypatch, module, repository):
     collector = load_module("distribution_qt_gbm", "packaging/collect_licenses.py")
-    files = ["PySide6/Qt/lib/libQt6EglFsKmsGbmSupport.so.6"]
-    assert collector._qt_repositories(files) == ["qtbase"]
+    files = [f"PySide6/Qt/lib/libQt6{module}.so.6"]
+    assert collector._qt_repositories(files) == sorted({"qtbase", repository})
     requested = []
     def text(self, url):
         requested.append(url)
@@ -527,9 +531,206 @@ def test_qt_eglfs_kms_gbm_has_exact_qtbase_coverage(monkeypatch):
     notices = collector._qt_notices("6.10.1", files, collector.UpstreamNotices(),
                                    lambda folder, name, *_: f"{folder}/{name}")
     assert notices and all(item["files"] == files for item in notices)
-    assert all("/qt/qtbase/" in url and "/v6.10.1" in url for url in requested)
+    assert all("/v6.10.1" in url for url in requested)
+    assert any(f"/qt/{repository}/" in url for url in requested)
     with pytest.raises(ValueError, match="unmapped"):
         collector._qt_repositories(["libQt6EglFsKmsUnknownSupport.so.6"])
+
+
+@pytest.mark.parametrize("module,repository", [
+    ("WlShellIntegration", "qtwayland"),
+    ("WaylandEglClientHwIntegration", "qtwayland"),
+    ("WaylandEglCompositorHwIntegration", "qtwayland"),
+    ("WaylandClientFeatures", "qtwayland"),
+    ("WaylandCompositorWLShell", "qtwayland"),
+    ("QmlMeta", "qtdeclarative"),
+    ("QuickControls2MaterialStyleImpl", "qtdeclarative"),
+    ("QuickDialogs2QuickImpl", "qtdeclarative"),
+    ("3DRender", "qt3d"),
+    ("Positioning", "qtpositioning"),
+    ("StateMachine", "qtscxml"),
+    ("Pdf", "qtwebengine"),
+])
+def test_qt_repository_families_cover_all_library_formats(module, repository):
+    collector = load_module("distribution_qt_families", "packaging/collect_licenses.py")
+    for filename in (
+        f"PySide6/Qt/lib/libQt6{module}.so.6",
+        f"PySide6\\Qt6{module}.dll",
+        f"{'Qt' + module}.framework/Versions/A/Qt{module}",
+        f"libQt6{module}Private.so.6",
+    ):
+        assert collector._qt_repositories([filename]) == sorted({"qtbase", repository})
+    with pytest.raises(ValueError, match="unmapped"):
+        collector._qt_repositories(["libQt6QuickControls2UnknownStyle.so.6"])
+
+
+@pytest.mark.parametrize("basename", [
+    "ucrtbase.dll",
+    *[f"api-ms-win-crt-{name}-l1-1-0.dll" for name in (
+        "runtime", "environment", "convert", "stdio", "string", "filesystem", "heap",
+        "time", "math", "process", "locale", "conio", "utility", "private")],
+    *[f"api-ms-win-core-{name}.dll" for name in (
+        "synch-l1-2-0", "kernel32-legacy-l1-1-1", "file-l1-1-0", "memory-l1-1-0",
+        "sysinfo-l1-2-0", "timezone-l1-1-0", "errorhandling-l1-1-0", "namedpipe-l1-1-0",
+        "sysinfo-l1-1-0", "processthreads-l1-1-0", "file-l2-1-0", "util-l1-1-0",
+        "datetime-l1-1-0", "string-l1-1-0", "console-l1-1-0", "handle-l1-1-0",
+        "libraryloader-l1-1-0", "localization-l1-2-0", "rtlsupport-l1-1-0",
+        "processthreads-l1-1-1", "fibers-l1-1-1", "profile-l1-1-0", "interlocked-l1-1-0",
+        "fibers-l1-1-0", "synch-l1-1-0")],
+])
+def test_windows_ucrt_requires_cpython_install_directory(tmp_path, monkeypatch, basename):
+    collector = load_module("distribution_ucrt_provenance", "packaging/collect_licenses.py")
+    monkeypatch.setattr(collector.sys, "platform", "win32")
+    monkeypatch.setattr(collector.sys, "base_prefix", str(tmp_path / "python"))
+    monkeypatch.setattr(collector.platform, "python_version", lambda: "3.12.10")
+    requested = []
+    monkeypatch.setattr(collector.UpstreamNotices, "text",
+                        lambda self, url: requested.append(url) or "Exact Microsoft conditions")
+    name, version, text, sources, exceptions = collector._native_system_attribution(
+        str(tmp_path / "python" / basename), basename, collector.UpstreamNotices())
+    assert (name, version, text) == (
+        "microsoft-cpython-runtime", "3.12.10", "Exact Microsoft conditions")
+    assert requested == ["https://raw.githubusercontent.com/python/cpython/v3.12.10/PC/crtlicense.txt"]
+    assert sources[1].endswith("/v3.12.10/Tools/msi/ucrt/ucrt.wixproj")
+    assert "not a Windows OS-component exception" in exceptions[0]
+    for parent in ("vendor", "python/Lib/site-packages/vendor", "python/DLLs", "Windows/System32"):
+        with pytest.raises(ValueError, match="not part"):
+            collector._native_system_attribution(
+                str(tmp_path / parent / basename), basename, collector.UpstreamNotices())
+    for unknown in ("api-ms-win-unknown.dll", "api-ms-win-crt-mystery-l1-1-0.dll",
+                    "api-ms-win-core-mystery-l1-1-0.dll"):
+        with pytest.raises(ValueError, match="no attributable"):
+            collector._native_system_attribution(
+                str(tmp_path / "python" / unknown), unknown, collector.UpstreamNotices())
+
+
+@pytest.mark.parametrize("version", ["3.0.16", "1.1.1w"])
+def test_openssl_selected_version_can_differ_from_interpreter(tmp_path, monkeypatch, version):
+    from types import SimpleNamespace
+    import ssl
+    collector = load_module("distribution_selected_openssl", "packaging/collect_licenses.py")
+    monkeypatch.setattr(collector.metadata, "distributions", lambda: [])
+    monkeypatch.setattr(collector.metadata, "packages_distributions", lambda: {})
+    monkeypatch.setattr(collector.sys, "builtin_module_names", ())
+    monkeypatch.setattr(ssl, "OPENSSL_VERSION", "OpenSSL 3.6.0 1 Oct 2025")
+    loaded, requested = [], []
+    library = SimpleNamespace(OpenSSL_version=lambda _: f"OpenSSL {version} release date".encode())
+    monkeypatch.setattr(collector.ctypes, "CDLL", lambda source: loaded.append(source) or library)
+    def text(self, url):
+        requested.append(url)
+        return "Exact selected OpenSSL license" if "/openssl/openssl/" in url else "CPython notice"
+    monkeypatch.setattr(collector.UpstreamNotices, "text", text)
+    source = str(tmp_path / "vendor/libcrypto-3-x64.dll")
+    collector.collect_analysis_licenses(SimpleNamespace(
+        pure=[], binaries=[("libcrypto-3-x64.dll", source, "BINARY")],
+        datas=[], scripts=[]), tmp_path / "output")
+    inventory = json.loads((tmp_path / "output/BUNDLED_COMPONENTS.json").read_text())
+    component = next(item for item in inventory["components"] if item["name"] == "openssl")
+    tag = f"openssl-{version}" if version.startswith("3.") else "OpenSSL_1_1_1w"
+    assert loaded == [source]
+    assert component["version"] == version
+    assert component["files"] == ["libcrypto-3-x64.dll"]
+    assert component["license"] == ("Apache-2.0" if version.startswith("3.") else "legacy OpenSSL")
+    assert any(f"/{tag}/LICENSE" in url for url in requested)
+    assert not any("/openssl-3.6.0/" in url for url in requested)
+    assert inventory["native_libraries"][0]["components"] == ["openssl"]
+    assert not inventory["required_missing"]
+
+
+@pytest.mark.parametrize("failure", ["symbol", "invalid", "notice"])
+def test_openssl_unknown_version_or_missing_exact_notice_fails_closed(tmp_path, monkeypatch, failure):
+    from types import SimpleNamespace
+    collector = load_module("distribution_openssl_fail_closed", "packaging/collect_licenses.py")
+    monkeypatch.setattr(collector.metadata, "distributions", lambda: [])
+    monkeypatch.setattr(collector.metadata, "packages_distributions", lambda: {})
+    monkeypatch.setattr(collector.sys, "builtin_module_names", ())
+    library = (object() if failure == "symbol" else SimpleNamespace(
+        OpenSSL_version=lambda _: b"LibreSSL 3.0.16" if failure == "invalid" else b"OpenSSL 3.0.16"))
+    monkeypatch.setattr(collector.ctypes, "CDLL", lambda _: library)
+    def text(self, url):
+        if failure == "notice" and "/openssl/openssl/" in url:
+            raise OSError("exact notice unavailable")
+        return "CPython notice"
+    monkeypatch.setattr(collector.UpstreamNotices, "text", text)
+    with pytest.raises(ValueError, match="required installer attribution missing"):
+        collector.collect_analysis_licenses(SimpleNamespace(
+            pure=[], binaries=[("libcrypto-3-x64.dll", str(tmp_path / "libcrypto-3-x64.dll"), "BINARY")],
+            datas=[], scripts=[]), tmp_path / "output")
+    inventory = json.loads((tmp_path / "output/BUNDLED_COMPONENTS.json").read_text())
+    assert inventory["required_missing"] and not inventory["review_gaps"]
+
+
+@pytest.mark.parametrize("resolved", [True, False])
+def test_openssl_ssl_dependency_and_multiple_versions_are_exact(tmp_path, monkeypatch, resolved):
+    from types import SimpleNamespace
+    collector = load_module("distribution_multiple_openssl", "packaging/collect_licenses.py")
+    monkeypatch.setattr(collector.metadata, "distributions", lambda: [])
+    monkeypatch.setattr(collector.metadata, "packages_distributions", lambda: {})
+    monkeypatch.setattr(collector.sys, "builtin_module_names", ())
+    crypto = str(tmp_path / "python/libcrypto-3-x64.dll")
+    other = str(tmp_path / "vendor/libcrypto-3-x64.dll")
+    ssl_source = str(tmp_path / "python/libssl-3-x64.dll")
+    def library(source):
+        if source == ssl_source:
+            return object()  # Windows SSL DLL does not export OpenSSL_version.
+        version = "3.0.16" if source == crypto else "3.6.0"
+        return SimpleNamespace(OpenSSL_version=lambda _: f"OpenSSL {version}".encode())
+    monkeypatch.setattr(collector.ctypes, "CDLL", library)
+    monkeypatch.setattr(collector.UpstreamNotices, "text", lambda self, url: "Exact release notice")
+    # Model the freezer without installing it or inspecting foreign PE files.
+    monkeypatch.setitem(sys.modules, "PyInstaller", SimpleNamespace())
+    monkeypatch.setitem(sys.modules, "PyInstaller.depend", SimpleNamespace())
+    monkeypatch.setitem(sys.modules, "PyInstaller.depend.bindepend", SimpleNamespace(
+        get_imports=lambda source: {("libcrypto-3-x64.dll", crypto if resolved else
+                                    str(tmp_path / "unselected/libcrypto-3-x64.dll"))}))
+    analysis = SimpleNamespace(pure=[], binaries=[
+        ("libssl-3-x64.dll", ssl_source, "BINARY"),  # Comes first in Analysis.
+        ("libcrypto-3-x64.dll", crypto, "BINARY"),
+        ("vendor/libcrypto-3-x64.dll", other, "BINARY")], datas=[], scripts=[])
+    if not resolved:
+        with pytest.raises(ValueError, match="OpenSSL native version not verified"):
+            collector.collect_analysis_licenses(analysis, tmp_path / "output")
+        return
+    collector.collect_analysis_licenses(analysis, tmp_path / "output")
+    inventory = json.loads((tmp_path / "output/BUNDLED_COMPONENTS.json").read_text())
+    components = {item["name"]: item for item in inventory["components"]}
+    assert components["openssl-3.0.16"]["files"] == ["libcrypto-3-x64.dll", "libssl-3-x64.dll"]
+    assert components["openssl-3.6.0"]["files"] == ["vendor/libcrypto-3-x64.dll"]
+    for version in ("3.0.16", "3.6.0"):
+        assert components[f"openssl-{version}"]["version"] == version
+        assert f"OpenSSL-{version}/LICENSE.txt" in components[f"openssl-{version}"]["license_files"]
+    assert not inventory["required_missing"]
+
+
+def test_windows_ucrt_inventory_preserves_exact_notice_and_missing_notice_fails(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    collector = load_module("distribution_ucrt_inventory", "packaging/collect_licenses.py")
+    monkeypatch.setattr(collector.metadata, "distributions", lambda: [])
+    monkeypatch.setattr(collector.metadata, "packages_distributions", lambda: {})
+    monkeypatch.setattr(collector.sys, "platform", "win32")
+    monkeypatch.setattr(collector.sys, "base_prefix", str(tmp_path / "python"))
+    monkeypatch.setattr(collector.sys, "builtin_module_names", ())
+    monkeypatch.setattr(collector.platform, "python_version", lambda: "3.12.10")
+    notice = "Microsoft Distributable Code\nComplete exact redistribution conditions\n"
+    monkeypatch.setattr(collector.UpstreamNotices, "text",
+                        lambda self, url: notice if url.endswith("crtlicense.txt") else "Python notice")
+    binaries = [(name, str(tmp_path / "python" / name), "BINARY")
+                for name in sorted(collector._CPYTHON_UCRT_DLLS)]
+    collector.collect_analysis_licenses(SimpleNamespace(
+        pure=[], binaries=binaries, datas=[], scripts=[]), tmp_path / "output")
+    inventory = json.loads((tmp_path / "output/BUNDLED_COMPONENTS.json").read_text())
+    assert all(item["components"] == ["native-microsoft-cpython-runtime"]
+               for item in inventory["native_libraries"])
+    assert (tmp_path / "output/native-microsoft-cpython-runtime/COPYRIGHT.txt").read_text() == notice
+    assert not inventory["required_missing"]
+    def missing(self, url):
+        if url.endswith("crtlicense.txt"):
+            raise OSError("missing exact Microsoft notice")
+        return "Python notice"
+    monkeypatch.setattr(collector.UpstreamNotices, "text", missing)
+    with pytest.raises(ValueError, match="native attribution unresolved"):
+        collector.collect_analysis_licenses(SimpleNamespace(
+            pure=[], binaries=binaries[:1], datas=[], scripts=[]), tmp_path / "missing")
 
 
 @pytest.mark.parametrize("library,owner", [

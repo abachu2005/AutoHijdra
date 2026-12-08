@@ -227,14 +227,74 @@ _QT_MODULES = {
     "EglFsKmsSupport": "qtbase", "EglFsKmsGbmSupport": "qtbase",
     "ShaderTools": "qtshadertools",
 }
+# Audit whole module families, not only the first library a freezer reports.
+# Public families follow Qt's source repositories; private helpers below are
+# explicit CMake module declarations, with the exported "Private" suffix removed.
+_QT_REPOSITORY_MODULES = {
+    "qtbase": "DeviceDiscoverySupport FbSupport InputSupport KmsSupport "
+              "EntryPoint TestInternals ExamplesAssetDownloader ExampleIcons "
+              "WaylandGlobal",
+    "qtwayland": "WlShellIntegration WaylandClientFeatures "
+                 "WaylandEglClientHwIntegration WaylandEglCompositorHwIntegration "
+                 "WaylandCompositorIviapplication WaylandCompositorPresentationTime "
+                 "WaylandCompositorQtShell WaylandCompositorWLShell "
+                 "WaylandCompositorXdgShell WaylandTextureSharing "
+                 "WaylandTextureSharingExtension",
+    "qtdeclarative": "QmlCore QmlAssetDownloader QmlCompiler QmlDebug QmlDom QmlFormat "
+                     "QmlIntegration QmlLocalStorage QmlLS QmlMeta QmlNetwork QmlXmlListModel "
+                     "QmlToolingSettings QmlTypeRegistrar PacketProtocol "
+                     "LabsAnimation LabsFolderListModel LabsQmlModels LabsPlatform LabsSettings "
+                     "LabsSharedImage LabsSynchronizer LabsWavefrontMesh "
+                     "QuickEffects QuickParticles QuickTest QuickTestUtils QuickControlsTestUtils "
+                     "QuickDialogs2 QuickDialogs2QuickImpl QuickDialogs2Utils QuickLayouts "
+                     "QuickShapes QuickShapesDesignHelpers QuickTemplates2 QuickVectorImage "
+                     "QuickVectorImageGenerator QuickVectorImageHelpers QuickControls2Impl "
+                     "QuickControls2Basic QuickControls2BasicStyleImpl "
+                     "QuickControls2Fusion QuickControls2FusionStyleImpl "
+                     "QuickControls2Imagine QuickControls2ImagineStyleImpl "
+                     "QuickControls2Material QuickControls2MaterialStyleImpl "
+                     "QuickControls2Universal QuickControls2UniversalStyleImpl "
+                     "QuickControls2FluentWinUI3StyleImpl QuickControls2IOSStyleImpl "
+                     "QuickControls2MacOSStyleImpl QuickControls2WindowsStyleImpl",
+    "qt3d": "3DAnimation 3DCore 3DExtras 3DInput 3DLogic 3DRender",
+    "qtactiveqt": "AxContainer",
+    "qtcharts": "Charts",
+    "qtconnectivity": "Bluetooth Nfc",
+    "qtdatavis3d": "DataVisualization",
+    "qtgraphs": "Graphs GraphsWidgets",
+    "qthttpserver": "HttpServer",
+    "qtlocation": "Location",
+    "qtpositioning": "Positioning PositioningQuick",
+    "qtmultimedia": "SpatialAudio",
+    "qtnetworkauth": "NetworkAuth",
+    "qtquick3d": "Quick3D Quick3DAssetImport Quick3DAssetUtils Quick3DHelpers "
+                 "Quick3DEffects Quick3DParticleEffects Quick3DParticles Quick3DRuntimeRender "
+                 "Quick3DUtils Quick3DGlslParser Quick3DIblBaker",
+    "qtquicktimeline": "QuickTimeline QuickTimelineBlendTrees",
+    "qtremoteobjects": "RemoteObjects",
+    "qtscxml": "Scxml StateMachine",
+    "qtsensors": "Sensors",
+    "qtserialport": "SerialPort",
+    "qtserialbus": "SerialBus",
+    "qtspeech": "TextToSpeech",
+    "qttools": "Designer DesignerComponents Help UiTools",
+    "qtvirtualkeyboard": "VirtualKeyboard",
+    "qtwebchannel": "WebChannel WebChannelQuick",
+    "qtwebengine": "WebEngineCore WebEngineQuick WebEngineWidgets Pdf PdfQuick PdfWidgets",
+    "qtwebsockets": "WebSockets",
+    "qtwebview": "WebView",
+}
+for _repository, _modules in _QT_REPOSITORY_MODULES.items():
+    _QT_MODULES.update(dict.fromkeys(_modules.split(), _repository))
 
 
 def _qt_repositories(files):
     repositories = {"qtbase"}
     for filename in files:
-        match = re.search(r"(?:libQt6|Qt6|/Qt)([A-Z][A-Za-z0-9]*?)(?:\.|/|$)", filename)
+        filename = filename.replace("\\", "/")
+        match = re.search(r"(?:libQt6|(?:^|/)Qt6?)([A-Z0-9][A-Za-z0-9]*?)(?:\.|/|$)", filename)
         if match:
-            module = match.group(1)
+            module = match.group(1).removesuffix("Private")
             if module in _QT_BASE:
                 continue
             repository = _QT_MODULES.get(module)
@@ -348,6 +408,22 @@ def _debian_copyright(owner):
     return text
 
 
+_CPYTHON_UCRT_DLLS = {
+    "ucrtbase.dll",
+    *[f"api-ms-win-crt-{name}-l1-1-0.dll" for name in (
+        "runtime", "environment", "convert", "stdio", "string", "filesystem", "heap",
+        "time", "math", "process", "locale", "conio", "utility", "private")],
+    *[f"api-ms-win-core-{name}.dll" for name in (
+        "synch-l1-2-0", "kernel32-legacy-l1-1-1", "file-l1-1-0", "memory-l1-1-0",
+        "sysinfo-l1-2-0", "timezone-l1-1-0", "errorhandling-l1-1-0", "namedpipe-l1-1-0",
+        "sysinfo-l1-1-0", "processthreads-l1-1-0", "file-l2-1-0", "util-l1-1-0",
+        "datetime-l1-1-0", "string-l1-1-0", "console-l1-1-0", "handle-l1-1-0",
+        "libraryloader-l1-1-0", "localization-l1-2-0", "rtlsupport-l1-1-0",
+        "processthreads-l1-1-1", "fibers-l1-1-1", "profile-l1-1-0", "interlocked-l1-1-0",
+        "fibers-l1-1-0", "synch-l1-1-0")],
+}
+
+
 def _native_system_attribution(source, destination, upstream):
     """Return evidence, never infer an OS exception from the basename alone."""
     path = Path(source).resolve()
@@ -405,12 +481,19 @@ def _native_system_attribution(source, destination, upstream):
             license_url = f"https://raw.githubusercontent.com/python/cpython-source-deps/libffi-{version}/LICENSE"
             return "libffi", version, upstream.text(license_url), [url, license_url], [
                 "CPython installation libffi DLL; version from this runtime's PCbuild dependency pin."]
-        if re.fullmatch(r"(?:vcruntime|msvcp)\d+(?:_\d+)?\.dll", basename):
-            if not path.is_relative_to(Path(sys.base_prefix).resolve()):
+        microsoft_runtime = re.fullmatch(r"(?:vcruntime|msvcp)\d+(?:_\d+)?\.dll", basename)
+        ucrt = basename in _CPYTHON_UCRT_DLLS
+        if microsoft_runtime or ucrt:
+            # Tools/msi/ucrt/ucrt.wixproj installs Microsoft's CRTRedist\ucrt
+            # files directly into InstallDirectory, not an arbitrary subfolder.
+            # In particular, site-packages is inside base_prefix but is NOT
+            # evidence of CPython's Microsoft redistribution.
+            if path.parent != Path(sys.base_prefix).resolve():
                 raise ValueError("Microsoft runtime is not part of the CPython installation")
             url = f"https://raw.githubusercontent.com/python/cpython/v{platform.python_version()}/PC/crtlicense.txt"
             return "microsoft-cpython-runtime", platform.python_version(), upstream.text(url), [
-                url,
+                url, *([f"https://raw.githubusercontent.com/python/cpython/"
+                        f"v{platform.python_version()}/Tools/msi/ucrt/ucrt.wixproj"] if ucrt else []),
             ], ["Microsoft Distributable Code shipped with this CPython Windows binary "
                 "build. CPython's redistribution conditions are preserved verbatim; "
                 "this is not a Windows OS-component exception."]
@@ -659,27 +742,55 @@ def collect_analysis_licenses(analysis, output: Path):
         except (OSError, ValueError, KeyError, TypeError) as exc:
             gaps.append(f"qt: exact-version embedded attribution unavailable: {exc}")
 
-    openssl_files = [item["file"] for item in native
-                     if not item["components"] and
-                     re.search(r"(?i)(libssl|libcrypto|ssleay|libeay)", item["file"])]
-    for item in native:
-        if item["file"] in openssl_files and re.search(r"(?i)(crypto|libeay)", item["file"]):
+    openssl_versions = {}
+    openssl_groups = {}
+    openssl_components = {}
+
+    def openssl_version(source):
+        if not source:
+            raise ValueError("OpenSSL selected source missing")
+        library = ctypes.CDLL(source)
+        function = getattr(library, "OpenSSL_version", None) or library.SSLeay_version
+        function.restype = ctypes.c_char_p
+        function.argtypes = [ctypes.c_int]
+        raw = function(0).decode("ascii")
+        match = re.match(r"^OpenSSL (\d+\.\d+\.\d+[a-z]?)(?:\s|$)", raw)
+        if not match:
+            raise ValueError("unsupported or invalid OpenSSL native version")
+        return match.group(1)
+
+    selected_openssl = [item for item in native if not item["components"] and
+                        re.search(r"(?i)(libssl|libcrypto|ssleay|libeay)", item["file"])]
+    # Query every crypto copy first; SSL DLLs on Windows may not export the
+    # version symbol. Associate those only through resolved import source paths.
+    for item in sorted(selected_openssl,
+                       key=lambda item: not bool(re.search(r"(?i)(crypto|libeay)", item["file"]))):
+        try:
             try:
-                library = ctypes.CDLL(item["_source"])
-                function = getattr(library, "OpenSSL_version", None) or library.SSLeay_version
-                function.restype = ctypes.c_char_p
-                function.argtypes = [ctypes.c_int]
-                import ssl
-                if function(0).decode("ascii").split()[1] != ssl.OPENSSL_VERSION.split()[1]:
-                    gaps.append(f"{item['file']}: OpenSSL copy differs from the interpreter; "
-                                "requires separate exact-version attribution")
-            except (OSError, AttributeError, ValueError) as exc:
-                gaps.append(f"{item['file']}: OpenSSL native version not verified "
-                            f"({type(exc).__name__})")
+                version = openssl_version(item["_source"])
+            except AttributeError:
+                if re.search(r"(?i)(crypto|libeay)", item["file"]):
+                    raise
+                from PyInstaller.depend.bindepend import get_imports
+                dependencies = {
+                    openssl_versions[str(Path(source).resolve())]
+                    for name, source in get_imports(item["_source"])
+                    if source and re.search(r"(?i)(crypto|libeay)", name)
+                    and str(Path(source).resolve()) in openssl_versions
+                }
+                if len(dependencies) != 1:
+                    raise ValueError("SSL dependency version not proven by selected crypto path")
+                version = dependencies.pop()
+            openssl_versions[item["_source"]] = version
+            openssl_groups.setdefault(version, []).append(item["file"])
+        except (OSError, AttributeError, ValueError, ImportError) as exc:
+            gaps.append(f"{item['file']}: OpenSSL native version not verified "
+                        f"({type(exc).__name__})")
+    interpreter_openssl_files = []
     if "_ssl" in sys.builtin_module_names:
         # python-build-standalone may compile _ssl and OpenSSL into libpython.
-        openssl_files.extend(path for path in python["files"]
-                             if path != "embedded standard library")
+        interpreter_openssl_files.extend(path for path in python["files"]
+                                         if path != "embedded standard library")
     # A statically linked OpenSSL is redistributed too. PyInstaller's dependency
     # inspector can distinguish it from _ssl referring to an external libssl.
     for destination, source, *_ in analysis.binaries:
@@ -691,30 +802,42 @@ def collect_analysis_licenses(analysis, output: Path):
             imports = get_imports(source)
             if not any(re.search(r"(?i)(libssl|libcrypto|ssleay|libeay)", name)
                        for name, _ in imports):
-                openssl_files.append(_safe_name(destination))
-    openssl_files = sorted(set(openssl_files))
-    if openssl_files:
+                interpreter_openssl_files.append(_safe_name(destination))
+    interpreter_version = None
+    if interpreter_openssl_files:
         import ssl
-        openssl = component("openssl")
-        version = ssl.OPENSSL_VERSION.split()[1]
+        interpreter_version = ssl.OPENSSL_VERSION.split()[1]
+        if not re.fullmatch(r"\d+\.\d+\.\d+[a-z]?", interpreter_version):
+            gaps.append("openssl: unsupported interpreter OpenSSL version")
+        else:
+            openssl_groups.setdefault(interpreter_version, []).extend(interpreter_openssl_files)
+    for version, bundled_files in sorted(openssl_groups.items()):
+        name = ("openssl" if len(openssl_groups) == 1 or version == interpreter_version
+                else f"openssl-{version}")
+        folder = "OpenSSL" if name == "openssl" else f"OpenSSL-{version}"
+        openssl = component(name)
+        modern = int(version.split(".")[0]) >= 3
         openssl.update(kind="native-library", version=version,
                        sources=[f"https://github.com/openssl/openssl/tree/openssl-{version}"])
-        openssl["license"] = "Apache-2.0" if ssl.OPENSSL_VERSION_INFO[0] >= 3 else "legacy OpenSSL"
-        openssl["files"] = openssl_files
-        tag = f"openssl-{version}" if ssl.OPENSSL_VERSION_INFO[0] >= 3 else (
+        openssl["license"] = "Apache-2.0" if modern else "legacy OpenSSL"
+        openssl["files"] = sorted(set(bundled_files))
+        openssl_components.update((filename, name) for filename in bundled_files)
+        tag = f"openssl-{version}" if modern else (
             f"OpenSSL_{version.replace('.', '_')}")
         url = f"https://raw.githubusercontent.com/openssl/openssl/{tag}/" + (
-            "LICENSE.txt" if ssl.OPENSSL_VERSION_INFO[0] >= 3 else "LICENSE")
+            "LICENSE.txt" if modern else "LICENSE")
         openssl["sources"] = [f"https://github.com/openssl/openssl/tree/{tag}"]
         try:
-            add_text("OpenSSL", "LICENSE.txt", upstream.text(url), url)
+            openssl["license_files"].append(add_text(folder, "LICENSE.txt", upstream.text(url), url))
         except (OSError, ValueError) as exc:
-            gaps.append(f"openssl: exact-version license unavailable: {exc}")
-        add_text("OpenSSL", "NOTICE.txt",
+            gaps.append(f"{name}: exact-version license unavailable: {exc}")
+        openssl["license_files"].append(add_text(folder, "NOTICE.txt",
                  f"OpenSSL {version}. Copyright The OpenSSL Project Authors.\n"
                  f"Source: {openssl['sources'][0]}\n"
-                 "Version is the build interpreter's ssl.OPENSSL_VERSION. Only its "
-                 "dependencies are covered; other wheel copies retain their own attribution.\n")
+                 "Dynamic library versions are queried from the selected binaries; "
+                 "SSL DLLs without a version export require a resolved selected crypto dependency. "
+                 "Only statically incorporated interpreter code uses ssl.OPENSSL_VERSION. "
+                 "Other wheel copies retain their own attribution.\n"))
 
     if "pyinstaller" in components:
         pi = components["pyinstaller"]
@@ -767,8 +890,9 @@ def collect_analysis_licenses(analysis, output: Path):
         elif not item["components"] and _cpython_extension(source):
             item["components"] = ["python"]
             python["files"].append(item["file"])
-        if item["file"] in openssl_files and not item["components"]:
-            item["components"] = ["openssl"]
+        if item["file"] in openssl_components:
+            item["components"] = sorted(set(item["components"]) |
+                                        {openssl_components[item["file"]]})
         if not item["components"]:
             try:
                 name, version, text, sources, exceptions = _native_system_attribution(

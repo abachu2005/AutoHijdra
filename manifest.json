@@ -169,8 +169,8 @@
       "sha256": "880f520b96c979f92b65220ca1aed2fc2686e247ac3c7e3bed4889831c72d245"
     },
     "packaging/README.md": {
-      "bytes": 9403,
-      "sha256": "c379ae961ea84def335faeccd1242b552b58e1ba9382be18bc0466ea68c58c59"
+      "bytes": 9568,
+      "sha256": "b2bbfbd0c7bf6b68d999996d00f05fe499bbec3157323e5820195c8f771d3960"
     },
     "packaging/autohijdra.spec": {
       "bytes": 3420,
@@ -193,8 +193,8 @@
       "sha256": "2af3620b70b98c5b96a1d70499e6761b5654db686b7a2c9f9f5913408efadbc7"
     },
     "packaging/collect_licenses.py": {
-      "bytes": 46614,
-      "sha256": "01821853d6de2ca52c307f377d98d2dd65d6642fa6494b525dddf183d5dc98a7"
+      "bytes": 53871,
+      "sha256": "a6aafaffe64adbe342f5686c8d0cb0bfdbfa5b62276284fc9b3d3d8d32a32a6e"
     },
     "packaging/download/index.html": {
       "bytes": 13319,
@@ -501,8 +501,8 @@
       "sha256": "37bed2ae143c816364fc09e30e309f671e05641e6a78d62a20a320da69045dc2"
     },
     "research/tests/test_real_public_workflow.py": {
-      "bytes": 23583,
-      "sha256": "32055a3bc28e807c4184a1dc1d0bf6d5dd1a8ac9a966c146d1e527e939630a1e"
+      "bytes": 23659,
+      "sha256": "8dc2f4562ff4a4ab1bf5ddff201d0261cb71da0eb04ad6f79793790eb9822254"
     },
     "research/tests/test_registration_timing_summary.py": {
       "bytes": 1675,
@@ -721,8 +721,8 @@
       "sha256": "9ee7d1648a2e094e21462f1af2dd20fa22ed38c41b0aec57c3ab0e8ab0e79baf"
     },
     "research/tools/verify_real_public_workflow.py": {
-      "bytes": 36159,
-      "sha256": "c37a1c777e977e41b277c1de1fef24a46788a923884efb82083fd11312853d6d"
+      "bytes": 36260,
+      "sha256": "e30c5276955532df069aa5c53a5de7dd6524063ea269682ba3953698b777e6c7"
     },
     "research/tools/verify_swin_replication.py": {
       "bytes": 4350,
@@ -750,7 +750,7 @@
     },
     "source_inventory.json": {
       "bytes": 29882,
-      "sha256": "da17e2f57436843657b0fac79ab93e4fc5ea71e110acb6e96b522f377a3dd699"
+      "sha256": "b325fb492c82664a1837fd964e55f0da4b0a55e7b4c1c8e7955ac63309c744a9"
     },
     "src/autohijdra/__init__.py": {
       "bytes": 401,
@@ -989,8 +989,8 @@
       "sha256": "564dbd98c578b2517f86ebc469917e115a13c94486fcd00691f4cec71322d433"
     },
     "tests/test_distribution.py": {
-      "bytes": 42673,
-      "sha256": "ee015a3a25149633bc6c7c28747b68b8cc837b6847be67fef72cf81fddbd1324"
+      "bytes": 54934,
+      "sha256": "06ddff452ce39d8bb180c45862b108a3699a4137f01686cd72bc139e7435cad6"
     },
     "tests/test_domain.py": {
       "bytes": 938,

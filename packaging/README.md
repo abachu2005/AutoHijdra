@@ -50,7 +50,9 @@ python packaging/verify_build.py --app packaging/dist/AutoHijdra --launch --comm
 On macOS, pass `packaging/dist/AutoHijdra.app`. Verification checks the desktop
 executable, the resource registry and the licence notices, rejects common
 model-weight file extensions, and can perform a short offscreen GUI launch and
-run/verify the synthetic demonstration through the bundled command line. It
+exercise synthetic CT/mask import, fourteen-region review, immutable correction,
+approval invalidation, finalization, JSON/CSV/HTML exports and saved-case reopening
+through eighteen bundled executable launches. It
 does not validate clinical behavior, signing, notarization, or installation on
 a clean machine.
 
@@ -97,8 +99,9 @@ The executable is `AutoHijdra.app/Contents/MacOS/AutoHijdra` on macOS and
 `AutoHijdra.exe` on Windows. The Windows build is a windowed application, so
 its console output may not appear in the terminal that started it. The
 dispatch is tested from source (`tests/test_distribution.py`) and in current
-native builds by `verify_build.py --command-line`, which runs and verifies
-the synthetic demo. The release workflow repeats packaged-artifact checks.
+native builds by `verify_build.py --command-line`, which exercises the synthetic
+saved review/correction/export workflow. The release workflow repeats
+packaged-artifact checks.
 
 ## Research model setup
 
