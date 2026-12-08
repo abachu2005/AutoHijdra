@@ -2,12 +2,19 @@ name: Public real-data verification
 
 on:
   workflow_dispatch:
+    inputs:
+      cpu_threads:
+        description: CPU threads (four-core verification or two-core accounting control)
+        type: choice
+        options: ["4", "2"]
+        default: "4"
 
 permissions:
   contents: read
 
 concurrency:
-  group: public-real-data-${{ github.ref }}
+  # A four-core replacement must start while the preserved two-core retry runs.
+  group: public-real-data-${{ github.ref }}-cpu-${{ inputs.cpu_threads || '4' }}
   cancel-in-progress: false
 
 jobs:
@@ -20,10 +27,12 @@ jobs:
       matrix:
         cohort: [bhsd, seg-cq500, rio-reference]
     env:
-      OMP_NUM_THREADS: "2"
-      MKL_NUM_THREADS: "2"
-      OPENBLAS_NUM_THREADS: "2"
-      NUMEXPR_NUM_THREADS: "2"
+      PUBLIC_CPU_THREADS: ${{ inputs.cpu_threads || '4' }}
+      OMP_NUM_THREADS: ${{ inputs.cpu_threads || '4' }}
+      MKL_NUM_THREADS: ${{ inputs.cpu_threads || '4' }}
+      OPENBLAS_NUM_THREADS: ${{ inputs.cpu_threads || '4' }}
+      NUMEXPR_NUM_THREADS: ${{ inputs.cpu_threads || '4' }}
+      TORCH_NUM_THREADS: ${{ inputs.cpu_threads || '4' }}
       ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS: "1"
       PIP_DISABLE_PIP_VERSION_CHECK: "1"
     steps:
@@ -56,11 +65,117 @@ jobs:
         shell: bash
         run: |
           cd "$RUNNER_TEMP/public-source"
-          python -m research.tools.verify_real_public_workflow \
-            --cohort "${{ matrix.cohort }}" \
-            --root "$RUNNER_TEMP/private-${{ matrix.cohort }}" \
-            --report "$RUNNER_TEMP/reports-${{ matrix.cohort }}" \
-            --threads 2 --accept-dataset-terms --accept-noncommercial-license
+          if [ "$PUBLIC_CPU_THREADS" = "2" ]; then
+            launch_args=(--threads 2 --accept-dataset-terms --accept-noncommercial-license)
+          else
+            launch_args=(--threads 4 --accept-dataset-terms --accept-noncommercial-license)
+          fi
+          # Observe counts and CPU use only: never print records, identifiers,
+          # filenames, command lines or private subprocess output.
+          python - "${{ matrix.cohort }}" "${launch_args[@]}" <<'PY'
+          import collections
+          import json
+          import os
+          from pathlib import Path
+          import platform
+          import subprocess
+          import sys
+          import time
+
+          cohort = sys.argv[1]
+          root = Path(os.environ["RUNNER_TEMP"]) / ("private-" + cohort)
+          report = Path(os.environ["RUNNER_TEMP"]) / ("reports-" + cohort)
+          report.mkdir(parents=True, exist_ok=True)
+          threads = int(os.environ["PUBLIC_CPU_THREADS"])
+          affinity = sorted(os.sched_getaffinity(0))
+          hardware = {
+              "cohort": cohort, "requested_threads": threads,
+              "logical_cpus": os.cpu_count(), "available_affinity_cpus": affinity,
+              "platform": platform.platform(), "python": platform.python_version(),
+              "thread_environment": {key: os.environ.get(key) for key in (
+                  "OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS",
+                  "NUMEXPR_NUM_THREADS", "TORCH_NUM_THREADS",
+                  "ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS")},
+          }
+          if cohort != "rio-reference":
+              import torch
+              hardware.update(torch_version=torch.__version__,
+                              torch_intraop_threads=torch.get_num_threads(),
+                              torch_interop_threads=torch.get_num_interop_threads())
+          (report / "runtime-hardware.json").write_text(json.dumps(hardware, indent=2))
+          print(json.dumps({"event": "runtime_hardware", **hardware}), flush=True)
+          if len(affinity) < threads:
+              raise SystemExit("Runner has fewer available CPUs than requested")
+          process = subprocess.Popen([
+              sys.executable, "-m", "research.tools.verify_real_public_workflow",
+              "--cohort", cohort, "--root", str(root), "--report", str(report),
+              *sys.argv[2:],
+          ])
+          started = time.monotonic()
+          ticks_per_second = os.sysconf("SC_CLK_TCK")
+          previous = {}
+          previous_time = started
+          while True:
+              # Read Linux process metadata without exposing private argv.
+              processes = {}
+              for directory in Path("/proc").iterdir():
+                  if not directory.name.isdigit():
+                      continue
+                  try:
+                      stat = (directory / "stat").read_text()
+                      fields = stat[stat.rfind(")") + 2:].split()
+                      processes[int(directory.name)] = (
+                          int(fields[1]), int(fields[11]) + int(fields[12]),
+                          int(fields[19]), int(fields[17]))
+                  except (OSError, ValueError, IndexError):
+                      continue
+              descendants = {process.pid}
+              while True:
+                  expanded = descendants | {
+                      pid for pid, row in processes.items() if row[0] in descendants}
+                  if expanded == descendants:
+                      break
+                  descendants = expanded
+              now = time.monotonic()
+              current = {(pid, processes[pid][2]): processes[pid][1]
+                         for pid in descendants if pid in processes}
+              delta = sum(max(0, ticks - previous.get(identity, ticks))
+                          for identity, ticks in current.items())
+              completed = None
+              counts = {}
+              try:
+                  records = json.loads((root / "artifacts/real-public" /
+                                        (cohort + "-evaluation") /
+                                        "records.json").read_text())
+                  completed = len(records)
+                  allowed = {"completed", "failed", "flagged", "refused", "skipped"}
+                  counts = dict(collections.Counter(
+                      row.get("status") if row.get("status") in allowed else "other"
+                      for row in records))
+              except (OSError, ValueError, TypeError):
+                  pass
+              event = {
+                  "event": "public_progress", "cohort": cohort,
+                  "elapsed_seconds": round(now - started),
+                  "terminal_records": completed, "status_counts": counts,
+                  "active_processes": len(current),
+                  "active_threads": sum(processes[pid][3] for pid in descendants
+                                        if pid in processes),
+                  "sample_cpu_cores": round(delta / ticks_per_second /
+                                            max(now - previous_time, .001), 2),
+              }
+              print(json.dumps(event), flush=True)
+              previous, previous_time = current, now
+              try:
+                  code = process.wait(timeout=60)
+              except subprocess.TimeoutExpired:
+                  continue
+              print(json.dumps({"event": "public_exit", "cohort": cohort,
+                                "exit_code": code,
+                                "elapsed_seconds": round(time.monotonic() - started)}),
+                    flush=True)
+              raise SystemExit(code)
+          PY
       - name: Retain only positively constructed pixel-free evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -71,5 +186,6 @@ jobs:
             ${{ runner.temp }}/reports-${{ matrix.cohort }}/verification.json
             ${{ runner.temp }}/reports-${{ matrix.cohort }}/comparison.json
             ${{ runner.temp }}/reports-${{ matrix.cohort }}/rio-reference.json
+            ${{ runner.temp }}/reports-${{ matrix.cohort }}/runtime-hardware.json
           if-no-files-found: warn
           retention-days: 30

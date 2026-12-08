@@ -373,6 +373,7 @@ def test_windows_cpython_dependency_notices_are_not_os_exceptions(tmp_path, monk
     collector = load_module("distribution_windows_native", "packaging/collect_licenses.py")
     monkeypatch.setattr(collector.sys, "platform", "win32")
     monkeypatch.setattr(collector.sys, "base_prefix", str(tmp_path))
+    monkeypatch.setattr(collector, "_windows_system_directory", lambda: tmp_path / "System32")
     monkeypatch.setattr(collector.platform, "python_version", lambda: "3.12.16")
     requested = []
     def text(self, url):
@@ -576,13 +577,17 @@ def test_qt_repository_families_cover_all_library_formats(module, repository):
         "datetime-l1-1-0", "string-l1-1-0", "console-l1-1-0", "handle-l1-1-0",
         "libraryloader-l1-1-0", "localization-l1-2-0", "rtlsupport-l1-1-0",
         "processthreads-l1-1-1", "fibers-l1-1-1", "profile-l1-1-0", "interlocked-l1-1-0",
-        "fibers-l1-1-0", "synch-l1-1-0")],
+        "fibers-l1-1-0", "synch-l1-1-0", "heap-l1-1-0", "processenvironment-l1-1-0",
+        "debug-l1-1-0", "file-l1-2-0")],
 ])
-def test_windows_ucrt_requires_cpython_install_directory(tmp_path, monkeypatch, basename):
+def test_windows_ucrt_requires_proven_runtime_directory(tmp_path, monkeypatch, basename):
     collector = load_module("distribution_ucrt_provenance", "packaging/collect_licenses.py")
     monkeypatch.setattr(collector.sys, "platform", "win32")
     monkeypatch.setattr(collector.sys, "base_prefix", str(tmp_path / "python"))
+    system = tmp_path / "Windows/System32"
+    monkeypatch.setattr(collector, "_windows_system_directory", lambda: system)
     monkeypatch.setattr(collector.platform, "python_version", lambda: "3.12.10")
+    monkeypatch.setattr(collector.platform, "win32_ver", lambda: ("2025Server", "10.0.26100", "", ""))
     requested = []
     monkeypatch.setattr(collector.UpstreamNotices, "text",
                         lambda self, url: requested.append(url) or "Exact Microsoft conditions")
@@ -593,7 +598,18 @@ def test_windows_ucrt_requires_cpython_install_directory(tmp_path, monkeypatch, 
     assert requested == ["https://raw.githubusercontent.com/python/cpython/v3.12.10/PC/crtlicense.txt"]
     assert sources[1].endswith("/v3.12.10/Tools/msi/ucrt/ucrt.wixproj")
     assert "not a Windows OS-component exception" in exceptions[0]
-    for parent in ("vendor", "python/Lib/site-packages/vendor", "python/DLLs", "Windows/System32"):
+    name, version, text, sources, exceptions = collector._native_system_attribution(
+        str(tmp_path / "python/DLLs" / basename), basename, collector.UpstreamNotices())
+    assert (name, version, text) == (
+        "microsoft-cpython-runtime", "3.12.10", "Exact Microsoft conditions")
+    name, version, text, sources, exceptions = collector._native_system_attribution(
+        str(system / basename), basename, collector.UpstreamNotices())
+    assert (name, version, text) == ("microsoft-windows-runtime", "10.0.26100", "")
+    assert "GetSystemDirectoryW" in exceptions[0]
+    assert not any("cpython" in url for url in sources)
+    assert len(requested) == 2  # No CPython license downloaded for the system copy.
+    for parent in ("vendor", "python/Lib/site-packages/vendor", "python/DLLs/vendor",
+                   "Windows/System32/vendor", "fake/Windows/System32"):
         with pytest.raises(ValueError, match="not part"):
             collector._native_system_attribution(
                 str(tmp_path / parent / basename), basename, collector.UpstreamNotices())
@@ -602,6 +618,121 @@ def test_windows_ucrt_requires_cpython_install_directory(tmp_path, monkeypatch, 
         with pytest.raises(ValueError, match="no attributable"):
             collector._native_system_attribution(
                 str(tmp_path / "python" / unknown), unknown, collector.UpstreamNotices())
+
+
+@pytest.mark.parametrize("source,expected", [
+    (r"C:\hostedtoolcache\windows\Python\3.12.10\x64\ucrtbase.dll", "cpython-root"),
+    (r"c:\HOSTEDTOOLCACHE\windows\Python\3.12.10\x64\DLLS\ucrtbase.dll", "cpython-dlls"),
+    (r"C:\Windows\SYSTEM32\api-ms-win-core-heap-l1-1-0.dll", "windows-system"),
+    (r"C:\Windows\System32\vendor\ucrtbase.dll", "untrusted"),
+    (r"D:\vendor\Windows\System32\ucrtbase.dll", "untrusted"),
+    (r"C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages\ucrtbase.dll",
+     "cpython-other"),
+])
+def test_windows_runtime_classifies_actual_setup_python_and_system_paths(monkeypatch, source, expected):
+    from pathlib import PureWindowsPath
+    collector = load_module("distribution_windows_real_paths", "packaging/collect_licenses.py")
+
+    class ResolvedWindowsPath(PureWindowsPath):
+        def resolve(self):
+            return self
+
+    monkeypatch.setattr(collector, "Path", ResolvedWindowsPath)
+    monkeypatch.setattr(collector.sys, "base_prefix",
+                        r"C:\hostedtoolcache\windows\Python\3.12.10\x64")
+    monkeypatch.setattr(collector, "_windows_system_directory",
+                        lambda: ResolvedWindowsPath(r"C:\Windows\System32"))
+    assert collector._windows_runtime_origin(ResolvedWindowsPath(source)) == expected
+
+
+def test_windows_system_inventory_has_os_notice_and_safe_failure_diagnostic(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    collector = load_module("distribution_windows_system_inventory", "packaging/collect_licenses.py")
+    monkeypatch.setattr(collector.metadata, "distributions", lambda: [])
+    monkeypatch.setattr(collector.metadata, "packages_distributions", lambda: {})
+    monkeypatch.setattr(collector.sys, "platform", "win32")
+    monkeypatch.setattr(collector.sys, "base_prefix", str(tmp_path / "python"))
+    monkeypatch.setattr(collector.sys, "builtin_module_names", ())
+    monkeypatch.setattr(collector.platform, "win32_ver", lambda: ("2025Server", "10.0.26100", "", ""))
+    system = tmp_path / "Windows/System32"
+    monkeypatch.setattr(collector, "_windows_system_directory", lambda: system)
+    requested = []
+    monkeypatch.setattr(collector.UpstreamNotices, "text",
+                        lambda self, url: requested.append(url) or "Exact Python notice")
+    binaries = [(name, str(system / name), "BINARY")
+                for name in sorted(collector._CPYTHON_UCRT_DLLS)]
+    collector.collect_analysis_licenses(SimpleNamespace(
+        pure=[], binaries=binaries, datas=[], scripts=[]), tmp_path / "output")
+    raw = (tmp_path / "output/BUNDLED_COMPONENTS.json").read_text()
+    inventory = json.loads(raw)
+    assert all(item["components"] == ["native-microsoft-windows-runtime"]
+               for item in inventory["native_libraries"])
+    component = next(item for item in inventory["components"]
+                     if item["name"] == "native-microsoft-windows-runtime")
+    assert component["version"] == "10.0.26100"
+    notice = "native-microsoft-windows-runtime/OS-COMPONENT-EXCEPTION.txt"
+    assert component["license_files"] == [notice]
+    assert "Windows operating-system terms" in (tmp_path / "output" / notice).read_text()
+    assert not inventory["required_missing"] and str(tmp_path) not in raw
+    assert not any(url.endswith("crtlicense.txt") for url in requested)
+    for name in ("api-ms-win-crt-mystery-l1-1-0.dll", "ucrtbase.dll"):
+        source = system / name if "mystery" in name else tmp_path / "python/Lib/site-packages" / name
+        with pytest.raises(ValueError, match="native attribution unresolved"):
+            collector.collect_analysis_licenses(SimpleNamespace(
+                pure=[], binaries=[(name, str(source), "BINARY")], datas=[], scripts=[]),
+                tmp_path / "failed")
+        raw = (tmp_path / "failed/BUNDLED_COMPONENTS.json").read_text()
+        assert "normalized source class:" in raw and str(tmp_path) not in raw
+        assert not json.loads(raw)["native_libraries"][0]["components"]
+
+
+def test_windows_runtime_rejects_symlink_escape_and_unavailable_system_directory(tmp_path, monkeypatch):
+    collector = load_module("distribution_windows_runtime_escape", "packaging/collect_licenses.py")
+    monkeypatch.setattr(collector.sys, "platform", "win32")
+    base = tmp_path / "python"
+    base.mkdir()
+    monkeypatch.setattr(collector.sys, "base_prefix", str(base))
+    monkeypatch.setattr(collector, "_windows_system_directory", lambda: tmp_path / "System32")
+    target = tmp_path / "vendor/ucrtbase.dll"
+    target.parent.mkdir()
+    target.write_bytes(b"foreign runtime")
+    (base / "ucrtbase.dll").symlink_to(target)
+    with pytest.raises(ValueError, match="not part"):
+        collector._native_system_attribution(
+            str(base / "ucrtbase.dll"), "ucrtbase.dll", collector.UpstreamNotices())
+    monkeypatch.setattr(collector, "_windows_system_directory",
+                        lambda: (_ for _ in ()).throw(ValueError("unavailable")))
+    with pytest.raises(ValueError, match="unavailable"):
+        collector._native_system_attribution(
+            str(target), "ucrtbase.dll", collector.UpstreamNotices())
+
+
+@pytest.mark.parametrize("result", ["success", "zero", "overflow"])
+def test_windows_system_directory_comes_from_process_architecture_api(tmp_path, monkeypatch, result):
+    from types import SimpleNamespace
+    collector = load_module("distribution_system_directory_api", "packaging/collect_licenses.py")
+    system = str(tmp_path / "actual-system")
+    loaded = []
+
+    def directory(buffer, size):
+        if result == "zero":
+            return 0
+        if result == "overflow":
+            return size
+        buffer.value = system
+        return len(system)
+
+    monkeypatch.setattr(collector.ctypes, "WinDLL", lambda name, **kwargs: (
+        loaded.append((name, kwargs)) or SimpleNamespace(GetSystemDirectoryW=directory)),
+        raising=False)
+    monkeypatch.setenv("WINDIR", str(tmp_path / "fake-Windows"))
+    monkeypatch.setenv("PATH", str(tmp_path / "fake-PATH"))
+    if result == "success":
+        assert collector._windows_system_directory() == Path(system).resolve()
+    else:
+        with pytest.raises(ValueError, match="unavailable"):
+            collector._windows_system_directory()
+    assert loaded == [("kernel32", {"use_last_error": True})]
 
 
 @pytest.mark.parametrize("version", ["3.0.16", "1.1.1w"])

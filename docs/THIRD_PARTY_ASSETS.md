@@ -62,10 +62,20 @@ metadata on 2026-12-03:
 | torch | required by nnunetv2; optional `nnunet` extra | BSD-3-Clause, with Apache-2.0, BSD-2-Clause, BSL-1.0, ISC, MIT and Zlib components, as listed in the wheel metadata |
 | rarfile | optional, only for the Río Hortega demo | ISC |
 
-Not audited: the compiled libraries that the NumPy, SciPy and SimpleITK wheels
+Not audited in the historical 2026-12-03 environment: the compiled libraries that the NumPy, SciPy and SimpleITK wheels
 bundle (for example OpenBLAS), which are listed in the licence files inside
 each wheel; and the GPU libraries that a CUDA build of PyTorch pulls in, which
 are under NVIDIA's own terms.
+
+The 0.2.1 installer collector inventories bundled Python distributions and
+native components, including embedded Python, Qt/PySide6, OpenSSL and
+wheel-shipped libraries. `packaging/verify_build.py` checks component-level
+coverage and source/replacement notices, not just a few licence filenames.
+The generated inventory and per-platform release build records establish
+actual versions and coverage; this historical dependency table is not a
+current bundled-component inventory. Optional nnU-Net/PyTorch are not bundled
+in the desktop installers. See the release's `publication-attestation.json`
+and [release verification](RELEASE_NOTES_0.2.1.md#verification-and-publication).
 
 ### What the Qt licence means
 
@@ -82,8 +92,9 @@ are under NVIDIA's own terms.
   `THIRD_PARTY_NOTICES.md`, the LGPL-3.0 and GPL-3.0 texts for Qt and PySide6
   (`packaging/licenses/`), and the licence files that each bundled Python
   distribution ships in its metadata (`packaging/collect_licenses.py`).
-  `packaging/verify_build.py` fails a build that lacks the first five, and
-  the release workflow runs that check on every installer build (macOS,
+  In 0.2.0, `packaging/verify_build.py` failed a build that lacked the first
+  five; 0.2.1 additionally checks component-level inventory coverage.
+  The release workflow runs the applicable check on every installer build (macOS,
   Windows and Linux). No person has opened the 0.2.0 installers to read the
   collected notices.
 - **Not verified:** the published 0.1.1 installers were built before this and
@@ -286,7 +297,10 @@ python -m research.tools.public_dataset_ingest audit bhsd_pixel_192 "$DATA/extra
 and `audit` refuse to run without it for BHSD and Seg-CQ500. In the 2026-12-03
 audit `list` was run as written, and `extract`, `inventory` and `audit` were
 run on a small synthetic stand-in archive (`audit` with a three-case map that
-you write yourself, in the format described below). `download` was not run.
+you write yourself, in the format described below). `download` was not run
+in that historical audit. Current permitted upstream acquisition is a
+separate [real-data workflow](PUBLIC_DATA_REPRODUCTION.md#current-executable-real-data-verification-route)
+check, whose terminal reports establish the observed result.
 `audit` accepts a dataset root that is reached through a symbolic link and
 rejects symbolic links inside the dataset.
 

@@ -1,11 +1,12 @@
-# AutoHijdra 0.1.1 source release candidate
+# AutoHijdra 0.1.1 release notes
 
 Status: **published** as a GitHub source release on 2026-12-03
 (<https://github.com/abachu2005/AutoHijdra/releases/tag/v0.1.1>). The package
-and citation version are 0.1.1; this does not establish a PyPI upload,
-installer publication, or DOI.
-Cross-platform CI and the final source freeze must complete before a release
-is represented as verified.
+and citation version are 0.1.1. The release includes source, pixel-free
+technical evidence and unsigned macOS, Windows and Linux installers.
+It does not establish a PyPI upload or DOI. This page records the historical
+release requirements and results; use that release's assets and verification
+records for exact source identity, digests and CI counts.
 
 ## Release verification
 - Fresh-environment verification builds a wheel, installs its test, desktop,
@@ -77,6 +78,7 @@ partial and cannot establish complete evidence availability.
 
 This is software regression evidence for the assisted research workflow.
 It does not establish clinical accuracy, physician usability, reader
-agreement, time savings, external native-CT model qualification, or installer
-availability. Source/evidence publication remains pending until final
-source-linked verification and actual asset upload succeed.
+agreement, time savings or external native-CT model qualification.
+Published installer availability is not human usability evidence, nor does
+it resolve the historical 0.1.1 attribution-audit limitations described in
+[THIRD_PARTY_ASSETS.md](THIRD_PARTY_ASSETS.md).

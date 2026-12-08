@@ -1,35 +1,36 @@
 {
   "artifacts": {
-    "package.log": "34c364c4a05240ae8a50375b4b8664975e121c8075bdd69a77f21adb241e96ce",
-    "pytest.log": "bd3db39aa0d86f08ae4bc0e323621748c528aa9ebc33a2e5b6cc31339f34e6e6",
-    "pytest.xml": "fcb19271476bcf03df9032a6abebf07b5cbe8d59048e20599d68f845d09c92d2",
-    "source_manifest.json": "6839603855f40f88bffc02e6906644234ef2cb5e4531234f6b74d0d174ba8425"
+    "package.log": "b896d6fd7f5bfeb6286285fc7ff60bfd147ecf1c4033a63d238f836310c2565f",
+    "pytest.log": "f5108a18dee6aad863a7df4663379eefe549c469ead9951048549ce22bee7a70",
+    "pytest.xml": "050098dc0a06fa0d39acfbe45f417b7912bf01446947bc5c761a8a1485fe7aa8",
+    "source_manifest.json": "68efce65a80f2a777e94afb7f08b0b2f1a0e26ba500040954147e6d99556e9db"
   },
-  "benchmark_id": "ci-verification",
+  "benchmark_id": "release-verification",
+  "canonical_sha256": "b9711024c5ca03159f9b30e8b3d7026a48d130a1f1790a3dd7fec4e9f98759cc",
   "clinical_validation": false,
   "counts": {
     "errors": 0,
     "failures": 0,
-    "passed": 885,
+    "passed": 1222,
     "skipped": 2,
-    "tests": 887
+    "tests": 1224
   },
   "desktop_acceptance_skipped": [],
-  "duration_seconds": 102.84891414642334,
+  "duration_seconds": 309.64390444755554,
   "evidence_type": "automated_software_verification",
   "exit_code": 0,
-  "git_head": "44605ab7dc14fba95462bf5d50f51c86fada6354",
+  "git_head": "64e7657b3dd075fc4456c4358033a6605428a0ad",
   "historical": false,
   "junit_error": null,
   "package_verification": {
     "models_resource": true,
     "origin": "[redacted]",
-    "version": "0.2.0",
-    "wheel_sha256": "5c7cb92b988b4e5c4de37853ed0fa0aafc2835d23004f56cf70c099f6fc4000f"
+    "version": "0.2.1",
+    "wheel_sha256": "306174f387fc6909605635e185ac89a26800b80c9595a32f36c075d0c00021bd"
   },
   "physician_usability_study": false,
   "profile": "public",
-  "release": "v0.2.0",
+  "release": "v0.2.1",
   "required_suite_deficits": {},
   "required_suite_minimums": {
     "test_assisted_acceptance": 1,
@@ -51,7 +52,7 @@
     "packages": {
       "PySide6-Essentials": "6.12.1",
       "SimpleITK": "2.5.8",
-      "autohijdra": "0.2.0",
+      "autohijdra": "0.2.1",
       "nibabel": "5.5.0",
       "numpy": "2.5.5",
       "openpyxl": "3.1.5",
@@ -72,7 +73,7 @@
     }
   ],
   "source_changed_files": [],
-  "source_manifest_sha256": "6839603855f40f88bffc02e6906644234ef2cb5e4531234f6b74d0d174ba8425",
+  "source_manifest_sha256": "68efce65a80f2a777e94afb7f08b0b2f1a0e26ba500040954147e6d99556e9db",
   "source_snapshot_scope": {
     "directories": [
       "src",
@@ -108,9 +109,21 @@
     ]
   },
   "source_unchanged": true,
-  "started_unix": 1796439347.319033,
+  "source_verification": {
+    "completed_at": "2026-12-08T02:55:41Z",
+    "evidence_scope": "prior_packaging_source_candidate",
+    "final_tag_commit_verified": false,
+    "job_conclusion": "success",
+    "job_url": "https://github.com/abachu2005/AutoHijdra/actions/runs/47973918419/job/147166525400",
+    "run_id": 47973918419,
+    "run_url": "https://github.com/abachu2005/AutoHijdra/actions/runs/47973918419",
+    "source_commit": "64e7657b3dd075fc4456c4358033a6605428a0ad",
+    "workflow_conclusion": "failure"
+  },
+  "started_unix": 1796698226.3908856,
   "status": "passed",
   "suite_passed": {
+    "test_asset_recovery": 3,
     "test_assisted_acceptance": 6,
     "test_assisted_verification": 16,
     "test_atlas_builder": 4,
@@ -123,14 +136,15 @@
     "test_core_pipeline_synthetic": 8,
     "test_ct_intensity_qc": 7,
     "test_desktop_gui": 15,
-    "test_distribution": 10,
+    "test_distribution": 96,
     "test_domain": 3,
     "test_download_manifest": 14,
     "test_estimate_cli": 2,
     "test_estimate_review": 15,
-    "test_estimated_scoring": 70,
+    "test_estimated_scoring": 104,
     "test_evaluation": 4,
     "test_export": 39,
+    "test_frozen_review_workflow": 11,
     "test_geometry": 35,
     "test_golden_verification": 35,
     "test_io": 7,
@@ -139,13 +153,18 @@
     "test_nifti_header_policy": 14,
     "test_nifti_review_geometry": 3,
     "test_optional_desktop": 2,
+    "test_patch_verification_assembly": 16,
     "test_pipeline": 6,
     "test_provisional_anatomy": 12,
     "test_public_archive_staging": 10,
     "test_public_ct_evaluation": 63,
     "test_public_dataset_ingest": 49,
     "test_public_evaluation_generators": 9,
+    "test_public_evidence_rebuild": 20,
     "test_public_freeze_summary": 4,
+    "test_real_data_release_gate": 54,
+    "test_real_public_workflow": 73,
+    "test_registration_timing_summary": 2,
     "test_release_verification_contract": 30,
     "test_review_backend": 14,
     "test_review_state": 8,
@@ -158,7 +177,7 @@
     "test_swin_head_adaptation": 18,
     "test_technical_evidence": 136,
     "test_ventricle_label_declaration": 8,
-    "test_zenodo_metadata": 7
+    "test_zenodo_metadata": 45
   },
   "time_savings_established": false
 }

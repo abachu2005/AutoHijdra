@@ -7,11 +7,12 @@ retroactively change either evaluation.
 
 ## Scope and release identity
 
-The approved closure is non-Valkyrie technical/reproducibility work.
-Zenodo publication is deferred by the user. Valkyrie is excluded, with no
-connection or job action authorized by this closure. These are the only
-permitted completion exceptions. PyPI publication, installer signing and
-clinical work are outside scope, not additional unfinished closure items.
+The approved closure includes technical/reproducibility work and intake of
+the completed historical Valkyrie replication. On 2026-12-08 the user
+explicitly authorized Valkyrie access and additional compute. Zenodo
+publication remains deferred by the user; no deposition or DOI is claimed.
+PyPI publication, installer signing and clinical work are outside scope,
+not additional unfinished closure items.
 
 Historical GitHub tags were resolved through the API on 2026-12-06:
 
@@ -239,13 +240,15 @@ restarted by this documentation work. The parent must retain/link the
 authoritative cost and state response; this page does not imply a new
 cloud query or a guarantee of zero ongoing storage cost.
 
-## Bounded future Valkyrie intake (excluded from this closure)
+## Bounded historical Valkyrie intake
 
 Historical Slurm job `11625` was a v0.1.1 replication submission. Its last
-recorded observation was pending; present state, execution and results are
-unverified. Do not call it a v2/v0.2.1 run. No cluster connection is made
-for this closure. If the user later supplies terminal artifacts, intake
-is limited to:
+terminal scheduler observation is `COMPLETED`, exit code `0:0`, elapsed
+`01:02:15`. The retained monitor reports BHSD 106/109 segmentation
+completions and Seg-CQ500 19/51; failed cases remain in their denominators.
+Scheduler success is not successful processing of every case. Independent
+hash/configuration and record verification is in progress. Do not call
+this a v2/v0.2.1 run. Intake requirements are:
 
 - Verify job identity, submission/terminal timestamps, scheduler state,
   exit code and interrupted/partial output; do not infer completion from
@@ -279,8 +282,8 @@ is limited to:
 4. Final source/evidence/wheel and platform installer checks; site-page
    publication and link/download/hash checks. Do not mark drafts as published.
 5. Parent reconciliation of the cloud cost/state evidence and final
-   non-Valkyrie closure decision. Zenodo remains user-deferred; Valkyrie
-   remains excluded/unverified. No other scope item may be excused by
-   these exceptions.
+   closure decision. Zenodo remains user-deferred; historical Valkyrie
+   intake must be verified separately from patch processing. No other
+   scope item may be excused by the Zenodo deferral.
 
 Until those facts are integrated, the patch remains work in progress.

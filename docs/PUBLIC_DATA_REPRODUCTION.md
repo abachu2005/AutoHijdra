@@ -13,8 +13,17 @@ independent Ubuntu 24.04 jobs for BHSD, Seg-CQ500 and Río reference masks.
 It runs after publication or manual dispatch, first builds/extracts the
 positively allowlisted public source and executes from that extracted checkout.
 No private `infra/` script is needed. No Azure compute is started: confirmed
-resource-group spend was US$52.55, above the US$25 ceiling. Valkyrie is not
-contacted and is not part of this verification.
+resource-group spend was US$52.55, above the US$25 ceiling. This CI route
+does not contact Valkyrie. Separately, historical v0.1.1 job `11625`
+completed and authorized independent artifact intake remains outstanding;
+it is not v2/v0.2.1 evidence.
+
+For observed results, use the real-data release record and terminal CI
+reports linked by the versioned release's `publication-attestation.json`.
+The release gate checks processing-source equivalence rather than requiring
+the real-data run and final tag to have the same commit. An in-progress,
+partial or failed run is not a passing release check. See
+[release verification](RELEASE_NOTES_0.2.1.md#verification-and-publication).
 
 ### Install from a clean public source checkout
 
@@ -726,7 +735,10 @@ instead, and `--output DIR` any directory.
 
 ### 2. Download and extract the two archives
 
-*Not run for this page.*
+The original documentation audit did not execute this download.
+Current upstream acquisition is checked by the separate
+[real-data workflow](#current-executable-real-data-verification-route);
+its terminal reports, not these historical instructions, establish success.
 
 ```bash
 python -m research.tools.stage_public_archives --root "$ROOT/datasets" \

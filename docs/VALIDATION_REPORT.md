@@ -1,7 +1,8 @@
 # AutoHijdra validation report
 
-Status: research software. Published baseline: 0.2.0; 0.2.1 closure candidate
-is work in progress, not released. Not a medical device. Not validated.
+Status: research software. Historical evaluation baseline: 0.2.0.
+Publication and verification are established by versioned release
+attestations, not this source page. Not a medical device. Not validated.
 
 This page is a chronological record of what was tested during development,
 including experiments that failed or were stopped. Dates are as recorded at
@@ -17,8 +18,8 @@ consolidated limitations see [LIMITATIONS.md](LIMITATIONS.md). Nothing here
 establishes clinical accuracy, agreement with expert readers, time savings or
 outcome prediction.
 
-The final section records the 0.2.1 closure candidate and explicit pending
-verification facts. Historical result counts below are not substitutes for
+The final section records 0.2.1 technical changes and release-verification
+requirements. Historical result counts below are not substitutes for
 fresh integrated patch verification.
 
 Some records named below are not in the public repository:
@@ -454,13 +455,14 @@ atlas has not been reviewed by an anatomist, no proposed grade has been
 compared with an expert reference, the estimated mode is uncalibrated, and
 no reader study has been done. See [LIMITATIONS.md](LIMITATIONS.md).
 
-## Non-Valkyrie closure candidate (2026-12-06)
+## Patch technical closeout
 
 This is an engineering/reproducibility closure record, not a new clinical
-evaluation or a released v0.2.1 result. See
+evaluation or proof of v0.2.1 publication. See
 [TECHNICAL_HANDOFF_0.2.1.md](TECHNICAL_HANDOFF_0.2.1.md) for the complete
 cohort-separated claim-to-artifact map and
-[RELEASE_NOTES_0.2.1.md](RELEASE_NOTES_0.2.1.md) for candidate changes.
+[RELEASE_NOTES_0.2.1.md](RELEASE_NOTES_0.2.1.md) for patch changes and
+external publication-verification sources.
 
 Historical source identities resolved on GitHub:
 [v0.1.1 commit `2963131`](https://github.com/abachu2005/AutoHijdra/tree/2963131ce1f2d0a62344b1c5df8967f2dbf71ea0)
@@ -485,9 +487,9 @@ independent utilization was not recorded. No reader-time savings follow.
 
 ### Source changes and public reconstruction
 
-The candidate estimator explicitly detects tied dominant direction cosines
+The patch estimator explicitly detects tied dominant direction cosines
 within `1e-12` and withholds estimates at exact 45 degrees. The historical
-v0.2.0 cross-platform tie issue is preserved in the record; final integrated
+v0.2.0 cross-platform tie issue is preserved in the record; development
 patch-source tests passed at `8132f271` on Python 3.11/3.12 for macOS,
 Linux and Windows in
 [the six-environment matrix](https://github.com/abachu2005/AutoHijdra/actions/runs/47739829092).
@@ -508,31 +510,35 @@ Final published-asset validation remains a separate release gate.
 Unpublished Río upstream input/prediction artifacts are not supplied;
 summary reconstruction is not independent Swin inference replication.
 
-### Pending final patch verification
+### Final patch verification sources
 
-- **PENDING:** final source/version/commit, installed-wheel and
-  cross-platform CI run links, actual passed/failed/skipped counts and
-  deterministic-tie regression results.
-- **PENDING:** real upstream model download/verification and bounded
-  real-data CI terminal results, source/model/configuration hashes, case
-  denominators, output checks and failure accounting.
-- **PENDING:** clean public-source/evidence rebuild and historical-source
-  comparison, unchanged frozen v2 digest verification, final artifact
-  manifests/checksums, platform packaging and site/link/download checks.
-- **PENDING:** parent integration of authoritative cloud cost/state
-  responses and final closure decision. The coordinator reported
-  `$52.5523772118 ActualCost` for the research resource group over
-  `2026-09-30` through `2026-12-07`, worker deallocated, no compute restarted.
-  This is a windowed observation, not a final invoice or a new query here.
+The release's `publication-attestation.json` identifies source/version/commit,
+installed-wheel verification, cross-platform CI and quickstart run links,
+the separate real-data run and exact asset digests.
+`verification-attestation.json` and the technical-evidence archive carry
+actual test counts, source manifests, public archive checks and
+historical-source/frozen-v2 comparisons. The real-data release record and
+linked terminal reports carry model/configuration hashes, separate cohort
+denominators, correction/review/export checks and failure accounting.
+Its release gate checks processing-source equivalence, not necessarily
+same-commit identity. A Río reference-mask workflow is not Swin inference.
+Published `version.json`, `SHA256SUMS.txt` and independent deployed-site
+checks establish actual downloadable assets and link availability.
+Absent or partial records cannot support successful closeout.
+See [release verification](RELEASE_NOTES_0.2.1.md#verification-and-publication).
 
-Do not replace these pending facts with historical test counts or a
-workflow's configuration. Only observed results from the integrated source
-support completion.
+The coordinator reported `$52.5523772118 ActualCost` for the research
+resource group over `2026-09-30` through `2026-12-07`, worker deallocated,
+no compute restarted. This is a windowed observation, not a final invoice
+or a new query here.
 
-Zenodo publication is user-deferred. Valkyrie is excluded with no connection
-or job action; historical v0.1.1 replication job `11625` has unverified
-current state, execution and results. Those are the only completion
-exceptions; PyPI, signing and clinical work are outside scope. Future
+Historical test counts and workflow configuration do not replace observed
+terminal results from the integrated source.
+
+Zenodo publication is user-deferred. Historical Valkyrie v0.1.1 replication
+job `11625` completed; independent artifact intake and result verification
+remain outstanding and access is authorized. This is not a v2/v0.2.1 run.
+PyPI, signing and clinical work are outside scope.
 Valkyrie artifact intake must reconcile hashes, CPU/GPU settings, separate
 BHSD 109/Seg-CQ500 51 denominators and failures without promising exact
 hardware-independent matches.

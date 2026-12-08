@@ -13,12 +13,14 @@ proposals, keep an audit trail and export the result.
 > saves time, or that its output predicts outcome.
 
 Published baseline: [v0.2.0](https://github.com/abachu2005/AutoHijdra/releases/tag/v0.2.0).
-The working tree is a **0.2.1 closure candidate, not released**.
-Final integrated CI, real-data verification, public archive rebuild,
-packaging and site checks remain pending parent verification.
+The 0.2.1 patch adds technical and reproducibility corrections; source
+documentation alone does not establish that a release has been published.
+For publication and verification, check the versioned GitHub release and its
+`publication-attestation.json`, `verification-attestation.json` and
+`SHA256SUMS.txt`; see [release verification](docs/RELEASE_NOTES_0.2.1.md#verification-and-publication).
 [Technical handoff](docs/TECHNICAL_HANDOFF_0.2.1.md) maps version-specific
-claims to artifacts; [candidate release notes](docs/RELEASE_NOTES_0.2.1.md)
-describe the patch without claiming release.
+claims to artifacts; [patch release notes](docs/RELEASE_NOTES_0.2.1.md)
+describe the changes without substituting for publication evidence.
 [docs/RELEASE_NOTES_0.2.0.md](docs/RELEASE_NOTES_0.2.0.md) summarises the
 published baseline, [CHANGELOG.md](CHANGELOG.md) lists versioned changes, and
 [docs/LIMITATIONS.md](docs/LIMITATIONS.md) lists what the software is known
@@ -152,11 +154,11 @@ run on the same cohorts with the same case lists (the "v2 corrected rerun").
 That rerun is post-correction evidence on cohorts that were used to find the
 defects. It is not an untouched test and not clinical validation.
 
-The 0.2.1 candidate does not replace or rerun that frozen evidence.
+The 0.2.1 patch does not replace that frozen evidence.
 Its pixel-free historical reconstruction bridge and six recovered
 registration-only timing samples are separate reproducibility/development
 artifacts, not new inference, expert grading accuracy or reader-time savings.
-The candidate's deterministic exact-45-degree abstention fixes a source
+The patch's deterministic exact-45-degree abstention fixes a source
 decision; it does not retroactively change the v0.2.0 results.
 
 Release 0.2.0 (v2 corrected rerun):
@@ -210,8 +212,9 @@ How to read the tables:
   [docs/TECHNICAL_REPRODUCIBILITY.md](docs/TECHNICAL_REPRODUCIBILITY.md)
 - Machine-readable records: `research/reproducibility/` (0.1.1) and
   `research/reproducibility/v2/` (0.2.0)
-- Candidate closure bridge and historical timing:
-  `research/reproducibility/closure-v021/`; final public-archive checks pending.
+- Pixel-free reconstruction bridge and historical timing:
+  `research/reproducibility/closure-v021/`; release attestations identify
+  verified public archives and separately labeled real-data workflow checks.
 
 ## Documentation
 
@@ -222,8 +225,8 @@ How to read the tables:
 | [docs/MODEL_AND_ATLAS_SETUP.md](docs/MODEL_AND_ATLAS_SETUP.md) | Building the atlas; fetching the model; installing nnU-Net |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Error messages and what to do |
 | [docs/LIMITATIONS.md](docs/LIMITATIONS.md) | Known limitations, each with its measurement |
-| [docs/TECHNICAL_HANDOFF_0.2.1.md](docs/TECHNICAL_HANDOFF_0.2.1.md) | Candidate closure status, cohort-separated claim/artifact map, historical identities and pending verification |
-| [docs/RELEASE_NOTES_0.2.1.md](docs/RELEASE_NOTES_0.2.1.md) | Patch candidate changes; not a release or new clinical evidence |
+| [docs/TECHNICAL_HANDOFF_0.2.1.md](docs/TECHNICAL_HANDOFF_0.2.1.md) | Closure status, cohort-separated claim/artifact map, historical identities and verification |
+| [docs/RELEASE_NOTES_0.2.1.md](docs/RELEASE_NOTES_0.2.1.md) | Patch changes and publication verification; not new clinical evidence |
 | [docs/RELEASE_NOTES_0.2.0.md](docs/RELEASE_NOTES_0.2.0.md) | What release 0.2.0 fixed, its results beside those of 0.1.1, and behaviour changes |
 | [docs/PUBLIC_DATA_REPRODUCTION.md](docs/PUBLIC_DATA_REPRODUCTION.md) | The public-data evaluations, how to check them and how to repeat them |
 | [docs/VALIDATION_REPORT.md](docs/VALIDATION_REPORT.md) | Chronological record of what was tested, including failed experiments |
@@ -240,7 +243,8 @@ How to read the tables:
 ## How to cite
 
 There is no project DOI; Zenodo publication is user-deferred. Cite the
-published version actually used, not the unreleased patch candidate:
+published version actually used, verified against its release attestation.
+For the historical v0.2.0 evaluation:
 
 > Abhinav Bachu. AutoHijdra, version 0.2.0 (2026).
 > https://github.com/abachu2005/AutoHijdra/releases/tag/v0.2.0
@@ -252,8 +256,9 @@ the handoff links their cohort artifacts directly. Historical v0.1.1 use
 should cite [its release](https://github.com/abachu2005/AutoHijdra/releases/tag/v0.1.1),
 not v0.2.0.
 
-[CITATION.cff](CITATION.cff) has the same information in machine-readable
-form. If you use the third-party model, atlas or datasets, cite them as well;
+[CITATION.cff](CITATION.cff) carries machine-readable software citation
+metadata; select the version corresponding to the software actually used.
+If you use the third-party model, atlas or datasets, cite them as well;
 their references are in
 [docs/THIRD_PARTY_ASSETS.md](docs/THIRD_PARTY_ASSETS.md). The scoring method
 is from Hijdra A, Brouwers PJ, Vermeulen M, van Gijn J. Grading the amount of
@@ -282,11 +287,12 @@ conflict are in [docs/THIRD_PARTY_ASSETS.md](docs/THIRD_PARTY_ASSETS.md).
 
 ## Contributing and support
 
-The approved closure excludes Valkyrie: historical v0.1.1 replication job
-`11625` has unverified current state/results, with no cluster connections
-or actions in this closure. Together with user-deferred Zenodo, these are
-the only completion exceptions. PyPI, signing and clinical work are
-outside scope; other in-scope verification remains pending, not waived.
+Valkyrie historical v0.1.1 replication job `11625` completed. Independent
+artifact intake and verification remain separate from patch release
+verification: completion of that job is not a verified replication result
+and it is not a v2/v0.2.1 evaluation. Valkyrie access is authorized for that
+intake. Zenodo publication remains user-deferred; PyPI, signing and clinical
+work are outside the patch closeout scope.
 
 Bug reports and questions go to the
 [issue tracker](https://github.com/abachu2005/AutoHijdra/issues). Never attach

@@ -1,17 +1,19 @@
 # Limitations
 
-Status: research software. Published baseline: 0.2.0; 0.2.1 closure candidate
-is work in progress, not released. Not a medical device.
+Status: research software. Historical evaluation baseline: 0.2.0.
+Not a medical device. Release publication and verification are established
+by the versioned release's external attestations, not this source page.
 
 This page lists in one place what the published AutoHijdra 0.2.0 baseline is known to do badly, what
 it refuses, what has not been measured, and what its public-data evidence
 cannot show. Each item gives the measurement behind it and the file that
 records it. Where another page is shorter, this page is the reference.
 
-The frozen v2 measurements below remain unchanged. Candidate-specific
-differences are labelled explicitly; final patch verification is pending in
-[TECHNICAL_HANDOFF_0.2.1.md](TECHNICAL_HANDOFF_0.2.1.md). A source fix does
-not remeasure historical evidence.
+The frozen v2 measurements below remain unchanged. Patch-specific
+differences are labelled explicitly; see
+[release verification](RELEASE_NOTES_0.2.1.md#verification-and-publication)
+and [TECHNICAL_HANDOFF_0.2.1.md](TECHNICAL_HANDOFF_0.2.1.md).
+A source fix does not remeasure historical evidence.
 
 AutoHijdra has not been validated. Nothing here or elsewhere in the project
 establishes diagnostic accuracy, agreement with expert readers, time savings
@@ -482,7 +484,7 @@ this reason. The rule was not changed for 0.2.0, so that the released source
 is the source that produced the v2 corrected rerun. Checked by
 `tests/test_estimated_scoring.py`.
 
-Candidate v0.2.1 source now detects ties between dominant normalized
+The v0.2.1 source detects ties between dominant normalized
 direction cosines within `1e-12` and deterministically withholds estimates
 with an explicit tie reason. Tests cover exact ties represented with
 floating-point roundoff, different planes and reordered/flipped axes, plus
@@ -490,7 +492,7 @@ nearby non-tie angles. The six-environment patch matrix at `8132f271`
 passed on macOS, Windows and Linux with Python 3.11/3.12:
 [observed test run](https://github.com/abachu2005/AutoHijdra/actions/runs/47739829092).
 Final published-asset verification remains a separate gate.
-This removes the platform-dependent decision from the candidate source;
+This removes the platform-dependent decision from the patch source;
 it does not make the exactly tied grid estimable or change frozen v2 results.
 
 ## 6. Run time was measured on one machine, on CPU only
@@ -559,21 +561,23 @@ of conflicting or archived statements. The details and the evidence are in
 - Whether the public scans overlap the training data of either segmentation
   model.
 
-## 9. Closure candidate status and excluded replication
+## 9. Release verification and historical replication
 
-Final 0.2.1 integrated CI, real upstream model acquisition/real-data checks,
-public-source/evidence rebuild, platform packaging and site checks are
-pending parent verification; source files or configured workflows alone
+The versioned release's publication and verification attestations identify
+integrated CI, real upstream acquisition/real-data checks,
+public-source/evidence rebuild and platform packaging; deployed-site checks
+establish download availability. Source files or configured workflows alone
 do not establish successful runs. The pixel-free bridge rebuilds historical
 summaries/decisions but does not supply unpublished Río Swin inputs or
 independently reconstruct that historical inference.
 
-Zenodo publication is user-deferred. Valkyrie is excluded with no connection
-or job action in this closure. Historical Slurm job `11625` was submitted
-for v0.1.1 replication, not v2 or the patch; its present state, execution
-and results are unverified. The bounded future artifact intake described
+Zenodo publication is user-deferred. Historical Valkyrie Slurm job `11625`
+completed for v0.1.1 replication, not v2 or the patch. Independent
+artifact intake and result verification remain outstanding; access is
+authorized for that intake. The bounded artifact intake described
 in [TECHNICAL_HANDOFF_0.2.1.md](TECHNICAL_HANDOFF_0.2.1.md) requires
 source/configuration/model/data hashes, CPU/GPU differences, separate
 cohort denominators and failure accounting, with no exact-match promise.
-These two exceptions do not excuse any other in-scope closure deliverable.
+Neither the separate replication intake nor deferred Zenodo excuses any
+other in-scope closure deliverable.
 PyPI, signing and clinical work are outside scope.

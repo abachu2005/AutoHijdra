@@ -102,18 +102,21 @@ because none has been verified by this project; `models fetch` refuses it.
 Imported-mask processing does not need a segmentation model, but it still
 requires a usable anatomy atlas.
 
-The model's measured behaviour on public data under release 0.1.1 is in
+The model's measured behaviour on public data under releases 0.1.1 and 0.2.0 is in
 [PUBLIC_DATA_REPRODUCTION.md](PUBLIC_DATA_REPRODUCTION.md). Read that before
 relying on the output; overlap with reference masks was low on both public
 cohorts.
 
-*Run on 2026-12-04:* `models`, `models verify` and `doctor` as written;
+The historical 2026-12-04 setup audit ran `models`, `models verify` and `doctor`;
 `models fetch` against a small local stand-in for the upstream record (the
 licence refusal, a verified download, a rejected checksum, and an
 already-complete directory); and `run` with a stub program in place of
-`nnUNetv2_predict`. *Not run:* the real 349 MB download, the installation of
-nnU-Net and PyTorch, and inference with the real model. Steps 1 and 3 are
-written from the code and from the records of the 0.1.1 evaluation.
+`nnUNetv2_predict`. That audit did not run the real 349 MB download or
+install nnU-Net/PyTorch and perform real inference. The current
+[public-data workflow](PUBLIC_DATA_REPRODUCTION.md#current-executable-real-data-verification-route)
+separately exercises upstream acquisition, verification and inference.
+Its terminal reports and the versioned release's publication attestation,
+not the historical stand-in tests or these instructions, establish what ran.
 
 ### 1. Install nnU-Net v2
 

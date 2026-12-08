@@ -186,7 +186,11 @@ python -m research.tools.technical_demo public-rio \
 ```
 
 This command downloads the complete Río Hortega archive and needs a RAR
-reader; it was not run when this page was last checked on 2026-12-03.
+reader. It was not run in the historical 2026-12-03 audit. Current acquisition
+and reference-mask workflow verification are separate:
+[PUBLIC_DATA_REPRODUCTION.md](PUBLIC_DATA_REPRODUCTION.md#current-executable-real-data-verification-route).
+Follow terminal reports linked by the release's publication attestation;
+instructions alone do not establish successful execution.
 
 The one-case files are selected **after downloading the full upstream archive**.
 No one-case endpoint is assumed. The demo obtains current
@@ -215,6 +219,11 @@ clinical accuracy is invented. Attribution and license metadata link to the
 upstream source; pixels stay outside release evidence.
 
 ## Build after final verification and public evaluation
+The examples in this section describe the historical v0.1.1 archive
+contract. For the 0.2.1 release, the version-aware release workflow supplies
+the current release record and final-source verification; do not relabel
+historical v0.1.1 records as patch evidence.
+
 Build the public source archive only after all intended source files are final:
 
 ```sh
@@ -371,6 +380,17 @@ in which any other file contains one. The list itself is never published,
 so a checkout of the public repository checks nothing.
 
 ## Release availability and external attestation
+For 0.2.1, `publication-attestation.json` is the external publication identity
+and run-link source. It links final-source test/quickstart verification and
+the separate real-data CI run; the latter is checked for processing-source
+equivalence, not assumed to share the tag commit. Follow the linked terminal
+results, compare independently downloaded assets with `SHA256SUMS.txt`,
+and inspect `verification-attestation.json` and the real-data release record.
+Check deployed download links separately: repository metadata is not proof
+of a published release or deployed site. Missing or partial evidence cannot
+be promoted to successful closeout. See
+[release verification](RELEASE_NOTES_0.2.1.md#verification-and-publication).
+
 A source/evidence release can be published independently of native installers.
 After the matching archives have been uploaded, use
 `packaging/update_download_manifest.py --source-evidence` with the versioned

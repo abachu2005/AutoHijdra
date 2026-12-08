@@ -420,8 +420,33 @@ _CPYTHON_UCRT_DLLS = {
         "datetime-l1-1-0", "string-l1-1-0", "console-l1-1-0", "handle-l1-1-0",
         "libraryloader-l1-1-0", "localization-l1-2-0", "rtlsupport-l1-1-0",
         "processthreads-l1-1-1", "fibers-l1-1-1", "profile-l1-1-0", "interlocked-l1-1-0",
-        "fibers-l1-1-0", "synch-l1-1-0")],
+        "fibers-l1-1-0", "synch-l1-1-0", "heap-l1-1-0", "processenvironment-l1-1-0",
+        "debug-l1-1-0", "file-l1-2-0")],
 }
+
+
+def _windows_system_directory():
+    """Ask Windows for the process architecture's system directory, not PATH."""
+    function = ctypes.WinDLL("kernel32", use_last_error=True).GetSystemDirectoryW
+    function.argtypes = [ctypes.c_wchar_p, ctypes.c_uint]
+    function.restype = ctypes.c_uint
+    buffer = ctypes.create_unicode_buffer(32768)
+    length = function(buffer, len(buffer))
+    if not length or length >= len(buffer):
+        raise ValueError("Windows system directory unavailable")
+    return Path(buffer.value).resolve()
+
+
+def _windows_runtime_origin(path):
+    """Classify resolved exact parents; never trust a Windows-looking suffix."""
+    base = Path(sys.base_prefix).resolve()
+    if path.parent == base:
+        return "cpython-root"
+    if path.parent == base / "DLLs":
+        return "cpython-dlls"
+    if path.parent == _windows_system_directory():
+        return "windows-system"
+    return "cpython-other" if path.is_relative_to(base) else "untrusted"
 
 
 def _native_system_attribution(source, destination, upstream):
@@ -484,12 +509,25 @@ def _native_system_attribution(source, destination, upstream):
         microsoft_runtime = re.fullmatch(r"(?:vcruntime|msvcp)\d+(?:_\d+)?\.dll", basename)
         ucrt = basename in _CPYTHON_UCRT_DLLS
         if microsoft_runtime or ucrt:
-            # Tools/msi/ucrt/ucrt.wixproj installs Microsoft's CRTRedist\ucrt
-            # files directly into InstallDirectory, not an arbitrary subfolder.
-            # In particular, site-packages is inside base_prefix but is NOT
-            # evidence of CPython's Microsoft redistribution.
-            if path.parent != Path(sys.base_prefix).resolve():
-                raise ValueError("Microsoft runtime is not part of the CPython installation")
+            origin = _windows_runtime_origin(path)
+            if ucrt and origin == "windows-system":
+                # PyInstaller 6.22.3 explicitly includes API-set/UCRT DLLs even
+                # from system directories. These are not CPython's redist copy.
+                return "microsoft-windows-runtime", platform.win32_ver()[1], "", [
+                    "https://learn.microsoft.com/en-us/cpp/windows/universal-crt-deployment",
+                    "https://www.microsoft.com/en-us/useterms",
+                ], [
+                    "Microsoft Windows system UCRT/API-set component: selected source "
+                    "resolved directly inside GetSystemDirectoryW's directory. "
+                    "Windows version reported by the build host, not a CPython version. "
+                    "Windows operating-system terms apply; this attribution is not "
+                    "a grant of redistribution rights or an LGPL replacement exemption. "
+                    "Not attributed to CPython's app-local Microsoft redistributables."]
+            # Exact CPython runtime directories only, never arbitrary descendants
+            # such as Lib/site-packages or an untrusted PATH copy.
+            if origin not in {"cpython-root", "cpython-dlls"}:
+                raise ValueError("Microsoft runtime is not part of the CPython installation "
+                                 f"(normalized source class: {origin})")
             url = f"https://raw.githubusercontent.com/python/cpython/v{platform.python_version()}/PC/crtlicense.txt"
             return "microsoft-cpython-runtime", platform.python_version(), upstream.text(url), [
                 url, *([f"https://raw.githubusercontent.com/python/cpython/"
@@ -912,9 +950,16 @@ def collect_analysis_licenses(analysis, output: Path):
                 item["components"] = [name]
             except (OSError, ValueError, AttributeError, subprocess.SubprocessError, KeyError) as exc:
                 # Keep published diagnostics free of private machine paths.
+                diagnostic = ""
+                if sys.platform == "win32":
+                    try:
+                        origin = _windows_runtime_origin(Path(item["_source"]).resolve())
+                    except (OSError, ValueError, AttributeError):
+                        origin = "system-directory-unavailable"
+                    diagnostic = f"; normalized source class: {origin}"
                 gaps.append(f"{item['file']}: native attribution unresolved "
                             f"({type(exc).__name__}); require package copyright or "
-                            "a source-path-proven OS-component exception")
+                            f"a source-path-proven OS-component exception{diagnostic}")
         item.pop("_source")
 
     # Destination collisions are errors, not silent last-file-wins copies.

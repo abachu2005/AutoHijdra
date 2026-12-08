@@ -234,10 +234,11 @@ autohijdra run scan.nii.gz --case-id study-002 --output cases
 ```
 
 [MODEL_AND_ATLAS_SETUP.md](MODEL_AND_ATLAS_SETUP.md) explains each step,
-including running on a machine without a GPU. *Not run for this page:*
-installing nnU-Net, the 349 MB download, and inference with the real model.
-The commands were run against a small local stand-in for the download and a
-stub in place of nnU-Net.
+including running on a machine without a GPU. The historical setup audit
+used a small local stand-in for the download and a stub in place of nnU-Net.
+The separate [real-data workflow](PUBLIC_DATA_REPRODUCTION.md#current-executable-real-data-verification-route)
+checks permitted upstream acquisition and real inference; its terminal
+reports and the release publication attestation establish observed results.
 
 ## 5. Where to go next
 

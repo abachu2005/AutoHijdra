@@ -3,31 +3,35 @@
 Notable changes by release. AutoHijdra is research software and not a medical
 device; no entry here is a claim of clinical accuracy.
 
-## Unreleased
+## 0.2.1
 
-### 0.2.1 closure candidate — work in progress
-
-Not released. Final source identity, integrated CI, real-data verification,
-public archive rebuild, packaging and site publication checks are pending
-parent integration. See [docs/RELEASE_NOTES_0.2.1.md](docs/RELEASE_NOTES_0.2.1.md)
+Patch changes below describe source behavior, not observed publication.
+The versioned release's `publication-attestation.json`,
+`verification-attestation.json` and `SHA256SUMS.txt` establish release identity,
+CI results and asset digests. See
+[release verification](docs/RELEASE_NOTES_0.2.1.md#verification-and-publication)
 and the engineering [technical handoff](docs/TECHNICAL_HANDOFF_0.2.1.md).
 
-- Candidate estimator detects dominant-direction ties within `1e-12` and
+- Estimator detects dominant-direction ties within `1e-12` and
   deterministically withholds estimates at exact 45 degrees. The v0.2.0
   issue below remains a historical record, not a current patch bug claim.
 - Separate pixel-free closure bridge retains historical source/configuration
-  hashes and rebuild inputs; final public-archive checks remain pending.
+  hashes and rebuild inputs; release attestations identify verified archives.
   Frozen `research/reproducibility/v2/` evidence and v0.1.1 figures are
-  unchanged; no new public-cohort inference result is implied.
+  unchanged; separately labeled real-data workflow results do not replace them.
 - Six verified historical registration-development timing samples (eight
   cases each, three cohorts × new/old modes) are recorded separately from
   whole-pipeline run times; no reader-time savings claim.
-- Setup guidance is being aligned with explicit nnU-Net
-  `--disable_tta -npp 1 -nps 1` arguments; actual real-data CI results are
-  pending, not inferred from workflow configuration.
-- Zenodo is user-deferred; Valkyrie is excluded with historical v0.1.1 job
-  `11625` unverified and no connections. Those are the only completion
-  exceptions; PyPI, signing and clinical work are outside scope.
+- Setup guidance uses explicit nnU-Net `--disable_tta -npp 1 -nps 1`
+  arguments. The public-source real-data route acquires permitted assets
+  and records separate cohort accounting, correction/review/export checks
+  and processing-source equivalence for the release gate.
+- Component-level installer attribution inventories and source/replacement
+  notices replace basename-only coverage. Build records, not this entry,
+  establish platform packaging and deployed-download verification.
+- Zenodo is user-deferred. Historical Valkyrie v0.1.1 job `11625` completed;
+  authorized independent artifact intake remains outstanding, separate from
+  v2/v0.2.1 evidence. PyPI, signing and clinical work are outside scope.
 
 ## 0.2.0 — 2026-12-05
 
@@ -230,14 +234,16 @@ head CT. The full description is in `docs/METHODS.md`.
   registered third-party files from their pinned sources and verifies them;
   `autohijdra atlas build --accept-noncommercial-license` downloads the
   template files and builds the atlas. Neither runs without the flag, and
-  neither asset is bundled. The real model download has not been run by this
-  project through the new command.
-- Optional `nnunet` extra (`pip install 'autohijdra[nnunet]'`) declaring
+  neither asset is bundled. At the time these 0.2.0 notes were written, the
+  real model download had not been run through the new command; current
+  acquisition verification belongs to the separate real-data release record.
+- Optional `nnunet` extra (`pip install '.[nnunet]'` from source) declaring
   nnunetv2 and torch.
 - `LICENSE` is the complete Apache-2.0 text; new `NOTICE` and
   `THIRD_PARTY_NOTICES.md`. The installer build collects third-party licence
   texts, including the LGPL and GPL texts for Qt and PySide6, into a
-  `licenses` folder. No installer has been built with it yet.
+  `licenses` folder. Published 0.2.0 installer build results are recorded in
+  that release's attestations; 0.2.1 strengthens component-level coverage.
 - The frozen application passes command-line arguments to the command-line
   interface, so installer users can run `demo`, `atlas` and `models`
   commands.
@@ -311,7 +317,7 @@ head CT. The full description is in `docs/METHODS.md`.
   rounding; Windows withholds, Linux and macOS estimate. No grade differs.
   Left unchanged so that the released source is the source of the v2
   corrected rerun ([docs/LIMITATIONS.md](docs/LIMITATIONS.md), section 5.3).
-  The unreleased 0.2.1 candidate changes this to deterministic abstention;
+  The 0.2.1 patch changes this to deterministic abstention;
   it does not change the historical source or evidence.
 
 ### Release process
