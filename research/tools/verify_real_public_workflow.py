@@ -399,7 +399,7 @@ def review_real_mask(image: Path, mask: Path, output: Path, *, labels=(3, 4),
     else:
         session, evidence = run_imported_mask_case(
             image, mask, case_id="reference-demo", blood_labels=labels,
-            ventricle_labels=(3,), atlas_directory=atlas,
+            ventricle_labels=(3,) if 3 in labels else (), atlas_directory=atlas,
             artifact_directory=output / "import-artifacts", header_policy=header_policy)
     original_hashes = {"ct": sha(image), "reference": sha(mask)}
     store = CaseStore(output / "cases")
@@ -546,6 +546,7 @@ def review_cohort_case(cohort: str, run: Path, root: Path) -> dict:
     item = cases[0]
     return review_real_mask(Path(item["image"]), Path(item["reference"]),
                             root / "reviews" / cohort,
+                            labels=(1,) if cohort == "seg-cq500" else (3, 4),
                             header_policy=item.get("header_policy", "auto"),
                             atlas=root / "atlas")
 

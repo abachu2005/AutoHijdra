@@ -38,7 +38,8 @@ def test_each_inference_cohort_exercises_fixed_real_review(tmp_path, monkeypatch
     assert real.review_cohort_case(cohort, run, tmp_path) == {"status": "passed"}
     assert calls == [((Path("first.nii.gz"), Path("first-mask.nii.gz"),
                        tmp_path / "reviews" / cohort),
-                      {"header_policy": "sform", "atlas": tmp_path / "atlas"})]
+                      {"labels": (1,) if cohort == "seg-cq500" else (3, 4),
+                       "header_policy": "sform", "atlas": tmp_path / "atlas"})]
 
 
 def test_published_cpu_launcher_settings(tmp_path):
