@@ -713,7 +713,7 @@ def test_windows_sdk_ucrt_exact_source_and_license(tmp_path, monkeypatch, layout
     assert result[2] == installed.read_bytes().decode("utf-8") and not requested
     installed.write_text(terms, encoding="utf-16")
     assert collector._native_system_attribution(
-        str(source), source.name, collector.UpstreamNotices())[2] == terms
+        str(source), source.name, collector.UpstreamNotices())[2] == installed.read_bytes().decode("utf-16")
     installed.write_text("unrelated license", encoding="utf-8")
     with pytest.raises(ValueError, match="license unavailable or invalid"):
         collector._native_system_attribution(
