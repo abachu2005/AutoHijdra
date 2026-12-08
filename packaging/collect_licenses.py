@@ -424,6 +424,135 @@ _CPYTHON_UCRT_DLLS = {
         "debug-l1-1-0", "file-l1-2-0")],
 }
 
+# Microsoft's own published Windows 10 SDK terms, pinned to an immutable
+# upstream revision. These are SDK terms, not CPython's binary-build notice.
+_WINDOWS_SDK_LICENSE_URL = (
+    "https://raw.githubusercontent.com/microsoft/win32metadata/"
+    "d31cac6680cadbaf39045301128048baccec92d2/licenses/sdk_license.txt"
+)
+
+
+def _windows_sdk_roots():
+    """Installed SDK roots from both registry views; never environment/PATH."""
+    try:
+        import winreg
+    except ImportError:
+        return []
+
+    roots = set()
+    for view in (winreg.KEY_WOW64_32KEY, winreg.KEY_WOW64_64KEY):
+        for key, value in (
+            (r"SOFTWARE\Microsoft\Windows Kits\Installed Roots", "KitsRoot10"),
+            (r"SOFTWARE\Microsoft\Microsoft SDKs\Windows\v10.0", "InstallationFolder"),
+        ):
+            try:
+                with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key, 0,
+                                    winreg.KEY_READ | view) as handle:
+                    root, kind = winreg.QueryValueEx(handle, value)
+                if kind == winreg.REG_SZ and isinstance(root, str) and root:
+                    path = Path(root)
+                    if path.is_absolute():
+                        roots.add(path.resolve())
+            except OSError:
+                continue
+    return sorted(roots, key=str)
+
+
+def _windows_sdk_redist(path):
+    """Match only an exact registered SDK UCRT DLL directory.
+
+    The original SDK has Redist/ucrt/DLLs/<arch>; newer SDKs use
+    Redist/<SDK-version>/ucrt/DLLs/<arch>. Never label arbitrary SDK
+    descendants (bin, tests, nested vendor directories) redistributable.
+    Resolve the directory as well as the file to reject junction escapes.
+    """
+    for root in _windows_sdk_roots():
+        if not path.is_relative_to(root):
+            continue
+        parts = path.relative_to(root).parts[:-1]
+        lowered = tuple(part.lower() for part in parts)
+        version = None
+        if len(parts) == 4 and lowered[:3] == ("redist", "ucrt", "dlls"):
+            version = "unversioned"
+        elif (len(parts) == 5 and lowered[0] == "redist"
+              and re.fullmatch(r"10\.\d+\.\d+\.\d+", parts[1])
+              and lowered[2:4] == ("ucrt", "dlls")):
+            version = parts[1]
+        if (version and lowered[-1] in {"x86", "x64", "arm", "arm64"}
+                and (root.joinpath(*parts)).resolve() == path.parent):
+            return root, version, lowered[-1]
+    return None
+
+
+def _windows_file_version(path):
+    """Read the selected PE's version resource, not the host Windows version."""
+    from ctypes import wintypes
+
+    library = ctypes.WinDLL("version", use_last_error=True)
+    size_function = library.GetFileVersionInfoSizeW
+    size_function.argtypes = [wintypes.LPCWSTR, ctypes.POINTER(wintypes.DWORD)]
+    size_function.restype = wintypes.DWORD
+    read_function = library.GetFileVersionInfoW
+    read_function.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+                             wintypes.LPVOID]
+    read_function.restype = wintypes.BOOL
+    query_function = library.VerQueryValueW
+    query_function.argtypes = [wintypes.LPCVOID, wintypes.LPCWSTR,
+                              ctypes.POINTER(ctypes.c_void_p),
+                              ctypes.POINTER(wintypes.UINT)]
+    query_function.restype = wintypes.BOOL
+    ignored = wintypes.DWORD()
+    size = size_function(str(path), ctypes.byref(ignored))
+    if not size or size > 1024**2:
+        raise ValueError("selected SDK DLL version resource unavailable")
+    buffer = ctypes.create_string_buffer(size)
+    pointer, length = ctypes.c_void_p(), wintypes.UINT()
+    if (not read_function(str(path), 0, size, buffer)
+            or not query_function(buffer, "\\", ctypes.byref(pointer), ctypes.byref(length))
+            or length.value < 13 * ctypes.sizeof(wintypes.DWORD) or not pointer.value):
+        raise ValueError("selected SDK DLL version resource invalid")
+    fields = ctypes.cast(pointer, ctypes.POINTER(wintypes.DWORD))
+    if fields[0] != 0xFEEF04BD:
+        raise ValueError("selected SDK DLL version signature invalid")
+    return ".".join(str(number) for number in (
+        fields[2] >> 16, fields[2] & 0xFFFF, fields[3] >> 16, fields[3] & 0xFFFF))
+
+
+def _windows_sdk_attribution(path, sdk, upstream):
+    root, sdk_version, architecture = sdk
+    dll_version = _windows_file_version(path)
+    # Prefer the selected SDK's installed plain-text terms. Do not substitute
+    # an RTF file into the UTF-8 attribution inventory.
+    candidates = [root / "License Agreement" / name
+                  for name in ("License.txt", "license.txt")]
+    candidates += [root / name for name in ("License.txt", "license.txt")]
+    text = None
+    for candidate in candidates:
+        if candidate.is_file():
+            raw = candidate.read_bytes()
+            text = raw.decode("utf-16" if raw.startswith((b"\xff\xfe", b"\xfe\xff"))
+                              else "utf-8-sig")
+            break
+    sources = ["https://learn.microsoft.com/en-us/cpp/windows/universal-crt-deployment"]
+    if text is None:
+        text = upstream.text(_WINDOWS_SDK_LICENSE_URL)
+        sources.append(_WINDOWS_SDK_LICENSE_URL)
+    if not text.strip() or "Distributable Code" not in text or "REDIST.TXT" not in text:
+        raise ValueError("Windows SDK redistribution license unavailable or invalid")
+    # Directory SDK version and DLL file version are different facts. In
+    # particular the legacy, unversioned Redist directory must not inherit the
+    # newest installed Include directory's SDK version.
+    return "microsoft-windows-sdk-ucrt", dll_version, text, sources, [
+        (f"Microsoft Windows SDK 10 UCRT redistributable; registered SDK root, "
+        f"exact Redist UCRT DLL directory; SDK directory version: {sdk_version}; "
+        f"architecture: {architecture}; selected DLL file version: {dll_version}. "
+        "Full SDK Distributable Code conditions are preserved. This is bundled "
+        "redistributable code, not a Windows OS-component exception."),
+        ("License text from the selected installed SDK." if len(sources) == 1 else
+         "License text from Microsoft's immutable official Windows 10 SDK terms "
+         "publication; not a claim that the license publication revision is the DLL version."),
+    ]
+
 
 def _windows_system_directory():
     """Ask Windows for the process architecture's system directory, not PATH."""
@@ -444,9 +573,32 @@ def _windows_runtime_origin(path):
         return "cpython-root"
     if path.parent == base / "DLLs":
         return "cpython-dlls"
+    sdk = _windows_sdk_redist(path)
+    if sdk:
+        return f"windows-sdk-ucrt-redist/{sdk[1]}/{sdk[2]}"
     if path.parent == _windows_system_directory():
         return "windows-system"
     return "cpython-other" if path.is_relative_to(base) else "untrusted"
+
+
+def _windows_source_diagnostic(path):
+    """Expose only positive public installation prefixes, never user paths."""
+    from pathlib import PureWindowsPath
+
+    windows = PureWindowsPath(str(path))
+    for prefix in (r"C:\Program Files (x86)\Windows Kits\10",
+                   r"C:\Program Files\Windows Kits\10"):
+        root = PureWindowsPath(prefix)
+        if windows.is_relative_to(root):
+            relative = windows.relative_to(root)
+            # Positive allowlist of SDK layout characters; no arbitrary path
+            # tails from user-owned directories or control characters in CI.
+            if all(re.fullmatch(r"[A-Za-z0-9_. -]+", part) for part in relative.parts):
+                return f"; selected public source: {root / relative}"
+    sdk = _windows_sdk_redist(path)
+    if sdk:
+        return "; selected source: <registered-Windows-SDK>/" + path.relative_to(sdk[0]).as_posix()
+    return ""
 
 
 def _native_system_attribution(source, destination, upstream):
@@ -509,6 +661,10 @@ def _native_system_attribution(source, destination, upstream):
         microsoft_runtime = re.fullmatch(r"(?:vcruntime|msvcp)\d+(?:_\d+)?\.dll", basename)
         ucrt = basename in _CPYTHON_UCRT_DLLS
         if microsoft_runtime or ucrt:
+            if ucrt:
+                sdk = _windows_sdk_redist(path)
+                if sdk:
+                    return _windows_sdk_attribution(path, sdk, upstream)
             origin = _windows_runtime_origin(path)
             if ucrt and origin == "windows-system":
                 # PyInstaller 6.22.3 explicitly includes API-set/UCRT DLLs even
@@ -943,7 +1099,10 @@ def collect_analysis_licenses(analysis, output: Path):
                              exceptions=exceptions)
                 entry["files"].append(item["file"])
                 if text:
-                    entry["license_files"].append(add_text(name, "COPYRIGHT.txt", text))
+                    notice_url = (_WINDOWS_SDK_LICENSE_URL
+                                  if _WINDOWS_SDK_LICENSE_URL in sources else None)
+                    entry["license_files"].append(
+                        add_text(name, "COPYRIGHT.txt", text, notice_url))
                 elif exceptions:
                     entry["license_files"].append(add_text(
                         name, "OS-COMPONENT-EXCEPTION.txt", "\n".join(exceptions + sources) + "\n"))
@@ -957,6 +1116,7 @@ def collect_analysis_licenses(analysis, output: Path):
                     except (OSError, ValueError, AttributeError):
                         origin = "system-directory-unavailable"
                     diagnostic = f"; normalized source class: {origin}"
+                    diagnostic += _windows_source_diagnostic(Path(item["_source"]).resolve())
                 gaps.append(f"{item['file']}: native attribution unresolved "
                             f"({type(exc).__name__}); require package copyright or "
                             f"a source-path-proven OS-component exception{diagnostic}")

@@ -645,6 +645,199 @@ def test_windows_runtime_classifies_actual_setup_python_and_system_paths(monkeyp
     assert collector._windows_runtime_origin(ResolvedWindowsPath(source)) == expected
 
 
+def test_windows_sdk_roots_use_both_registry_views_not_path(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    collector = load_module("distribution_sdk_registry", "packaging/collect_licenses.py")
+    root = tmp_path / "registered-sdk"
+    calls = []
+
+    class Key:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+    def open_key(hive, name, reserved, access):
+        calls.append((hive, name, access))
+        if "Installed Roots" not in name:
+            raise FileNotFoundError()
+        return Key()
+
+    registry = SimpleNamespace(
+        HKEY_LOCAL_MACHINE=1, KEY_READ=2, KEY_WOW64_32KEY=4, KEY_WOW64_64KEY=8,
+        REG_SZ=1, OpenKey=open_key,
+        QueryValueEx=lambda key, value: (str(root), 1))
+    monkeypatch.setitem(sys.modules, "winreg", registry)
+    monkeypatch.setenv("WindowsSdkDir", str(tmp_path / "fake"))
+    assert collector._windows_sdk_roots() == [root.resolve()]
+    assert len(calls) == 4 and {call[2] for call in calls} == {6, 10}
+
+
+@pytest.mark.parametrize("layout,version", [
+    ("Redist/ucrt/DLLs/x64", "unversioned"),
+    ("Redist/10.0.26100.0/ucrt/DLLs/x64", "10.0.26100.0"),
+    ("redist/10.0.22621.0/UCRT/dlls/arm64", "10.0.22621.0"),
+])
+def test_windows_sdk_ucrt_exact_source_and_license(tmp_path, monkeypatch, layout, version):
+    collector = load_module("distribution_sdk_redist", "packaging/collect_licenses.py")
+    root = tmp_path / "Windows Kits/10"
+    source = root / layout / "ucrtbase.dll"
+    source.parent.mkdir(parents=True)
+    source.write_bytes(b"selected PE")
+    monkeypatch.setattr(collector.sys, "platform", "win32")
+    monkeypatch.setattr(collector, "_windows_sdk_roots", lambda: [root.resolve()])
+    monkeypatch.setattr(collector, "_windows_file_version", lambda path: "10.0.26100.4946")
+    requested = []
+    terms = "Microsoft Windows SDK\nDistributable Code\nREDIST.TXT\nFull terms"
+    monkeypatch.setattr(collector.UpstreamNotices, "text",
+                        lambda self, url: requested.append(url) or terms)
+    assert collector._windows_sdk_redist(source.resolve())[1] == version
+    name, dll_version, text, sources, notes = collector._native_system_attribution(
+        str(source), source.name, collector.UpstreamNotices())
+    assert (name, dll_version, text) == (
+        "microsoft-windows-sdk-ucrt", "10.0.26100.4946", terms)
+    assert requested == [collector._WINDOWS_SDK_LICENSE_URL]
+    assert sources[-1] == collector._WINDOWS_SDK_LICENSE_URL
+    assert f"SDK directory version: {version}" in notes[0]
+    assert "not a Windows OS-component exception" in notes[0]
+    assert not any("cpython" in url for url in sources)
+    installed = root / "License Agreement/License.txt"
+    installed.parent.mkdir()
+    installed.write_text(terms + "\nSelected installed terms", encoding="utf-8")
+    requested.clear()
+    result = collector._native_system_attribution(
+        str(source), source.name, collector.UpstreamNotices())
+    assert result[2] == installed.read_text() and not requested
+    installed.write_text(terms, encoding="utf-16")
+    assert collector._native_system_attribution(
+        str(source), source.name, collector.UpstreamNotices())[2] == terms
+    installed.write_text("unrelated license", encoding="utf-8")
+    with pytest.raises(ValueError, match="license unavailable or invalid"):
+        collector._native_system_attribution(
+            str(source), source.name, collector.UpstreamNotices())
+
+
+@pytest.mark.parametrize("layout", [
+    "bin/10.0.26100.0/x64", "Redist/10.0.26100.0/ucrt/DLLs/x64/vendor",
+    "Redist/bogus/ucrt/DLLs/x64", "Redist/ucrt/DLLs/unknown",
+    "vendor/Redist/ucrt/DLLs/x64",
+])
+def test_windows_sdk_rejects_non_redist_descendants(tmp_path, monkeypatch, layout):
+    collector = load_module("distribution_sdk_reject", "packaging/collect_licenses.py")
+    root = tmp_path / "sdk"
+    monkeypatch.setattr(collector, "_windows_sdk_roots", lambda: [root])
+    assert collector._windows_sdk_redist(root / layout / "ucrtbase.dll") is None
+    assert collector._windows_sdk_redist(
+        tmp_path / "fake/sdk/Redist/ucrt/DLLs/x64/ucrtbase.dll") is None
+
+
+def test_windows_sdk_symlink_escape_is_rejected(tmp_path, monkeypatch):
+    collector = load_module("distribution_sdk_escape", "packaging/collect_licenses.py")
+    root = tmp_path / "sdk"
+    target = tmp_path / "private/ucrtbase.dll"
+    target.parent.mkdir()
+    target.write_bytes(b"foreign")
+    source = root / "Redist/ucrt/DLLs/x64/ucrtbase.dll"
+    source.parent.mkdir(parents=True)
+    source.symlink_to(target)
+    monkeypatch.setattr(collector, "_windows_sdk_roots", lambda: [root])
+    assert collector._windows_sdk_redist(source.resolve()) is None
+
+
+@pytest.mark.parametrize("failure", ["none", "size", "read", "query", "signature"])
+def test_windows_sdk_version_reads_selected_pe_resource(tmp_path, monkeypatch, failure):
+    import ctypes
+    from ctypes import wintypes
+    from types import SimpleNamespace
+    collector = load_module("distribution_sdk_pe_version", "packaging/collect_licenses.py")
+    selected = tmp_path / "sdk/ucrtbase.dll"
+    fields = (wintypes.DWORD * 13)()
+    fields[0] = 0 if failure == "signature" else 0xFEEF04BD
+    fields[2], fields[3] = (10 << 16), (26100 << 16) | 4946
+    calls = []
+
+    def size(path, ignored):
+        calls.append(path)
+        return 0 if failure == "size" else ctypes.sizeof(fields)
+
+    def read(path, ignored, length, buffer):
+        calls.append(path)
+        return failure != "read"
+
+    def query(buffer, subblock, pointer, length):
+        assert subblock == "\\"
+        ctypes.cast(pointer, ctypes.POINTER(ctypes.c_void_p))[0] = ctypes.addressof(fields)
+        ctypes.cast(length, ctypes.POINTER(wintypes.UINT))[0] = ctypes.sizeof(fields)
+        return failure != "query"
+
+    monkeypatch.setattr(collector.ctypes, "WinDLL", lambda name, **kwargs: SimpleNamespace(
+        GetFileVersionInfoSizeW=size, GetFileVersionInfoW=read, VerQueryValueW=query),
+        raising=False)
+    if failure == "none":
+        assert collector._windows_file_version(selected) == "10.0.26100.4946"
+    else:
+        with pytest.raises(ValueError, match="version"):
+            collector._windows_file_version(selected)
+    assert calls and set(calls) == {str(selected)}
+
+
+def test_windows_sdk_inventory_all_actual_crt_names_and_fail_closed(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    collector = load_module("distribution_sdk_inventory", "packaging/collect_licenses.py")
+    monkeypatch.setattr(collector.metadata, "distributions", lambda: [])
+    monkeypatch.setattr(collector.metadata, "packages_distributions", lambda: {})
+    monkeypatch.setattr(collector.sys, "platform", "win32")
+    monkeypatch.setattr(collector.sys, "builtin_module_names", ())
+    root = tmp_path / "SDK"
+    monkeypatch.setattr(collector, "_windows_sdk_roots", lambda: [root])
+    monkeypatch.setattr(collector, "_windows_file_version", lambda path: "10.0.26100.4946")
+    parent = root / "Redist/10.0.26100.0/ucrt/DLLs/x64"
+    terms = "Microsoft Windows SDK\nDistributable Code\nREDIST.TXT\nFull exact terms"
+    monkeypatch.setattr(collector.UpstreamNotices, "text",
+                        lambda self, url: terms if url == collector._WINDOWS_SDK_LICENSE_URL
+                        else "Exact interpreter notice")
+    analysis = SimpleNamespace(pure=[], datas=[], scripts=[], binaries=[
+        (name, str(parent / name), "BINARY")
+        for name in sorted(collector._CPYTHON_UCRT_DLLS)])
+    collector.collect_analysis_licenses(analysis, tmp_path / "output")
+    raw = (tmp_path / "output/BUNDLED_COMPONENTS.json").read_text()
+    inventory = json.loads(raw)
+    assert all(item["components"] == ["native-microsoft-windows-sdk-ucrt"]
+               for item in inventory["native_libraries"])
+    component = next(item for item in inventory["components"]
+                     if item["name"] == "native-microsoft-windows-sdk-ucrt")
+    assert component["version"] == "10.0.26100.4946"
+    assert component["license_files"] == ["native-microsoft-windows-sdk-ucrt/COPYRIGHT.txt"]
+    assert (tmp_path / "output" / component["license_files"][0]).read_text() == terms
+    license_entry = next(item for item in inventory["license_files"]
+                         if item["file"] == component["license_files"][0])
+    assert license_entry["source_url"] == collector._WINDOWS_SDK_LICENSE_URL
+    assert license_entry["provenance"] == "versioned upstream"
+    assert not inventory["required_missing"] and str(tmp_path) not in raw
+    monkeypatch.setattr(collector.UpstreamNotices, "text", lambda self, url: (
+        (_ for _ in ()).throw(ValueError("unavailable")) if url == collector._WINDOWS_SDK_LICENSE_URL
+        else "Exact interpreter notice"))
+    with pytest.raises(ValueError, match="windows-sdk-ucrt-redist/10.0.26100.0/x64"):
+        collector.collect_analysis_licenses(analysis, tmp_path / "failed")
+    raw = (tmp_path / "failed/BUNDLED_COMPONENTS.json").read_text()
+    assert str(tmp_path) not in raw
+    assert "<registered-Windows-SDK>/Redist/10.0.26100.0/ucrt/DLLs/x64/" in raw
+    assert not json.loads(raw)["native_libraries"][0]["components"]
+
+
+def test_windows_source_diagnostics_positive_public_prefix_only(monkeypatch):
+    from pathlib import PureWindowsPath
+    collector = load_module("distribution_public_sdk_diagnostic", "packaging/collect_licenses.py")
+    monkeypatch.setattr(collector, "_windows_sdk_roots", lambda: [])
+    public = PureWindowsPath(r"C:\Program Files (x86)\Windows Kits\10\Redist\ucrt\DLLs\x64\ucrtbase.dll")
+    assert str(public) in collector._windows_source_diagnostic(public)
+    for private in (r"C:\Users\private\Windows Kits\10\ucrtbase.dll",
+                    r"D:\vendor\Windows Kits\10\ucrtbase.dll",
+                    r"C:\Program Files (x86)\Windows Kits\100\ucrtbase.dll"):
+        assert collector._windows_source_diagnostic(PureWindowsPath(private)) == ""
+
+
 def test_windows_system_inventory_has_os_notice_and_safe_failure_diagnostic(tmp_path, monkeypatch):
     from types import SimpleNamespace
     collector = load_module("distribution_windows_system_inventory", "packaging/collect_licenses.py")
