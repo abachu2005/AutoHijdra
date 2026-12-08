@@ -41,7 +41,7 @@
   "docs/USER_GUIDE.md": "166c6095f279325a137075354620f6549f28aedde5cae767e5760e7351cad136",
   "docs/VALIDATION_REPORT.md": "4b576aab5c7c746eb85e6814e67be41d876f105213e6852be94712344e46c0e0",
   "packaging/README.md": "b2bbfbd0c7bf6b68d999996d00f05fe499bbec3157323e5820195c8f771d3960",
-  "packaging/autohijdra.spec": "98937840342ca9442840fdb29dc6fb9976f7e297819ea9a3191f107a5e61682a",
+  "packaging/autohijdra.spec": "a056bbcc2d4135240334516792d008a158936bef0fa12daa1ac6ad56ce33c0e8",
   "packaging/autohijdra_app.py": "8b0c9ef5595b7aeb72e115aa8320bca75442b1360ff6bd5dc1b3fbb6d4fcccdd",
   "packaging/build_reproducibility_manifest.py": "1ac8906621757b10fdb5d53f585b3b8b52deaf3bda2984dcf59a8faf26022fa4",
   "packaging/check_golden_verification.py": "ee429f4527962877c4a1ee7fb3d0d8024aa486a1d41d04dc7a87ee4434ee9fda",

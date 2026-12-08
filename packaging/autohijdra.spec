@@ -75,6 +75,10 @@ a = Analysis(
 )
 # Hooks may select packages and native libraries not in the declared dependency
 # graph. Attribute the actual TOCs after Analysis, including runtime hooks.
+if sys.platform == "win32":
+    for destination, source, kind in a.binaries:
+        if os.path.basename(source).lower() == "ucrtbase.dll":
+            print("Selected Windows UCRT provenance:", source, flush=True)
 a.datas += collect_analysis_licenses(a, Path(CONF["workpath"]) / "attribution")
 pyz = PYZ(a.pure)
 exe = EXE(
