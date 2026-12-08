@@ -173,8 +173,8 @@
       "sha256": "b2bbfbd0c7bf6b68d999996d00f05fe499bbec3157323e5820195c8f771d3960"
     },
     "packaging/autohijdra.spec": {
-      "bytes": 3635,
-      "sha256": "a056bbcc2d4135240334516792d008a158936bef0fa12daa1ac6ad56ce33c0e8"
+      "bytes": 4469,
+      "sha256": "6b2f7c7c857a8f078e86b3988e161b303f928b2c7b03c2157fb5072d85a7055c"
     },
     "packaging/autohijdra_app.py": {
       "bytes": 3903,
@@ -750,7 +750,7 @@
     },
     "source_inventory.json": {
       "bytes": 29882,
-      "sha256": "70c9835d89cfb05c558a522d8973f64f022b5242b7512f97f5e9a67619f2acad"
+      "sha256": "516296b89102c792956f8d14b6afc1d4c8de1416d19243580d829774f5a6eca9"
     },
     "src/autohijdra/__init__.py": {
       "bytes": 401,

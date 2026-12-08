@@ -7,6 +7,22 @@ from pathlib import Path
 from PyInstaller.config import CONF
 from PyInstaller.utils.hooks import collect_all, collect_data_files
 
+if sys.platform == "win32":
+    # Hosted runners put unrelated Java/LLVM toolchains on PATH. PyInstaller
+    # searches it for native dependencies, which can import their UCRT copies.
+    # Bound build lookup to this interpreter and the Windows system directory.
+    import ctypes
+    function = ctypes.WinDLL("kernel32", use_last_error=True).GetSystemDirectoryW
+    function.argtypes = [ctypes.c_wchar_p, ctypes.c_uint]
+    function.restype = ctypes.c_uint
+    buffer = ctypes.create_unicode_buffer(32768)
+    length = function(buffer, len(buffer))
+    if not length or length >= len(buffer):
+        raise ValueError("Windows system directory unavailable")
+    base = Path(sys.base_prefix).resolve()
+    os.environ["PATH"] = os.pathsep.join(map(str, (
+        base, base / "DLLs", base / "Scripts", Path(buffer.value).resolve())))
+
 ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
 ENTRY = os.path.join(SPECPATH, "autohijdra_app.py")
 APP_NAME = "AutoHijdra"
