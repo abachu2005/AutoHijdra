@@ -368,6 +368,10 @@
       "bytes": 3624,
       "sha256": "e0650b55a4314abde1424f908dfb8ff2117982f699ac1a3da96026b01c6bf0a7"
     },
+    "research/reproducibility/closure-v021/public_evaluation_release_record.json": {
+      "bytes": 848315,
+      "sha256": "980bdd7c9f66cb0f48c6bd73157a76f238cbebcc53e039f41abfbddede7843be"
+    },
     "research/reproducibility/closure-v021/rebuilt_summary.json": {
       "bytes": 42619,
       "sha256": "508ddbf247e7488952184f8d8cd527a809771ae1f1c474d5127f6a4ab527ad17"
@@ -749,8 +753,8 @@
       "sha256": "9faabf6422ddc91c531f97382f87d26ab32b4bc5de312ef4aaf010256653f964"
     },
     "source_inventory.json": {
-      "bytes": 29882,
-      "sha256": "02519e50bd598879defdc93eb48a84e5779c8b3bcb11177ba28c020670afb7f5"
+      "bytes": 30031,
+      "sha256": "fb1127c16ff998b6fa6fe30cb11ebdfcded43e708a49ae75dec6c80729a27b3f"
     },
     "src/autohijdra/__init__.py": {
       "bytes": 401,
