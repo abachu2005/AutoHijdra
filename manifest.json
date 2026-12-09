@@ -37,8 +37,8 @@
       "sha256": "0709be343ce4075164d488086f1a0fe23faa99d994e8d20510f6e7f2ca71a55d"
     },
     ".github/workflows/release-build.yml": {
-      "bytes": 20121,
-      "sha256": "67ce573f8679402a0b2b717d2df9347f01d02377b90458192916739c30b42adf"
+      "bytes": 20157,
+      "sha256": "3c692514a1758ef4993c484a55a2cad47e6695c167280baff02930fba331b2e7"
     },
     ".github/workflows/test.yml": {
       "bytes": 1667,
@@ -145,8 +145,8 @@
       "sha256": "52c51185472f9eb28103619dbb2c61f1398da1de0d2dc36ddba300b3dd771005"
     },
     "docs/TECHNICAL_HANDOFF_0.2.1.md": {
-      "bytes": 16512,
-      "sha256": "fb329b49c2b730643cd3ffd6b0d55d81e88dbc79648dc41254d94dd62d440a68"
+      "bytes": 20056,
+      "sha256": "dadd119c208546958d0c9675b5bd9b8b21a8da6854cfcd46bbe9eccd1112afc3"
     },
     "docs/TECHNICAL_REPRODUCIBILITY.md": {
       "bytes": 26825,
@@ -193,8 +193,8 @@
       "sha256": "2af3620b70b98c5b96a1d70499e6761b5654db686b7a2c9f9f5913408efadbc7"
     },
     "packaging/collect_licenses.py": {
-      "bytes": 64086,
-      "sha256": "c2baafff4b68d3ce31219f68097c71159dd910c445fdb8ba099d00de45d1b220"
+      "bytes": 65413,
+      "sha256": "a53b16a3f724c9d3498d2ebfa22c4128e2681c3e9a85e17da515f60217db4e67"
     },
     "packaging/download/index.html": {
       "bytes": 13319,
@@ -754,7 +754,7 @@
     },
     "source_inventory.json": {
       "bytes": 30031,
-      "sha256": "fb1127c16ff998b6fa6fe30cb11ebdfcded43e708a49ae75dec6c80729a27b3f"
+      "sha256": "509ba3e9f4676f38ec741d20cb5afb026b4d1a00745f41ba4aef03f6be983a54"
     },
     "src/autohijdra/__init__.py": {
       "bytes": 401,
@@ -993,8 +993,8 @@
       "sha256": "564dbd98c578b2517f86ebc469917e115a13c94486fcd00691f4cec71322d433"
     },
     "tests/test_distribution.py": {
-      "bytes": 72565,
-      "sha256": "747e7e49db387c17fb85017a06d94bde0ff1858186d4dff36ddfe4216e98d532"
+      "bytes": 79416,
+      "sha256": "069f92f3cd0cde3fdc593361e0834e4f3d7ce9497ff34b50bdc60a4eea4a5f89"
     },
     "tests/test_domain.py": {
       "bytes": 938,

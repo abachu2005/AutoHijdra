@@ -43,6 +43,8 @@ def attribution_network_is_mocked(monkeypatch):
     import io
     import urllib.request
 
+    build_opener = urllib.request.build_opener
+
     class Response(io.BytesIO):
         def __init__(self, url, text):
             super().__init__(text.encode())
@@ -62,6 +64,11 @@ def attribution_network_is_mocked(monkeypatch):
         raise OSError(f"unmocked attribution download: {url}")
 
     monkeypatch.setattr(urllib.request, "urlopen", download)
+    monkeypatch.delenv("GH_TOKEN", raising=False)
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    monkeypatch.setattr(urllib.request, "build_opener", lambda *args: (
+        pytest.fail("unmocked authenticated attribution download")))
+    return build_opener
 
 
 # ------------------------------------------------------------------ licences
@@ -367,6 +374,159 @@ def test_upstream_download_bounds_and_host_validation(monkeypatch):
     upstream.bytes = 32 * 1024**2
     with pytest.raises(ValueError, match="budget"):
         upstream.text("https://raw.githubusercontent.com/project/v1/LICENSE")
+
+
+@pytest.mark.parametrize("gh_token,github_token,expected", [
+    ("workflow-token", "fallback-token", "workflow-token"),
+    ("", "fallback-token", "fallback-token"),
+    (None, None, None),
+])
+def test_upstream_api_bearer_is_exact_host_only(
+    monkeypatch, capsys, caplog, gh_token, github_token, expected,
+):
+    import io
+    from types import SimpleNamespace
+
+    collector = load_module("distribution_api_auth", "packaging/collect_licenses.py")
+    for name, value in (("GH_TOKEN", gh_token), ("GITHUB_TOKEN", github_token)):
+        if value is not None:
+            monkeypatch.setenv(name, value)
+    requests = []
+    body = b"Exact upstream license\n"
+
+    class Response(io.BytesIO):
+        def geturl(self):
+            return self.url
+
+    def download(request, timeout):
+        assert timeout == 15
+        requests.append(request)
+        response = Response(body)
+        response.url = request.full_url
+        return response
+
+    monkeypatch.setattr(collector, "urlopen", download)
+    monkeypatch.setattr(collector, "build_opener", lambda handler: SimpleNamespace(open=download))
+    upstream = collector.UpstreamNotices()
+    urls = [
+        "https://api.github.com/repos/qt/qtbase/git/trees/v6.10.1?recursive=1",
+        "https://raw.githubusercontent.com/qt/qtbase/v6.10.1/LICENSE",
+        "https://www.sqlite.org/copyright.html",
+    ]
+    for url in urls:
+        assert upstream.text(url) == body.decode()
+        assert upstream.text(url) == body.decode()  # Cached without another request.
+    assert len(requests) == 3 and upstream.bytes == 3 * len(body)
+    assert requests[0].get_header("Authorization") == (
+        f"Bearer {expected}" if expected else None)
+    assert all(request.get_header("Authorization") is None for request in requests[1:])
+    assert all(request.get_header("User-agent") == "AutoHijdra-attribution/1"
+               for request in requests)
+    for url in ("https://api.github.com.evil.example/LICENSE",
+                "https://evil-api.github.com/LICENSE", "http://api.github.com/LICENSE"):
+        with pytest.raises(ValueError, match="untrusted"):
+            upstream.text(url)
+    output = capsys.readouterr()
+    assert output.out == output.err == "" and caplog.text == ""
+
+
+@pytest.mark.parametrize("target,allowed", [
+    ("https://api.github.com/repos/qt/qtbase/git/trees/pinned", True),
+    ("https://raw.githubusercontent.com/qt/qtbase/v1/LICENSE", False),
+    ("https://www.sqlite.org/copyright.html", False),
+    ("https://api.github.com.evil.example/LICENSE", False),
+    ("http://api.github.com/LICENSE", False),
+])
+def test_authenticated_redirect_is_checked_before_second_request(
+    monkeypatch, capsys, caplog, attribution_network_is_mocked, target, allowed,
+):
+    import io
+    from email.message import Message
+    from urllib.request import BaseHandler
+    from urllib.response import addinfourl
+
+    collector = load_module("distribution_api_redirect", "packaging/collect_licenses.py")
+    monkeypatch.setenv("GH_TOKEN", "redirect-secret")
+    url = "https://api.github.com/repos/qt/qtbase/git/trees/v1"
+    sent = []
+
+    class Transport(BaseHandler):
+        handler_order = 100
+
+        def https_open(self, request):
+            sent.append((request.full_url, request.get_header("Authorization")))
+            headers = Message()
+            code = 302 if len(sent) == 1 else 200
+            if code == 302:
+                headers["Location"] = target
+            response = addinfourl(io.BytesIO(b"Exact pinned notice\n"), headers,
+                                 request.full_url, code)
+            response.msg = "Found" if code == 302 else "OK"
+            return response
+
+    monkeypatch.setattr(collector, "build_opener", lambda handler: (
+        attribution_network_is_mocked(handler, Transport())))
+    upstream = collector.UpstreamNotices()
+    if allowed:
+        assert upstream.text(url) == "Exact pinned notice\n"
+        assert sent == [(url, "Bearer redirect-secret"), (target, "Bearer redirect-secret")]
+    else:
+        with pytest.raises(ValueError, match="untrusted authenticated") as error:
+            upstream.text(url)
+        assert sent == [(url, "Bearer redirect-secret")]
+        assert not upstream.cache and upstream.bytes == 0
+        assert "redirect-secret" not in str(error.value)
+    output = capsys.readouterr()
+    assert output.out == output.err == "" and caplog.text == ""
+
+
+@pytest.mark.parametrize("host,limit", [
+    ("api.github.com", 8 * 1024**2),
+    ("raw.githubusercontent.com", 2 * 1024**2),
+])
+@pytest.mark.parametrize("invalid", ["oversize", "empty", "html", "redirect"])
+def test_authenticated_notices_keep_response_validation(monkeypatch, host, limit, invalid):
+    import io
+    from types import SimpleNamespace
+
+    collector = load_module("distribution_api_validation", "packaging/collect_licenses.py")
+    monkeypatch.setenv("GH_TOKEN", "validation-secret")
+    url = f"https://{host}/project/v1/LICENSE"
+    raw = {"oversize": b"x" * (limit + 1), "empty": b" \n",
+           "html": b" <!DOCTYPE html>", "redirect": b"License"}[invalid]
+
+    class Response(io.BytesIO):
+        def geturl(self):
+            return "https://evil.example/LICENSE" if invalid == "redirect" else url
+
+        def read(self, size):
+            assert size == limit + 1
+            return super().read(size)
+
+    download = lambda *args, **kwargs: Response(raw)
+    monkeypatch.setattr(collector, "urlopen", download)
+    monkeypatch.setattr(collector, "build_opener", lambda handler: SimpleNamespace(open=download))
+    upstream = collector.UpstreamNotices()
+    with pytest.raises(ValueError):
+        upstream.text(url)
+    assert not upstream.cache and upstream.bytes == 0
+
+
+@pytest.mark.parametrize("budget", ["bytes", "count", "time"])
+def test_authenticated_notices_keep_download_budgets(monkeypatch, budget):
+    collector = load_module("distribution_api_budget", "packaging/collect_licenses.py")
+    monkeypatch.setenv("GH_TOKEN", "budget-secret")
+    upstream = collector.UpstreamNotices()
+    if budget == "bytes":
+        upstream.bytes = 32 * 1024**2
+    elif budget == "count":
+        upstream.cache = {str(index): "notice" for index in range(512)}
+    else:
+        upstream.started = collector.time.monotonic() - 601
+    monkeypatch.setattr(collector, "build_opener", lambda *args: (
+        pytest.fail("exhausted budget must prevent network access")))
+    with pytest.raises(ValueError, match="budget"):
+        upstream.text("https://api.github.com/repos/qt/qtbase/git/trees/v1")
 
 
 def test_windows_cpython_dependency_notices_are_not_os_exceptions(tmp_path, monkeypatch):

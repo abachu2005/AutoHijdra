@@ -1,9 +1,13 @@
-# Technical handoff — v0.2.1 closure candidate
+# Technical handoff — v0.2.1
 
-Status: work in progress, not a released version. This is an engineering
-handoff and claim-to-artifact map, not manuscript prose. Historical v0.1.1
-and v0.2.0 results remain version-specific; a patch source change does not
-retroactively change either evaluation.
+This immutable-source handoff records observed engineering verification and
+the claim-to-artifact map. It is ready for source tagging, but does not
+assert that publication has already succeeded. Final release identity,
+builds, assets and deployed downloads are established by the versioned
+[v0.2.1 release](https://github.com/abachu2005/AutoHijdra/releases/tag/v0.2.1)
+and its `publication-attestation.json`, not a forecast in this document.
+Historical v0.1.1 and v0.2.0 results remain version-specific; a patch source
+change does not retroactively change either evaluation.
 
 ## Scope and release identity
 
@@ -24,9 +28,10 @@ Historical GitHub tags were resolved through the API on 2026-12-06:
   [`f540757e4a5c79da49de0485d94e861f1eed3945`](https://github.com/abachu2005/AutoHijdra/tree/f540757e4a5c79da49de0485d94e861f1eed3945),
   [published release](https://github.com/abachu2005/AutoHijdra/releases/tag/v0.2.0),
   publication timestamp `2026-12-05T04:48:18Z`.
-- v0.2.1: final source commit, verification record, tag and release assets
-  **PENDING parent integration and verification**. Do not cite the working
-  tree as a published v0.2.1 release.
+- v0.2.1: resolve the immutable tag and exact source commit from the
+  versioned release and publication attestation. The pre-publication
+  observations below identify their own source commits; they are not
+  substitutes for final tagged-source/build verification.
 
 Commit-pinned historical citations:
 [v0.1.1 terminal summary](https://github.com/abachu2005/AutoHijdra/blob/2963131ce1f2d0a62344b1c5df8967f2dbf71ea0/research/reproducibility/public_freeze_terminal_summary_20261203.json),
@@ -111,7 +116,7 @@ identities include:
 - Worker result archive SHA-256:
   `cb99caf29b7a54809c0998c91a0f69875f54a1ee72d9e8c020d7a67ded336da2`.
 
-The in-progress pixel-free bridge lives separately in
+The verified pixel-free reconstruction bridge lives separately in
 `research/reproducibility/closure-v021/`. `inputs.json` and
 `registration_inputs.json` are rebuild inputs; `provenance.json` separates
 original archive/member digests from normalized derivative digests.
@@ -122,7 +127,7 @@ the registry comparison is parsed JSON equality, not byte equality.
 `registration_summarizer.py` retains the recovered summarizer bytes.
 Only fourteen atlas centroid coordinates are supplied, not atlas pixels.
 
-Candidate public checks, from the source root:
+Public reconstruction checks, from the source root:
 
 ```sh
 python -m research.tools.rebuild_public_evidence rebuild --output rebuilt-closure
@@ -134,9 +139,13 @@ not the patched tree. The output directory must not already exist.
 NumPy is needed for the registration calculations. Registration floats
 are checked across platforms with `1e-12` absolute/relative tolerance;
 case identities, counts, hashes, structures and decisions are exact.
-Final bridge/package
-verification is **PENDING parent integration**; these commands are not
-claims that the final published archive has been verified.
+Independent public-checkout reconstruction accounted for 260 cases, with
+zero unaccepted regressions and registration tables rebuilt. Historical
+processing-source comparison against an independently downloaded/extracted
+public v0.2.0 archive passed: processing bytes match, and the registry is
+semantically equal. These are summary/source reconstruction checks, not
+260 successful predictions or fresh inference. Final distribution-byte
+verification belongs to the tagged release's external attestations.
 
 ## Recovered registration timing
 
@@ -162,71 +171,89 @@ v2 whole-pipeline timings remain separate.
 
 ## Patch source versus historical behavior
 
-The candidate estimator now detects tied dominant direction cosines within
+The patch estimator detects tied dominant direction cosines within
 `1e-12` and deterministically withholds estimates at exact 45-degree ties.
 The historical v0.2.0 platform-dependent tie remains recorded in
 [LIMITATIONS.md](LIMITATIONS.md#53-a-grid-rotated-in-plane-by-exactly-45-degrees-may-get-no-estimate).
 `tests/test_estimated_scoring.py` covers rounding representations, plane
-choices, axis permutations/flips and non-tie neighbors. Final integrated
-cross-platform test results passed in
-[the six-environment matrix](https://github.com/abachu2005/AutoHijdra/actions/runs/47739829092):
-Python 3.11/3.12 on macOS/Linux each passed 981 tests with two optional skips;
-Windows each passed 979 with four optional skips. No failures/errors,
-desktop acceptance skips or required-suite deficits occurred. Source commit
-was `8132f271da4f0d3cf916a924d8cc7aa1d28bcd11`; subsequent source changes
-still require final release CI.
+choices, axis permutations/flips and non-tie neighbors.
 
-The renewed [six-environment matrix](https://github.com/abachu2005/AutoHijdra/actions/runs/47928876435)
-passed on processing-source commit `a2cfaa1eae54c432ce54984d196abf3e0227725a`.
-Both Windows failures in the earlier matrix were a test-only macOS path
-simulation defect; the corrected test preserves production attribution rules.
-The initial macOS jobs could not acquire hosted ARM runners; their rerun passed.
-Final release-commit coverage is still required after packaging and assembly.
+The observed [six-environment installed-wheel matrix](https://github.com/abachu2005/AutoHijdra/actions/runs/48157161380)
+passed at `4bbae2f2d37c81b78e833124f04ae81227bca177`:
+Python 3.11/3.12 on macOS/Linux each recorded 1,254 passed and two optional
+skips; Windows each recorded 1,252 passed and four optional skips.
+No failures/errors, desktop acceptance skips or required-suite deficits
+occurred; source-unchanged checks passed. The
+[three-platform clean-wheel quickstarts](https://github.com/abachu2005/AutoHijdra/actions/runs/48157161204)
+also passed on that commit, including synthetic import, correction, review,
+finalization and export. These supersede earlier development counts and
+remain observations of that source, not an unobserved future tag.
 
 The setup recipe uses explicit nnU-Net arguments
 `--disable_tta -npp 1 -nps 1`. Do not silently claim this is the exact
 historical v2 configuration: its recorded CPU/fold/thread configuration
-belongs to its own run specifications. Model acquisition, real-data CI,
-packaging and site pages are concurrent workstreams, not completed
-deliverables asserted by this handoff.
+belongs to its own run specifications.
 
-### Observed clean-wheel and reference-mask checks
+### Observed complete public real-data verification
 
-[Patch clean-wheel quickstarts](https://github.com/abachu2005/AutoHijdra/actions/runs/47738291850)
-passed on macOS, Windows and Linux. This verifies the synthetic assisted
-review/export commands, not human usability.
+All three jobs in the
+[public real-data run](https://github.com/abachu2005/AutoHijdra/actions/runs/48120084769)
+passed at `92e902c55d9ef127d42653f18f63a318c7ece7be`.
+The assembled, pixel-free authoritative record is
+[`public_evaluation_release_record.json`](../research/reproducibility/closure-v021/public_evaluation_release_record.json).
+It retains original verification-report digests, upstream archive/model/atlas
+hashes, case transitions, exact scoring comparisons, review results and runtime.
+Its top-level 260 attempted/completed, zero failed means **verification
+accounting passed for 260 cases**, not 260 successful predictions.
 
-The renewed [three-platform clean-wheel quickstarts](https://github.com/abachu2005/AutoHijdra/actions/runs/47928876227)
-also passed at `a2cfaa1` after retrying a macOS runner-capacity cancellation.
+- BHSD: 109 attempted, 108 segmented/scored and one failure/refusal retained.
+  Mean union Dice is 0.2429317637500031, identical to the frozen comparison.
+- Seg-CQ500: 51/51 segmented/scored, no failures; mean union Dice
+  0.4487326392202576 versus frozen 0.44873186114680164
+  (absolute mean difference `7.780734559426072e-07`). This remains
+  incomplete-task transfer overlap, not all-haemorrhage or SAH accuracy.
+  Cohort inference is segmentation-only; the separate first-case
+  reference-mask review does not establish cohort-wide registration.
+- Río reference: 100/100 real CT/reference-mask pairs loaded and measured
+  with volume conservation checked. This geometry-only route is not model
+  inference, atlas-registration validation or historical Swin replay.
 
-[Public real-data workflow](https://github.com/abachu2005/AutoHijdra/actions/runs/47736990892)
-completed the Río reference route: 100/100 real CT/mask pairs loaded and
-measured, volume conservation verified, and the fixed first case exercised
-fourteen regional evidence entries, five corrected voxels, undo/redo,
-review invalidation, preserved historical revision, final export and saved
-case reopening. This is a geometry-only reference-mask demonstration,
-not atlas-registration validation, model inference or historical Swin replay.
-BHSD and Seg-CQ500 inference are still running; they are not counted complete.
+BHSD and Seg-CQ500 comparison status is `within_prespecified_tolerances`:
+case/failure accounting and estimated regional grades/totals plus strict
+proposals are exact (zero scoring tolerance); per-case Dice tolerance is
+0.005 and mean Dice tolerance 0.001. No case transitions report changed
+accounting, changed scoring or out-of-tolerance Dice. Resume checks passed. Refused historical
+records without CT hashes are linked by case ID and the checksum-pinned
+archive, not an invented historical per-case digest.
 
-That earlier run and its successor were later cancelled; neither establishes
-completed inference verification. The renewed
-[real-data workflow](https://github.com/abachu2005/AutoHijdra/actions/runs/47928875834)
-passed the Río reference route again. Its BHSD and Seg-CQ500 branches remain
-in progress. It now checks exact estimated regional grades/totals and strict
-summary proposals, as well as failure accounting and bounded Dice differences,
-and exercises the fixed first prepared real-input review case in both cohorts.
+Each cohort's fixed first prepared real-input case passed automated review,
+correction invalidation, historical revision preservation, final export and
+saved-case reopening. Fourteen regional evidence entries were inspected in
+each; changed voxels were BHSD 13, Seg-CQ500 13 and Río 5. Scripted reviewed
+totals were cistern 15, ventricle 6, total 21 in each; these are software
+workflow assertions, not expert grades. The review routes use reference
+masks, not model predictions, even where the separate cohort inference passed.
 
-The [native installer preflight](https://github.com/abachu2005/AutoHijdra/actions/runs/47739860736)
-passed Linux AppImage, macOS DMG and Windows installer checks, plus their
-combined digest gate, at `8132f271`. The checks include offscreen launch,
-frozen executable synthetic demonstration and arithmetic verification, read-only DMG mount and signature
-integrity, Windows silent installation/uninstallation, and AppImage extraction.
-That preflight did not exercise a saved review and final export through the
-frozen executable; that additional verification remains unfinished.
-These checks are not human usability evidence. Attribution review gaps are being
-closed separately before final publication. The evidence-archive job correctly
-refused to proceed without the unfinished real-data accounting record; this
-preflight is not a successful release or evidence-archive publication.
+All three jobs record Linux x86_64, four CPUs, Python 3.12.16, AutoHijdra
+0.2.1, NumPy 2.5.5, SimpleITK 2.5.8 and nibabel 5.5.0.
+BHSD/Seg-CQ500 additionally record nnU-Net 2.8.1 and PyTorch 2.14.0+cpu;
+neither is installed for Río. Observed evaluation-command durations were
+17,670.423 seconds for BHSD and 17,384.232 seconds for Seg-CQ500.
+They are CI execution observations, not controlled performance benchmarks.
+
+### Observed native packaging versus final publication
+
+The [native rehearsal](https://github.com/abachu2005/AutoHijdra/actions/runs/48142380347)
+at `6c7349b2a0dfead9fa4b6aec1f6e9d81c367ab02` passed source verification,
+the Linux AppImage job and the Windows installer job, including actual
+frozen-executable saved-review/correction/final-export checks and attribution
+gates. The macOS job was cancelled for runner capacity. The evidence-archive
+job failed because the public real-data release record was not yet present
+in that source snapshot; combined native confirmation and publication were skipped.
+The overall run therefore failed, and is not a completed three-platform
+release. Earlier all-platform synthetic-only preflights do not substitute
+for final tagged-source native workflow checks. None of these checks is
+human usability evidence.
 
 ## Cloud state and cost
 
@@ -246,44 +273,75 @@ Historical Slurm job `11625` was a v0.1.1 replication submission. Its last
 terminal scheduler observation is `COMPLETED`, exit code `0:0`, elapsed
 `01:02:15`. The retained monitor reports BHSD 106/109 segmentation
 completions and Seg-CQ500 19/51; failed cases remain in their denominators.
-Scheduler success is not successful processing of every case. Independent
-hash/configuration and record verification is in progress. Do not call
-this a v2/v0.2.1 run. Intake requirements are:
+The private, pixel-free `infra/publish/valkyrie-intake-11625.json` records
+`verified_historical_partial_replication_with_interim_cpu_cache_limitation`
+with `verification_failures: []`. It is not public allowlisted evidence
+and must not be bundled or cited as a public downloadable artifact.
+Scheduler success and successful intake verification do not mean every
+case processed successfully, or that v0.2.1 ran on the cluster.
 
-- Verify job identity, submission/terminal timestamps, scheduler state,
-  exit code and interrupted/partial output; do not infer completion from
-  submission or the presence of one summary.
-- Match source archive/commit, per-file source hashes, run-spec/configuration,
-  CT/reference and model/companion/atlas digests to the intended historical
-  protocol. Preserve mismatches rather than replacing the source identity.
-- Record GPU model, CPU allocation, CUDA/cuDNN, Python, PyTorch, nnU-Net,
-  dependencies, threads, precision, fold, TTA and preprocessing settings.
-  Report CPU/GPU differences explicitly; promise no bitwise or exact
-  overlap match across hardware/configurations.
-- Reconcile BHSD 109 and Seg-CQ500 51 separately: attempted, completed,
-  failed/refused, scored, missing and duplicate cases, failure reasons,
-  metrics over scored cases and case-by-case deltas where comparable.
-  Partial output stays partial; failures remain in denominators.
-- Keep the resulting historical replication record separate from frozen
-  v2, current patch CI and the Río stored-prediction replay.
+- BHSD: 106/109 completed/scored, three NIfTI header conflicts, two
+  downstream failures. GPU complete estimated/strict totals were 15/3,
+  versus historical CPU 14/4. Mean union Dice GPU 0.24513214304906458
+  versus CPU 0.2451569986061656.
+- Seg-CQ500: 19/51 completed/scored, 32 failures: 24 nnU-Net process
+  exits and eight mask/image affine mismatches. Subprocess diagnostics
+  were not retained for the 24 exits; deeper root causes are unknown.
+  Mean union Dice GPU 0.34756903514163323 versus CPU 0.3476576478351266.
+  No downstream regional stage was requested for successful cases.
+- Both cohorts' source inventories matched 47/47 files; manifest input
+  byte checks matched 218/218 for BHSD and 153/153 for Seg-CQ500.
+  Model checks matched 4/4 in each; BHSD atlas checks matched 3/3.
+  Runtime checks matched 26,419/26,419 files, none missing/mismatched.
+  Canonical configuration, run-spec, record arithmetic, unique IDs and
+  terminal denominator/status checks passed.
 
-## Concrete parent integration facts still pending
+The retained GPU summary/record SHA-256 pairs are:
+BHSD `76c450d2724d21a113b4550b350e9b758f61316ae23d134937c279da5ef3ce7b` /
+`0748ee7295bd7d3feded364a1807a160c993bb549a05c4a3ca96c5a772f876cb`;
+Seg-CQ500 `4cea46e1955b832f2e8ca283aa3f90868790cff13192df07e4e24a6ecf26703b` /
+`192ffdd93538ffa361202af5ee459eb3617d5934c4ac2fe90f9543b558a5efe8`.
+The transfer archive hash is
+`2e3ecc05c4e22278c0d0882ff818101642ad0281598f6f3f2b216e0332d855a5`;
+runtime-lock hash is
+`39c5e709a33a18f227525c20bbad1a2cfc79fb50dd985ab0f7a235f7d534d495`.
+Hardware/runtime records identify NVIDIA H200 NVL, CUDA 12.8,
+PyTorch 2.7.1+cu128, cuDNN package 9.7.1.26 and nnU-Net 2.8.1;
+cohort dependency versions include NumPy 2.4.6 and SimpleITK 2.5.6.
 
-1. Final patch commit/version identity; installed-wheel and cross-platform
-   test results, including the deterministic tie regression. Record run
-   links and actual counts/failures/skips; historical counts are not substitutes.
-2. Real upstream model download/verification and bounded real-data CI:
-   actual run URL, source/model/config hashes, exact case list, terminal
-   status, overlap/output checks and failures. A configured workflow is
-   not a passing run.
-3. Clean public-source/evidence archive rebuild and historical-source
-   comparison; attach final provenance/checksums and explicit limitations
-   for unpublished Río inputs. Check the five frozen v2 files unchanged.
-4. Final source/evidence/wheel and platform installer checks; site-page
-   publication and link/download/hash checks. Do not mark drafts as published.
-5. Parent reconciliation of the cloud cost/state evidence and final
-   closure decision. Zenodo remains user-deferred; historical Valkyrie
-   intake must be verified separately from patch processing. No other
-   scope item may be excused by the Zenodo deferral.
+Copied remote CPU caches were interim (BHSD 67 records, Seg-CQ500 13)
+and failed terminal-evidence comparisons. That discrepancy is retained.
+Terminal CPU comparisons instead use separately hash-verified complete
+normalized historical public evidence. Historical source snapshots are
+not patch processing source; current byte hashes cannot retroactively
+prove every execution byte. GPU/CPU differences are explicit, with no
+bitwise/exact-output or clinical-validation claim. Intake was read-only:
+no new inference, remote mutation or job submission occurred.
 
-Until those facts are integrated, the patch remains work in progress.
+## Publication identity and final closeout
+
+This document is written before publication so it can remain truthful in
+the immutable source tag. Resolve final success from the
+[v0.2.1 release assets](https://github.com/abachu2005/AutoHijdra/releases/tag/v0.2.1):
+
+- `publication-attestation.json`: exact tag/source identity and terminal
+  release-build, same-commit six-environment test and three-platform
+  quickstart run links; require observed success, not merely configuration.
+- `verification-attestation.json` and the technical-evidence archive:
+  installed-wheel counts/source manifests, clean extracted-source/evidence
+  checks and unchanged frozen-v2 identities.
+- The public real-data release record above and its linked original reports:
+  complete case accounting, acquisition/model/configuration hashes,
+  exact scoring and real-input review checks. The release gate requires
+  processing-source equivalence to the real-data run, not same-commit identity.
+- `version.json`, `SHA256SUMS.txt` and independently downloaded asset bytes:
+  all three native installers and source/evidence archives. Verify deployed
+  [download-page](https://abachu2005.github.io/AutoHijdra/) links and hashes
+  separately; repository templates do not prove Pages deployment.
+
+Missing, failed, cancelled or partial final records do not establish release
+success. Final source commit/tag, build publication and Pages verification
+are completed by the release coordinator after source freeze; no future
+commit, asset digest, publication date or successful run is guessed here.
+Zenodo remains user-deferred; PyPI, signing and clinical work are outside
+scope. Cohort results remain separate and no new clinical claims are made.

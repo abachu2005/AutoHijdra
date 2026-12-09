@@ -14,6 +14,7 @@ import argparse
 import ctypes
 import hashlib
 import json
+import os
 import platform
 import re
 import shutil
@@ -22,7 +23,7 @@ import sys
 import sysconfig
 import time
 from urllib.parse import quote, urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 from importlib import metadata
 from pathlib import Path
 
@@ -169,6 +170,16 @@ def _safe_name(value: str) -> str:
     return value
 
 
+class _GitHubAPIRedirectHandler(HTTPRedirectHandler):
+    """Reject redirects before urllib can forward an API credential."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        target = urlsplit(newurl)
+        if target.scheme != "https" or target.hostname != "api.github.com":
+            raise ValueError("untrusted authenticated attribution redirect")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 class UpstreamNotices:
     """Small, version-pinned text downloads; no archives, execution or extraction."""
 
@@ -187,9 +198,21 @@ class UpstreamNotices:
             raise ValueError("attribution download budget exceeded")
         if time.monotonic() - self.started > 600:
             raise ValueError("attribution download time budget exceeded")
-        request = Request(url, headers={"User-Agent": "AutoHijdra-attribution/1"})
+        headers = {"User-Agent": "AutoHijdra-attribution/1"}
+        # Hosted runner IPs share the unauthenticated GitHub API quota. Use
+        # the workflow's read-only token only for the exact GitHub API host;
+        # never send it to raw content or other attribution providers.
+        token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+        if token and urlsplit(url).hostname == "api.github.com":
+            headers["Authorization"] = "Bearer " + token
+        request = Request(url, headers=headers)
+        # urlopen's default redirect handler copies Authorization to the
+        # redirect target. Check authenticated redirects before sending them,
+        # not merely the final response URL after credentials have escaped.
+        open_request = (build_opener(_GitHubAPIRedirectHandler()).open
+                        if "Authorization" in headers else urlopen)
         limit = 8 * 1024**2 if urlsplit(url).hostname == "api.github.com" else 2 * 1024**2
-        with urlopen(request, timeout=15) as response:
+        with open_request(request, timeout=15) as response:
             if urlsplit(response.geturl()).hostname not in allowed:
                 raise ValueError("untrusted attribution redirect")
             raw = response.read(limit + 1)

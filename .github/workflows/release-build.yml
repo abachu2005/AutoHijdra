@@ -122,6 +122,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       QT_QPA_PLATFORM: offscreen
+      GH_TOKEN: ${{ github.token }}
     strategy:
       fail-fast: false
       matrix:
